@@ -13,9 +13,11 @@ from biwak.accounts.models import PALETTE, Accent
 
 CSS = (settings.BASE_DIR / "frontend/styles/main.css").read_text()
 
-SHADES = ["fill", "fill-hover", "text", "text-hover", "tint-bg", "tint-ink"]
+SHADES = ["fill", "fill-hover", "text", "text-hover", "bar", "tint-bg", "tint-ink"]
 RING = "ring"
 WHITE = (255, 255, 255)
+# The navigation's links, as in main.css (rgba(255, 255, 255, 0.78))
+NAV_TEXT_ALPHA = 0.78
 
 
 def declarations(selector):
@@ -54,8 +56,7 @@ def _page_text(mode):
 
 
 def page_colors(mode):
-    """The page's and the cards' backgrounds (the navigation bar is the
-    cards' surface)"""
+    """The page's and the cards' backgrounds"""
     text = _page_text(mode)
     page = _rgb(re.search(r"--bs-body-bg:\s*(#[0-9a-f]{6})", text).group(1))
     surface = _rgb(re.search(r"--wb-surface:\s*(#[0-9a-f]{3,6})", text).group(1))
@@ -129,9 +130,7 @@ class PaletteContrastTest(SimpleTestCase):
             ratio, minimum, f"{mode} {name}: {label} has {ratio:.2f}, needs {minimum}"
         )
 
-    def test_the_text_has_contrast_on_the_page_and_the_bar(self):
-        """The navigation's links are the secondary text on the bar, the
-        cards' surface"""
+    def test_the_text_has_contrast_on_the_page_and_the_cards(self):
         for mode in ["light", "dark"]:
             text = _page_text(mode)
             body = _rgb(re.search(r"--bs-body-color:\s*(#[0-9a-f]{6})", text).group(1))
@@ -168,8 +167,8 @@ class PaletteContrastTest(SimpleTestCase):
                 # Text on buttons and checked boxes
                 for key in ["fill", "fill-hover"]:
                     self.check(mode, name, f"white on {key}", WHITE, shade[key], 4.5)
-                # Buttons, checked boxes and the bar's active marker against the
-                # page and the surface: controls, 3:1
+                # Buttons and checked boxes against the page and the
+                # surface: controls, 3:1
                 for page in pages:
                     self.check(mode, name, "fill on the page", shade["fill"], page, 3)
                     self.check(mode, name, "ring on the page", shade[RING], page, 3)
@@ -178,6 +177,18 @@ class PaletteContrastTest(SimpleTestCase):
                         self.check(
                             mode, name, f"{key} on the page", shade[key], page, 4.5
                         )
+                # The navigation's links and its brand and active link, white
+                # on the bar
+                bar = shade["bar"]
+                self.check(
+                    mode,
+                    name,
+                    "the nav text",
+                    over(NAV_TEXT_ALPHA, WHITE, bar),
+                    bar,
+                    4.5,
+                )
+                self.check(mode, name, "white on the bar", WHITE, bar, 4.5)
                 # Selections
                 self.check(
                     mode,
@@ -187,6 +198,19 @@ class PaletteContrastTest(SimpleTestCase):
                     shade["tint-bg"],
                     4.5,
                 )
+
+
+class NavigationTest(SimpleTestCase):
+    def test_the_links_alpha_is_the_checked_one(self):
+        """The links' white in main.css is the one ``test_contrast`` checks"""
+        self.assertIn(f"--bs-navbar-color: rgba(255, 255, 255, {NAV_TEXT_ALPHA});", CSS)
+        self.assertIn(
+            f"--bs-nav-link-color: rgba(255, 255, 255, {NAV_TEXT_ALPHA});", CSS
+        )
+
+    def test_every_accent_has_its_bar(self):
+        for accent in Accent.values:
+            self.assertIn(f"--wb-accent-bar: var(--wb-palette-{accent}-bar);", CSS)
 
 
 class AvatarColorsTest(SimpleTestCase):

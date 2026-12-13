@@ -42,7 +42,7 @@ def manifest(request):
             "scope": "/",
             "display": "standalone",
             "background_color": "#f3f4f6",
-            "theme_color": "#ffffff",
+            "theme_color": "#1c589c",
             "icons": [
                 icon("icon-192.png", 192, "any"),
                 icon("icon-512.png", 512, "any"),

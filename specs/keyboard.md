@@ -110,8 +110,8 @@ one form per part, each posting to its own URL and saving itself
 (decided 2026-11-23, `ui.md`, "Saving on change"); the old
 `/accounts/notifications/` redirects (301). Sections:
 
-- **Appearance** first, so the navigation bar stays in view while
-  choosing: a card of its own with the theme
+- **Appearance** first, so the navigation bar, which shows the accent
+  most, stays in view while choosing: a card of its own with the theme
   (light, dark, as the system) and the accent color, stored on the
   person (`User.theme`, `User.accent`) so they follow them to other
   devices; the navigation's theme toggle saves there too, one save after
@@ -167,13 +167,16 @@ guesses, to be tweaked.
   banner always stand out.
 - Tokens in `frontend/styles/main.css`: `--wb-palette-<name>-<shade>`
   (`fill` with white text on it, `fill-hover`, `text`, `text-hover`,
-  `tint-bg`, `tint-ink`, `ring`, and `-rgb` variants; the `bar` shade
-  went with the accent's bar, 2026-12-13), for light
+  `bar` for the navigation with white text on it, `tint-bg`, `tint-ink`,
+  `ring`, and `-rgb` variants; the bar is in the accent again, white
+  text, no amber rule, decided 2026-12-13 by the user: the neutral bar
+  was too plain), for light
   and dark; an accent maps them to `--wb-accent-*`. Colors in the
   stylesheet are tokens, never hard-coded.
 - **Contrast:** `biwak/accounts/test_palette.py` checks WCAG AA (4.5
   for text, 3 for controls) over all ten and the tones, on the page and
-  on the cards' surface (which the navigation bar is too).
+  on the cards' surface, and white and the links' 78% white on every
+  `bar`.
 - **The page background** is a flat cool neutral, untinted: `#f3f4f6`
   in light, `#111113` in dark (decided 2026-12-13 by the user, UI
   review; it was a warm stone with a hint of the accent before, `ui.md`,
