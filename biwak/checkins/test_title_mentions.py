@@ -86,6 +86,16 @@ class TitleMentionsTest(CheckinTestCase):
         self.assertEqual(self.told(answer), [self.bob.pk])
         self.assertEqual(self.rows(answer), {self.bob.pk: False})
 
+    def test_typed_and_dropped_again(self):
+        """Back to a copy while the title mentions the person, so renaming
+        the question takes it (decided 2026-12-13 by the user, verification
+        round 29)"""
+        answer = self.answered(f"Ask {mention(self.bob)}")
+        ops.update_answer(answer.answer, "Fine", actor=self.ada)
+        self.assertEqual(self.rows(answer), {self.bob.pk: True})
+        ops.update_question(self.item, actor=self.ada, title="How is it going?")
+        self.assertEqual(self.rows(answer), {})
+
     def test_a_project_from_a_template(self):
         template = project_ops.create_template(name="Weekly", actor=self.ada)
         source = self.question(
