@@ -1405,6 +1405,11 @@ html:not(.js) .wb-handle {
   display: none;
 }
 
+/* Completed a moment ago (frontend/celebrate.js): no grip, in its place */
+.wb-todo:not([data-todo]) > .wb-handle {
+  visibility: hidden;
+}
+
 /* Selected for dragging several at once (frontend/todos.js) */
 .wb-todo.is-selected {
   background: var(--wb-primary-bg);

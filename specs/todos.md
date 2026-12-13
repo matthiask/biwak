@@ -183,6 +183,16 @@ groupings and "assigned by" 2026-11-21; filters on a list 2026-11-24).
   an open to-do of its group has that position now (renumbered by a
   move since, its group removed and its to-dos ungrouped) it goes at the
   end of its group, as before.
+- **Completed to-dos aren't dragged:** a row completed a moment ago has
+  no grip and can't be selected for its 5 seconds (`celebrations.md`),
+  and a drag of a completed one (a page from before) is refused like
+  other refused drags, the page loaded again with the reason as a
+  message (`refused_drag()`; decided 2026-12-13 by the user,
+  verification round 27: a bare 400, the page reloaded without a word).
+  Dropped next to a row completed a moment ago, a to-do is placed by the
+  open row shown next to it (`frontend/todos.js` counts only rows with
+  `data-todo`; round 27: the completed one was taken as the neighbour,
+  one off).
 - **Locks** for lists and to-dos (`ops.lock_lists()`): the project's
   lock first (one lock per project, `access.md`, decided 2026-11-29:
   the row locks' order deadlocked in every verification round), then

@@ -40,6 +40,21 @@ function select(row) {
   }
 }
 
+// A row about to go (a completed one collapsing, frontend/celebrate.js):
+// the next one, or the one before, becomes current, so that the keys go on
+// from there; the focus follows only if it was in the row
+export function leaving(row) {
+  if (row !== current()) return
+  const all = rows()
+  const index = all.indexOf(row)
+  const next = all[index + 1] || all[index - 1] || null
+  if (row.contains(document.activeElement)) select(next)
+  else {
+    row.classList.remove(CURRENT)
+    next?.classList.add(CURRENT)
+  }
+}
+
 function move(step) {
   const all = rows()
   if (!all.length) return

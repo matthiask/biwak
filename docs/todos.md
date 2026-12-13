@@ -107,8 +107,9 @@ see) and `biwak todos dates 12 13 --due 2026-12-20`
 
 Tick the checkbox on a row to complete it (<kbd>Shift</kbd>+<kbd>x</kbd>
 on the current row), or open the to-do and press "Complete". "Reopen"
-undoes it. A completed row stays checked for 5 seconds, so a mis-click
-is undone with the same checkbox; a reopened to-do goes back where it
+undoes it. A completed row stays checked for 5 seconds (it can't be
+dragged or selected then), so a mis-click is undone with the same
+checkbox; a reopened to-do goes back where it
 was in its list (at the end of its group if that place is taken).
 Everybody who sees a to-do can complete it, and completing it
 completes it for all assignees.
