@@ -76,8 +76,8 @@ Staff never have to guess:
 - mails about such items say so in their first line;
 - the filter "Visible to clients" on the feed and the to-dos page.
 
-Clients don't see the badge, the tab or the banner: for them,
-everything they see is visible to them.
+Clients don't see the badge, the tab, the banner or the mails' first
+line: for them, everything they see is visible to them.
 
 ## What clients can do
 

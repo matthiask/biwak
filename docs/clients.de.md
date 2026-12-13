@@ -88,8 +88,9 @@ Mitarbeitende müssen nie raten:
 - der Filter „Für Kund:innen sichtbar“ in der Aktivität und auf der
   To-do-Seite.
 
-Kund:innen sehen weder das Abzeichen noch den Reiter oder das Banner:
-Für sie ist alles, was sie sehen, für sie sichtbar.
+Kund:innen sehen weder das Abzeichen noch den Reiter, das Banner oder
+die erste Zeile der Mails: Für sie ist alles, was sie sehen, für sie
+sichtbar.
 
 ## Was Kund:innen tun können
 

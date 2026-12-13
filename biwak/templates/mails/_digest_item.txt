@@ -1,5 +1,5 @@
 {% load i18n %}{% if item.batch %}{% with title=item.title url=item.url line=item.line files=item.files is_client_visible=item.is_client_visible %}{% include "mails/_batch.txt" %}{% endwith %}
-{% else %}{% with title=item.title kind=item.kind list=item.list assignees=item.assignees todo=item.todo text_plain=item.text_plain url=item.url %}{% if item.item.is_client_visible %}{% translate "Clients can see this." %}
+{% else %}{% with title=item.title kind=item.kind list=item.list assignees=item.assignees todo=item.todo text_plain=item.text_plain url=item.url %}{% if item.item.is_client_visible and not to_client %}{% translate "Clients can see this." %}
 
 {% endif %}{% for entry in item.entries %}{{ entry.line }}{% if entry.comment_text %}
 

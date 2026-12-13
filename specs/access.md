@@ -860,8 +860,10 @@ Yellow stays the clients' alone, never a palette color.
   `request.user.is_client`; the palette's results send
   `visible_to_clients` false to clients; live updates fetch the page
   through its view, so they follow). The API and the CLI keep
-  `visible_to_clients` (`biwak/test_client_markers.py`). The mails'
-  first line wasn't part of this decision.
+  `visible_to_clients` (`biwak/test_client_markers.py`). Mails to
+  clients don't start with "Clients can see this." either (the
+  templates' `to_client`, `build_mail()`; decided 2026-12-13 by the
+  user), staff's still do.
 - A badge on everything visible to clients wherever it's listed (lists,
   to-dos, messages, docs, files, search results, the to-dos by date); not
   in the feed and the lantern (`feed.md`).

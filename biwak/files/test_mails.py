@@ -45,8 +45,10 @@ class MailsTest(TestCase):
             )
         )
         self.assertEqual(set(mails), {self.bob.email, self.cleo.email})
+        self.assertTrue(mails[self.bob.email].body.startswith("Clients can see this."))
+        # Not to clients (decided 2026-12-13 by the user)
         body = mails[self.cleo.email].body
-        self.assertTrue(body.startswith("Clients can see this."))
+        self.assertNotIn("Clients can see this", body)
         self.assertIn("We start **Monday**", body)
         self.assertIn("https://biwak.example.org/messages/", body)
 

@@ -35,7 +35,7 @@
           <span
             class="badge wb-client-badge"
             title="{% translate 'Has client members' %}"
-          >{% translate "Clients" %}</span>
+          >{% icon "eye" %}{% translate "Clients" %}</span>
         {% endif %}
         {% if project.activity %}
           <span class="text-body-secondary">{{ project.activity|moment }}</span>
