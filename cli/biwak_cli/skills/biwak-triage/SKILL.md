@@ -1,6 +1,6 @@
 ---
 name: biwak-triage
-description: Show what needs the user in Biwak (the project management tool for teams working with clients) with the `biwak` CLI, from the unread notifications in the lantern and the to-dos due soon, grouped into act, wait and keep an eye on. Use when the user asks what needs them, what's new, what to do next or today, to triage their notifications or inbox, or what they're waiting on in Biwak.
+description: Show what needs the user in Biwak (the project management tool for teams working with clients) with the `biwak` CLI, from the unread notifications in the lantern, the to-dos due soon and the check-ins waiting for an answer, grouped into act, wait and keep an eye on. Use when the user asks what needs them, what's new, what to do next or today, to triage their notifications or inbox, or what they're waiting on in Biwak.
 ---
 
 # What needs me in Biwak
@@ -43,6 +43,12 @@ Each to-do has `due_on`, `due_group` (`overdue`, `today`, `this_week`,
 `visible_to_clients`. Keep those overdue or due within the next 7 days
 (`due_on` up to today plus 7); to-dos without a due date are left out.
 
+Check-in questions waiting for the user's answer (the latest time each
+was asked, not answered yet), with `title`, `project_name`, `date` and
+`url` (the answer form):
+
+    biwak checkins due --json
+
 Read an item only where the excerpt doesn't say enough to group it:
 
     biwak todos show <todo> --comments --json
@@ -57,8 +63,9 @@ one line: "3 comments by Ada and Bob"), in three groups:
 - **Act:** what the ball is with the user for: entries mentioning them
   (`mentioned`), assigning them (`assigned` with their ID in
   `data.assignees`), questions or requests addressed to them in a comment
-  or message, and their own to-dos overdue or due within 7 days, the
-  overdue ones first.
+  or message, check-ins waiting for their answer (`biwak checkins due`,
+  with the date asked), and their own to-dos overdue or due within 7
+  days, the overdue ones first.
 - **Wait:** where the ball is with others: to-dos the user assigned to
   others (`--assigned-by-me`) that are overdue or due within 7 days,
   with who has them. When an assignee is away (`away_until` set), say

@@ -87,7 +87,9 @@ Decided 2026-11-23: the unread lantern plus what's due soon.
   anything read) and my open to-dos overdue or due within 7 days
   (`biwak todos`, assignee me).
 - Groups them into **act** (mentions, assignments, questions to me,
-  overdue), **wait** (the ball is with others: to-dos I created that
+  overdue, check-ins waiting for my answer: `biwak checkins due`,
+  decided 2026-12-13 by the user, verification round 29), **wait** (the
+  ball is with others: to-dos I created that
   are assigned to others and overdue or due within 7 days) and **keep
   an eye on** (the rest of the unread entries), each with its link.
 - Marks entries read only when the user asks (`biwak lantern --read
@@ -114,6 +116,10 @@ Decided 2026-11-23: the unread lantern plus what's due soon.
   decisions visible in messages and comments, each with its link.
 - **Shown, posted only on request** (decided 2026-11-23): posted as a
   message, internal; making it visible to clients is asked separately.
+  A client's post is visible to the project's clients (clients' messages
+  always are): the skill says so instead of "internal" and skips the
+  rewriting for clients (decided 2026-12-13 by the user, verification
+  round 29).
 
 ### `biwak-handover`: someone leaves or is away
 

@@ -13,7 +13,8 @@ posted), which authorizes `biwak` in the browser. If a command or option
 below is missing, `uv tool upgrade biwak-cli`.
 
 The summary is shown to the user; it's posted only when the user asks,
-as an internal message.
+as an internal message (by a client: visible to the project's clients,
+see step 3).
 
 ## 1. Read the week
 
@@ -91,5 +92,12 @@ event): leave out internal to-dos, messages, docs and comments entirely,
 show the rewritten text to the user, then post it with `--visible`:
 
     biwak messages create <project> <title> --visible --json < <scratchpad>/summary.md
+
+When the user is a client (`is_client` from `biwak me --json`), there is
+no internal message: what a client posts is visible to the project's
+clients, and the summary only has what they see. Say so ("the project's
+clients will see this message") instead of calling it internal, skip the
+rewriting above and post it after the user confirmed, without
+`--visible`.
 
 Show the posted message's link.
