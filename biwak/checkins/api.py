@@ -15,7 +15,7 @@ from ninja.errors import HttpError
 
 from biwak import schedules
 from biwak.accounts.models import User
-from biwak.activity.mentions import resolve as resolve_mentions
+from biwak.activity.mentions import new_item, resolve as resolve_mentions
 from biwak.activity.notify import people_who_see
 from biwak.api_conventions import (
     Date,
@@ -27,6 +27,7 @@ from biwak.api_conventions import (
     ask,
     html,
     item_out,
+    mention_title,
     page_of,
     paginated,
     person_out,
@@ -238,7 +239,13 @@ def question_create(request, project_id: int, data: QuestionIn):
     try:
         item = ops.create_question(
             project=project,
-            title=data.title,
+            # Mentions resolved, labels safe, as other titles (decided
+            # 2026-12-13 by the user, verification round 29: stored as sent)
+            title=mention_title(
+                new_item(project, data.visible_to_clients),
+                data.title,
+                author=request.user,
+            ),
             creator=request.user,
             rule=_rule(data.schedule, starts_on),
             starts_on=starts_on,
@@ -289,6 +296,10 @@ def question_update(request, question_id: int, data: QuestionPatch):
     # ``paused`` too (verification round 6: null was ignored)
     if "paused" in given and data.paused is None:
         bad_request(_("Leave out what doesn't change instead of sending null."))
+    if "title" in changes:
+        changes["title"] = mention_title(
+            item, changes["title"], author=request.user, previous=item.title
+        )
     if "schedule" in changes:
         anchor = changes.get("starts_on", item.question.starts_on)
         changes["rule"] = _rule(changes.pop("schedule"), anchor)

@@ -39,7 +39,6 @@ from biwak.api_conventions import (
     person_out,
     refusal,
     refuse_client_switch,
-    safe_title,
     someone_out,
 )
 from biwak.files import attachments, operations, queries
@@ -598,7 +597,14 @@ def folder_update(request, folder_id: int, data: FolderPatch):
             item,
             actor=request.user,
             **(
-                {"title": safe_title(clean_title(data.title), previous=item.title)}
+                {
+                    "title": mention_title(
+                        item,
+                        clean_title(data.title),
+                        author=request.user,
+                        previous=item.title,
+                    )
+                }
                 if "title" in given
                 else {}
             ),
@@ -625,8 +631,13 @@ def folder_create(request, project_id: int, data: FolderIn):
     folder = parent_folder(request, project, data.parent_id)
     _staff_creates(request, Kind.FOLDER)
     refuse_client_switch(project, data.visible_to_clients)
-    # Mentions nobody: their labels safe (verification round 24)
-    title = safe_title(clean_title(data.title))
+    # Mentions resolved, labels safe, as other titles (decided 2026-12-13
+    # by the user, verification round 29: ``@Bob`` stayed text)
+    title = mention_title(
+        new_item(project, data.visible_to_clients),
+        clean_title(data.title),
+        author=request.user,
+    )
     try:
         item = ops.create_folder(
             project=project,

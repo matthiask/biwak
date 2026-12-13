@@ -219,7 +219,9 @@ and answering, `mails.py`).
   round 28: search found them by the stored labels only): a question's
   title stores its `Mention` rows and tells those it newly mentions on
   create and rename (`mentions.update()` with `titled(title, "")`), as
-  other items' titles; a template's copy stores them silently
+  other items' titles, the API resolving `@Ada` in them and making
+  labels safe as in lists' (`mention_title()`, decided 2026-12-13 by the
+  user, verification round 29: stored as sent); a template's copy stores them silently
   (`mentions.copied()`). Answers carry the question's mentions silently,
   as copied rows (`mentions.carried()`: the question's rows of people
   who see the answer), following renames (a copied row of somebody the
