@@ -162,7 +162,7 @@ class SettingsSaveTest(E2ETestCase):
     def test_the_appearance_applies_and_saves_at_once(self):
         page = self.page
         root = "document.documentElement.dataset"
-        accent = "lake" if self.ada.accent != "lake" else "berry"
+        accent = "lake" if self.ada.accent != "lake" else "ember"
         with page.expect_response(answered("/accounts/settings/appearance/")):
             page.locator(f'input[name="accent"][value="{accent}"]').check()
         self.assertEqual(page.evaluate(f"{root}.accent"), accent)

@@ -311,7 +311,7 @@ class User(AbstractBaseUser):
         _("theme"), max_length=10, choices=Theme, default=Theme.AUTO
     )
     accent = models.CharField(
-        _("accent color"), max_length=10, choices=Accent, default=Accent.HEATHER
+        _("accent color"), max_length=10, choices=Accent, default=Accent.LAKE
     )
 
     # The profile image (specs/people.md): 256 pixel WebP in the default

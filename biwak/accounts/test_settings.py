@@ -21,7 +21,24 @@ class PreferencesTest(TestCase):
     def test_defaults(self):
         self.assertTrue(self.ada.keyboard_shortcuts)
         self.assertEqual(self.ada.theme, Theme.AUTO)
-        self.assertEqual(self.ada.accent, Accent.HEATHER)
+        self.assertEqual(self.ada.accent, Accent.LAKE)
+
+    def test_heather_becomes_lake(self):
+        """The default was Heather: everybody who had it gets Lake
+        (decided 2026-12-13 by the user, UI review)"""
+        from importlib import import_module
+
+        from django.apps import apps
+
+        migration = import_module("biwak.accounts.migrations.0038_user_accent_lake")
+        self.ada.accent = Accent.HEATHER
+        self.ada.save()
+        self.cleo.accent = Accent.EMBER
+        self.cleo.save()
+        migration.heather_to_lake(apps, None)
+        self.ada.refresh_from_db()
+        self.cleo.refresh_from_db()
+        self.assertEqual((self.ada.accent, self.cleo.accent), ("lake", "ember"))
 
     def test_the_accent_colors_are_in_the_palette_without_amber(self):
         self.assertTrue(set(Accent.values) <= set(PALETTE))
@@ -80,7 +97,7 @@ class PreferencesTest(TestCase):
                 response = self.client.post("/accounts/settings/appearance/", data)
                 self.assertEqual(response.status_code, 400)
         self.ada.refresh_from_db()
-        self.assertEqual(self.ada.accent, Accent.HEATHER)
+        self.assertEqual(self.ada.accent, Accent.LAKE)
 
     def test_the_page_uses_the_stored_theme_and_accent(self):
         self.ada.theme = "dark"
@@ -112,7 +129,7 @@ class MeAPITest(TestCase):
         me = self.client.get("/api/v1/me/", headers=self.headers).json()
         self.assertEqual(
             (me["keyboard_shortcuts"], me["theme"], me["accent"]),
-            (True, "auto", "heather"),
+            (True, "auto", "lake"),
         )
         response = self.put({"theme": "dark", "accent": "forest"})
         self.assertEqual(response.status_code, 200)

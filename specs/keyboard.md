@@ -142,8 +142,8 @@ guesses, to be tweaked.
 
 | Name | Character | Accent |
 | --- | --- | --- |
-| Heather | violet (the default) | yes |
-| Lake | clear blue | yes |
+| Heather | violet | yes |
+| Lake | clear blue (the default) | yes |
 | Forest | deep green | yes |
 | Glacier | cool teal | yes |
 | Ember | warm orange-red | yes |
@@ -153,6 +153,12 @@ guesses, to be tweaked.
 | Bark | earthy brown | |
 | Berry | magenta | |
 
+- **Lake is the default accent** (decided 2026-12-13 by the user, UI
+  review: violet is the generic choice of generated interfaces; Heather
+  was the default before): new people get it, and a migration gave it to
+  everybody who had Heather (`accounts` 0038), as a stored Heather can't
+  tell a choice from the default; Heather stays to choose in the settings.
+  The stylesheet's `:root` falls back to Lake as well.
 - The clients' amber is not in the palette, so the client badge and
   banner always stand out.
 - Tokens in `frontend/styles/main.css`: `--wb-palette-<name>-<shade>`

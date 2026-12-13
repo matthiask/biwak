@@ -305,22 +305,9 @@ body {
   --wb-palette-berry-text-hover-rgb: 240, 173, 234;
 }
 
-/* The person's accent color: the tokens the rest of the stylesheet uses */
+/* The person's accent color: the tokens the rest of the stylesheet uses;
+   Lake without a choice (decided 2026-12-13 by the user, UI review) */
 :root,
-[data-accent="heather"] {
-  --wb-accent-fill: var(--wb-palette-heather-fill);
-  --wb-accent-fill-hover: var(--wb-palette-heather-fill-hover);
-  --wb-accent-fill-rgb: var(--wb-palette-heather-fill-rgb);
-  --wb-accent-text: var(--wb-palette-heather-text);
-  --wb-accent-text-rgb: var(--wb-palette-heather-text-rgb);
-  --wb-accent-text-hover: var(--wb-palette-heather-text-hover);
-  --wb-accent-text-hover-rgb: var(--wb-palette-heather-text-hover-rgb);
-  --wb-accent-bar: var(--wb-palette-heather-bar);
-  --wb-accent-tint-bg: var(--wb-palette-heather-tint-bg);
-  --wb-accent-tint-ink: var(--wb-palette-heather-tint-ink);
-  --wb-accent-ring: var(--wb-palette-heather-ring);
-}
-
 [data-accent="lake"] {
   --wb-accent-fill: var(--wb-palette-lake-fill);
   --wb-accent-fill-hover: var(--wb-palette-lake-fill-hover);
@@ -333,6 +320,20 @@ body {
   --wb-accent-tint-bg: var(--wb-palette-lake-tint-bg);
   --wb-accent-tint-ink: var(--wb-palette-lake-tint-ink);
   --wb-accent-ring: var(--wb-palette-lake-ring);
+}
+
+[data-accent="heather"] {
+  --wb-accent-fill: var(--wb-palette-heather-fill);
+  --wb-accent-fill-hover: var(--wb-palette-heather-fill-hover);
+  --wb-accent-fill-rgb: var(--wb-palette-heather-fill-rgb);
+  --wb-accent-text: var(--wb-palette-heather-text);
+  --wb-accent-text-rgb: var(--wb-palette-heather-text-rgb);
+  --wb-accent-text-hover: var(--wb-palette-heather-text-hover);
+  --wb-accent-text-hover-rgb: var(--wb-palette-heather-text-hover-rgb);
+  --wb-accent-bar: var(--wb-palette-heather-bar);
+  --wb-accent-tint-bg: var(--wb-palette-heather-tint-bg);
+  --wb-accent-tint-ink: var(--wb-palette-heather-tint-ink);
+  --wb-accent-ring: var(--wb-palette-heather-ring);
 }
 
 [data-accent="forest"] {
