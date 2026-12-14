@@ -1984,6 +1984,86 @@ class FinalStateTest(FeedBase):
         self.assertEqual([row.item for row in entry.rows], [self.todo, second])
 
 
+class MovedAcrossThenOnTest(FeedBase):
+    """Moved to another project and then on there within the hour: the
+    line keeps the first move's source project and says the final target
+    (decided 2026-12-14 by the user, verification round 31: it read "moved
+    Open point from Website", the column lost)"""
+
+    def setUp(self):
+        super().setUp()
+        self.shop = project("Shop", members=[self.ada, self.cleo])
+        self.inbox = ops.create_list(
+            project=self.shop, title="Inbox", creator=self.ada, visible=True
+        )
+        self.later = ops.create_list(
+            project=self.shop, title="Later", creator=self.ada, visible=True
+        )
+        self.doing = ops.create_group(todolist=self.inbox.todolist, title="Doing")
+        Event.objects.all().delete()
+
+    def text(self, user, url=None):
+        # Shop's feed: in the whole one the trace left in Website (staff
+        # only) is between the moves, which then don't merge
+        self.client.force_login(user)
+        return page_text(self.client.get(url or f"/projects/{self.shop.pk}/feed/"))
+
+    def test_then_into_a_column(self):
+        ops.move_todos_to([self.todo], todolist=self.inbox, actor=self.ada)
+        ops.move_todo(self.todo, todolist=self.inbox, group=self.doing, actor=self.ada)
+        for user in [self.ada, self.cleo]:
+            with self.subTest(user=user):
+                text = self.text(user)
+                self.assertIn("Ada moved Open point from Website to Doing", text)
+                self.assertEqual(text.count("moved Open point"), 1)
+        # Clients see no trace, so the whole feed merges them too
+        self.assertIn(
+            "Ada moved Open point from Website to Doing", self.text(self.cleo, "/feed/")
+        )
+
+    def test_then_into_another_list(self):
+        # The move to another project is hidden (``moved_back()``: the last
+        # move into another list is the net change), its source isn't
+        ops.move_todos_to([self.todo], todolist=self.inbox, actor=self.ada)
+        ops.move_todo(self.todo, todolist=self.later, actor=self.ada)
+        for user in [self.ada, self.cleo]:
+            with self.subTest(user=user):
+                self.assertIn(
+                    "Ada moved Open point from Website to Later", self.text(user)
+                )
+
+    def test_the_source_only_where_the_viewer_may_open_it(self):
+        # Cleo left Website: the column alone, as staff's line without it
+        ops.move_todos_to([self.todo], todolist=self.inbox, actor=self.ada)
+        ops.move_todo(self.todo, todolist=self.inbox, group=self.doing, actor=self.ada)
+        Membership.objects.filter(project=self.project, user=self.cleo).delete()
+        text = self.text(self.cleo)
+        self.assertIn("Ada moved Open point to Doing", text)
+        self.assertNotIn("Website", text.split("Filter", 1)[-1])
+
+    def test_merged_rows(self):
+        second = ops.create_todo(
+            todolist=self.shared, title="Second point", creator=self.ada
+        )
+        Event.objects.all().delete()
+        ops.move_todos_to([self.todo, second], todolist=self.inbox, actor=self.ada)
+        ops.move_todo(self.todo, todolist=self.inbox, group=self.doing, actor=self.ada)
+        self.client.force_login(self.ada)
+        url = f"/projects/{self.shop.pk}/feed/"
+        html = self.client.get(url).content.decode()
+        rows = html.split('class="list-unstyled wb-feed-rows">', 1)[1].split("</ul>")
+        self.assertEqual(
+            [
+                " ".join(re.sub(r"<[^>]+>", " ", row).split())
+                for row in rows[0].split("</li>")[:-1]
+            ],
+            [
+                "Open point from Website to Doing",
+                "Second point from Website to Shop",
+            ],
+        )
+
+
 @time_machine.travel(NOW, tick=False)
 class RowsWithoutItemTest(FeedBase):
     """Merged entries of events without an item say what and how many, the

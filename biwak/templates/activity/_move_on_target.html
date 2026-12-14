@@ -1,0 +1,6 @@
+{% load biwak %}{% comment %}
+  Where a to-do moved to another project went on there within the hour
+  (feed.final_state(), decided 2026-12-14 by the user, verification round
+  31): the column or the list, each only where the viewer sees it now
+  (feed.add_target_lists()), else nothing
+{% endcomment %}{% if event.data.to_project %}{% elif event.data.group and event.target_group %}{{ event.target_group|title_text }}{% elif not event.data.group and event.target_list %}{{ event.target_list_shown }}{% endif %}

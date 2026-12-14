@@ -775,14 +775,15 @@ PEOPLE_KEYS = {
 def final_state(events):
     """One event saying what the ``events`` (of one item in one entry,
     newest first) did together (decided 2026-12-14 by the user): the newest,
-    a move's target the last one's and its source the first one's;
+    a move's target the last one's and its source project the first move
+    to another project's, also one ``moved_back()`` hid (``moved_from``);
     assignments, removals and shares naming everybody once, oldest first;
     a check-in's people asked from before the first change to after the
     last; to-dos added summed up. A copy where it differs from the newest,
     with what ``attach()`` added for the viewer, so it says nothing the
     events wouldn't."""
     latest = events[0]
-    if len(events) == 1:
+    if len(events) == 1 and not getattr(latest, "moved_from", None):
         return latest
     oldest = events[-1]
     row = copy.copy(latest)
@@ -799,9 +800,19 @@ def final_state(events):
         row.assignee_names = list(row.assignee_links.values())
         row.is_self_assigned = is_self_assigned(row)
     elif latest.action == Action.MOVED:
-        row.source_project = getattr(oldest, "source_project", "")
-        if "from_project_id" in oldest.data:
-            row.data["from_project_id"] = oldest.data["from_project_id"]
+        # From the first move to another project, also one ``moved_back()``
+        # hid (``timeline.moved_from()``), the target the last move's
+        # (decided 2026-12-14 by the user, verification round 31: "moved
+        # Open point from Website", the column it went on into lost)
+        across = [
+            move
+            for event in reversed(events)
+            for move in (getattr(event, "moved_from", None), event)
+            if move is not None and "from_project_id" in move.data
+        ]
+        row.source_project = getattr(across[0], "source_project", "") if across else ""
+        if across:
+            row.data["from_project_id"] = across[0].data["from_project_id"]
     elif latest.action == Action.EDITED:
         if all("people_was" in event.data for event in events):
             row.data["people_was"] = oldest.data["people_was"]
@@ -1161,12 +1172,16 @@ def merge(events):
     day, become one entry. A person's completing and reopening an item
     back and forth (each within an hour of the one before, on the same
     day) shows as the net change (``timeline.cancelled()``)."""
-    from biwak.activity.timeline import cancelled, moved_back, who
+    from biwak.activity.timeline import cancelled, moved_back, moved_from, who
 
     others = _others(events)
     hidden = cancelled(events, together=_together, others=others) | moved_back(
         events, together=_together, others=others
     )
+    carried = moved_from(events, together=_together, others=others)
+    for event in events:
+        if event.pk in carried:
+            event.moved_from = carried[event.pk]
     events = [event for event in events if event.pk not in hidden]
     events = with_assignments(events)
     entries = []

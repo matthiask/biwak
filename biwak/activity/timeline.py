@@ -221,18 +221,11 @@ def _net_moves(run):
     return hidden
 
 
-def moved_back(events, *, together=_always, others=(), anybody=False):
-    """The IDs of the moves (of ``events``, in any order) a later one makes
-    pointless: each person's consecutive moves of an item into other
-    columns or lists (other events don't break them up, another person's
-    move does, also one of ``others`` like in ``cancelled()``) are their
-    net change (``_net_moves()``), nothing when the to-do is back where it
-    was (decision B, decided 2026-11-22). Like ``cancelled()``, for the
-    feed; the timeline does it in ``combine()``. ``anybody``: the moves of
-    everybody together, only those into another list and back, which
-    cancel out whoever made them (the lantern and mails, decided
-    2026-11-28 by the user, verification round 3)."""
-    runs = {}  # item ID -> runs of [(event, kind, to, was, column, column_was)]
+def _move_runs(events, *, together, others, anybody):
+    """``{item ID: [run, …]}``: each person's consecutive moves of an item
+    (``moved_back()``), a run ``[(event, kind, to, was, column,
+    column_was)]`` oldest first"""
+    runs = {}
     for event, other in _in_order(events, others, {Action.MOVED}):
         move = _move_kind(event)
         if move is None:
@@ -251,8 +244,24 @@ def moved_back(events, *, together=_always, others=(), anybody=False):
             item_runs[-1].append((event, *move))
         else:
             item_runs.append([(event, *move)])
+    return runs
+
+
+def moved_back(events, *, together=_always, others=(), anybody=False):
+    """The IDs of the moves (of ``events``, in any order) a later one makes
+    pointless: each person's consecutive moves of an item into other
+    columns or lists (other events don't break them up, another person's
+    move does, also one of ``others`` like in ``cancelled()``) are their
+    net change (``_net_moves()``), nothing when the to-do is back where it
+    was (decision B, decided 2026-11-22). Like ``cancelled()``, for the
+    feed; the timeline does it in ``combine()``. ``anybody``: the moves of
+    everybody together, only those into another list and back, which
+    cancel out whoever made them (the lantern and mails, decided
+    2026-11-28 by the user, verification round 3)."""
     result = set()
-    for item_runs in runs.values():
+    for item_runs in _move_runs(
+        events, together=together, others=others, anybody=anybody
+    ).values():
         for run in filter(None, item_runs):
             hidden = _net_moves(run)
             if (
@@ -261,6 +270,25 @@ def moved_back(events, *, together=_always, others=(), anybody=False):
                 and any(m[1] == "list" for m in run)
             ):
                 result |= hidden
+    return result
+
+
+def moved_from(events, *, together=_always, others=()):
+    """``{ID: event}``: the moves shown of each run of ``moved_back()``
+    whose first move to another project it hides, and that move, whose
+    source project their line keeps ("moved Open point from Website to
+    Later", decided 2026-12-14 by the user, verification round 31)"""
+    result = {}
+    for item_runs in _move_runs(
+        events, together=together, others=others, anybody=False
+    ).values():
+        for run in filter(None, item_runs):
+            across = [m[0] for m in run if "from_project_id" in m[0].data]
+            hidden = _net_moves(run)
+            if across and across[0].pk in hidden:
+                for move in run:
+                    if move[0].pk not in hidden:
+                        result[move[0].pk] = across[0]
     return result
 
 

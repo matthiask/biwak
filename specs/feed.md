@@ -82,7 +82,13 @@ From the events (`biwak/activity/`, `notifications.md`);
   without an item), at the
   place of its newest event, saying what the item's events did
   together (`feed.final_state()`): a move its last target (its
-  source the first move's), assignments, removals and shares everybody
+  source project the first move to another project's: moved to another
+  project and on into a column or list there within the hour reads "Ada
+  moved Open point from Website to Doing", also when `moved_back()`
+  hides the move to the other project, `timeline.moved_from()`; each
+  named only where the viewer may see it, so a client never reads more
+  than staff; decided 2026-12-14 by the user, verification round 31: it
+  read "from Website", the column lost), assignments, removals and shares everybody
   once, oldest first ("Pack – assigned to Bob, Dan", "taken on" only
   where its actor alone is assigned), a check-in's people asked from
   before the first change to after the last, to-dos added summed up,

@@ -91,7 +91,12 @@
   {% if event.source_project and event.target_project %}
     {% blocktranslate with source=event.source_project target=event.target_project %}from {{ source }} to {{ target }}{% endblocktranslate %}
   {% elif event.source_project %}
-    {% blocktranslate with source=event.source_project %}from {{ source }}{% endblocktranslate %}
+    {% capture as target %}{% include "activity/_move_on_target.html" %}{% endcapture %}
+    {% if target %}
+      {% blocktranslate with source=event.source_project %}from {{ source }} to {{ target }}{% endblocktranslate %}
+    {% else %}
+      {% blocktranslate with source=event.source_project %}from {{ source }}{% endblocktranslate %}
+    {% endif %}
   {% elif event.target_project %}
     {% blocktranslate with target=event.target_project %}to {{ target }}{% endblocktranslate %}
   {% elif event.data.to_project %}
