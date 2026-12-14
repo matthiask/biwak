@@ -193,8 +193,11 @@ own time zone per question goes (`checkins.md`, decided 2026-11-22).
   everybody."; German "Ruhezeiten", "Abwesenheit", "Abwesend bis 3.
   Dez.: …", "Ich bin zurück". The CLI's `members` and `people` show
   "(away until 2026-12-03)" after the name.
-- **Shown:** a small moon (`bi-moon-fill`) on the mark's lower right
-  (`{% avatar %}`, `frontend/avatar.js`);
+- **Shown:** a ring in ember around the mark and a beach umbrella
+  (`bi-umbrella-fill`) on an ember dot at its lower right (`{% avatar %}`,
+  `frontend/avatar.js`; decided 2026-12-14 by the user: the small grey
+  moon before it went unnoticed, above all among a conversation's
+  faces);
   the mark's title is the name and on a second line "Away until 3 Dec:
   <note>" (the date with the year when it isn't this one). Pickers and
   the `@` list add "away until 3 Dec" to the entry; the team's page and
