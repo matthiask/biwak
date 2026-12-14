@@ -83,7 +83,9 @@ verification round 2).
   2026-12-13 by the user, verification round 28). Somebody taken off
   again within the minute isn't told of the assignment at all: the
   assignment's and, when only the assignment's subscription told them of
-  it (not watching its list, "everything", not mentioned; any
+  it (not watching the list it was created in, "everything", not
+  mentioned; moved within the minute, the list it's in now was read
+  until found 2026-12-14 in verification round 30; any
   subscriber of the list counted until found 2026-12-14 in verification
   round 30: one on "only what concerns me" kept "Dan added it."), the
   creation's notification go as they're taken off

@@ -857,8 +857,8 @@ def forget_taken_off(item, removed):
         # "only what concerns me"; found 2026-12-14 in verification round
         # 30)
         untold -= set(creation.data.get("mentioned", ()))
-        if untold and item.parent_id:
-            untold -= {user.pk for user in watchers(item.parent)}
+        if untold and (todolist := _created_in(item, creation)):
+            untold -= {user.pk for user in watchers(todolist)}
         gone[creation] = untold
     for event, people in gone.items():
         if not people:
@@ -873,6 +873,27 @@ def forget_taken_off(item, removed):
         deleted = set(unmailed.values_list("user", flat=True))
         unmailed.delete()
         live.lantern_changed(deleted, item=item, visible=event.is_client_visible)
+
+
+def _created_in(item, creation):
+    """The list the to-do was created in, whose watchers its creation told:
+    where its first move since took it from (``to_was``, kept by merged
+    moves), else where it is (found 2026-12-14 in verification round 30:
+    moved within the minute, the list it's in now was read)"""
+    was = (
+        Event.objects
+        .filter(item=item, action=Action.MOVED, data__has_key="to_was")
+        .filter(
+            Q(created_at__gt=creation.created_at)
+            | Q(created_at=creation.created_at, pk__gt=creation.pk)
+        )
+        .order_by("created_at", "pk")
+        .values_list("data__to_was", flat=True)
+        .first()
+    )
+    if was is None:
+        return item.parent
+    return Item.objects.filter(pk=was).first()
 
 
 def _telling(item, comment, only):

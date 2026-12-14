@@ -5349,4 +5349,5 @@ show a row per item in its final state, counted by items
 
 Built (2026-12-14, `fix47-notify`): to fix 1, `forget_taken_off()`
 keeps the creation's notification only for the list's watchers
-(`watchers()`), not every subscriber.
+(`watchers()`), not every subscriber; 3, of the list it was created
+in (`_created_in()`: where its first move since took it from).
