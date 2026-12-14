@@ -12,6 +12,7 @@ from django.http import Http404, HttpResponse, HttpResponseBadRequest, JsonRespo
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.cache import patch_vary_headers
 from django.utils.dates import WEEKDAYS
 from django.utils.translation import gettext, gettext_lazy as _
 from django.views.decorators.cache import never_cache
@@ -93,6 +94,14 @@ class FilterForm(Form):
             ]
 
 
+# The header frontend/feed.js asks for a page's entries with
+FEED_PAGE_HEADER = "HX-Feed-Page"
+
+
+def is_feed_page(request):
+    return request.headers.get(FEED_PAGE_HEADER) == "true"
+
+
 def feed_page(request, *, title, url, project=None):
     form = FilterForm(request.GET or None, user=request.user, project=project)
     filters = form.cleaned_data if form.is_valid() else {}
@@ -119,24 +128,40 @@ def feed_page(request, *, title, url, project=None):
     ]
     query = request.GET.copy()
     query.pop("before", None)
+    # A page further down: "Newest" leads back to the top, filters kept
+    newest = f"{url}?{query.urlencode()}" if query else url
     older = None
     if more:
         query["before"] = more
         older = f"{url}?{query.urlencode()}"
-    return render(
-        request,
-        "activity/feed.html",
-        {
-            "title": title,
-            "url": url,
-            "project": project,
-            "form": form,
-            "days": days,
-            "older": older,
-            # How many: "Filters" on phones says it (specs/ui.md)
-            "filtered": sum(1 for name in form.fields if request.GET.get(name)),
-        },
-    )
+    context = {
+        "project": project,
+        "days": days,
+        "older": older,
+    }
+    if is_feed_page(request):
+        # Scrolling appends the next page in place (frontend/feed.js): only
+        # its entries and its "Older" (decided 2026-12-14 by the user)
+        response = render(
+            request, "activity/_feed_page.html", context | {"appended": True}
+        )
+    else:
+        response = render(
+            request,
+            "activity/feed.html",
+            context
+            | {
+                "title": title,
+                "url": url,
+                "form": form,
+                "newest": newest if "before" in request.GET else None,
+                # How many: "Filters" on phones says it (specs/ui.md)
+                "filtered": sum(1 for name in form.fields if request.GET.get(name)),
+            },
+        )
+    # The same address answers the page and its entries
+    patch_vary_headers(response, [FEED_PAGE_HEADER])
+    return response
 
 
 def feed(request):

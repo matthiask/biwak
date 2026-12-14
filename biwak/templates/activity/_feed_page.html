@@ -1,0 +1,14 @@
+{% load i18n %}
+{% comment %}
+  A page of the feed's entries and its "Older" (feed.html; alone, the next
+  page frontend/feed.js appends when "Older" scrolls into view; decided
+  2026-12-14 by the user, specs/feed.md, "Paging"). Without JavaScript,
+  or with a modifier key, "Older" is the next page.
+{% endcomment %}
+{# An appended page has entries ("Older" never leads to an empty page); else nothing rather than "Nothing yet." #}
+{% if days or not appended %}{% include "activity/_entries.html" %}{% endif %}
+{% if older %}
+  <p class="mt-4" data-feed-more>
+    <a class="btn btn-quiet" href="{{ older }}" data-feed-older>{% translate "Older" %}</a>
+  </p>
+{% endif %}

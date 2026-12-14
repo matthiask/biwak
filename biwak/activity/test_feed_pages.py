@@ -1,0 +1,142 @@
+"""The feed's older pages appended in place (specs/feed.md, "Paging",
+decided 2026-12-14 by the user): the same address answers the entries only
+for ``frontend/feed.js`` (the ``HX-Feed-Page`` header), with their own
+"Older"; a page further down offers "Newest". The scrolling itself is
+``biwak/test_e2e_feed.py``'s."""
+
+import datetime as dt
+import re
+
+from biwak.activity import feed
+from biwak.activity.models import Action
+from biwak.activity.test_feed import NOW, FeedBase, event_at
+
+
+FRAGMENT = {"HTTP_HX_FEED_PAGE": "true"}
+
+
+def older_link(html):
+    """The address of a page's "Older", unescaped"""
+    found = re.search(r'href="([^"]+)" data-feed-older', html)
+    return found and found.group(1).replace("&amp;", "&")
+
+
+def days(html):
+    return re.findall(r'data-feed-day="([^"]+)"', html)
+
+
+class FeedPagesTest(FeedBase):
+    def setUp(self):
+        # More than a page, also for a client, one day, Ada and Bob in
+        # turns (nothing merges), every fifth on the internal to-do
+        for n in range(feed.PAGE_SIZE + 20):
+            event_at(
+                [self.ada, self.bob][n % 2],
+                Action.EDITED,
+                self.secret if n % 5 == 0 else self.todo,
+                NOW - dt.timedelta(minutes=5 * n),
+            )
+
+    def test_the_next_page_alone(self):
+        self.client.force_login(self.ada)
+        first = self.client.get("/feed/")
+        html = first.content.decode()
+        self.assertIn("data-feed-pages", html)
+        older = older_link(html)
+        self.assertEqual(older, first.context["older"])
+        self.assertIn("before=", older)
+        # The first page offers no way to the newest: it is
+        self.assertNotContains(first, "Newest")
+
+        response = self.client.get(older, **FRAGMENT)
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("HX-Feed-Page", response["Vary"])
+        self.assertIn("HX-Feed-Page", first["Vary"])
+        fragment = response.content.decode()
+        # The entries and nothing around them
+        self.assertNotIn("<html", fragment)
+        self.assertNotIn("wb-filters", fragment)
+        self.assertNotIn("Newest", fragment)
+        self.assertIn("wb-feed-entry", fragment)
+        # The last page: no "Older"
+        self.assertIsNone(older_link(fragment))
+        # The same day as the first page's last: feed.js joins them
+        self.assertEqual(days(html)[-1], days(fragment)[0])
+
+    def test_without_the_header_the_page(self):
+        self.client.force_login(self.ada)
+        older = self.client.get("/feed/").context["older"]
+        response = self.client.get(older)
+        self.assertContains(response, "wb-filters")
+        self.assertContains(response, "data-feed-pages")
+        # A way back to the top
+        self.assertContains(
+            response, '<a class="btn btn-sm btn-quiet" href="/feed/">Newest</a>'
+        )
+
+    def test_filters_are_carried(self):
+        self.client.force_login(self.ada)
+        first = self.client.get("/feed/", {"person": self.bob.pk, "kind": "todo"})
+        # Bob's half of them: one page
+        self.assertIsNone(first.context["older"])
+        for n in range(feed.PAGE_SIZE):
+            event_at(
+                self.bob,
+                Action.EDITED,
+                [self.todo, self.secret][n % 2],
+                NOW - dt.timedelta(minutes=5 * n + 2),
+            )
+        first = self.client.get("/feed/", {"person": self.bob.pk, "kind": "todo"})
+        older = older_link(first.content.decode())
+        self.assertIn(f"person={self.bob.pk}", older)
+        self.assertIn("kind=todo", older)
+        fragment = self.client.get(older, **FRAGMENT)
+        names = {
+            entry.latest.actor
+            for _day, _label, entries in fragment.context["days"]
+            for entry in entries
+        }
+        self.assertEqual(names, {self.bob})
+        # The page further down: "Newest" keeps the filters
+        page = self.client.get(older)
+        self.assertContains(
+            page,
+            f'href="/feed/?person={self.bob.pk}&amp;kind=todo">Newest</a>',
+        )
+
+    def test_a_client_gets_what_it_sees(self):
+        # Cleo sees the shared to-do's events only, more than a page
+        self.client.force_login(self.cleo)
+        url = f"/projects/{self.project.pk}/feed/"
+        first = self.client.get(url)
+        older = older_link(first.content.decode())
+        self.assertTrue(older.startswith(f"{url}?before="))
+        fragment = self.client.get(older, **FRAGMENT)
+        self.assertEqual(fragment.status_code, 200)
+        self.assertNotContains(fragment, "<html")
+        self.assertContains(fragment, "Open point")
+        self.assertNotContains(fragment, "Secret")
+
+    def test_staff_get_the_internal_ones(self):
+        self.client.force_login(self.ada)
+        url = f"/projects/{self.project.pk}/feed/"
+        fragment = self.client.get(self.client.get(url).context["older"], **FRAGMENT)
+        self.assertContains(fragment, "Secret")
+
+    def test_an_empty_page_says_nothing(self):
+        # Everything trashed between two pages, say: not "Nothing yet."
+        # under the entries shown
+        self.client.force_login(self.ada)
+        before = "1000000000000000,1"
+        response = self.client.get("/feed/", {"before": before}, **FRAGMENT)
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, "Nothing yet.")
+        self.assertNotContains(response, "wb-feed-day")
+        self.assertContains(
+            self.client.get("/feed/", {"before": before}), "Nothing yet."
+        )
+
+    def test_invalid_cursor(self):
+        self.client.force_login(self.ada)
+        response = self.client.get("/feed/", {"before": "x"}, **FRAGMENT)
+        self.assertEqual(response.status_code, 400)
