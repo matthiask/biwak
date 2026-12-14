@@ -5346,3 +5346,7 @@ says "nach", as the single line (5, no change).
 Also built meanwhile (2026-12-14, decided by the user): merged entries
 show a row per item in its final state, counted by items
 (`feed.final_state()`, `specs/feed.md`).
+
+Built (2026-12-14, `fix47-notify`): to fix 1, `forget_taken_off()`
+keeps the creation's notification only for the list's watchers
+(`watchers()`), not every subscriber.

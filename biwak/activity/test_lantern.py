@@ -1811,6 +1811,39 @@ class CreatedAndAssignedTest(LanternTestCase):
         # Dan is still told
         self.assertIn("Ada Example added it and assigned you.", self.lines(dan))
 
+    def test_taken_off_again_subscribed_to_the_list(self):
+        """Subscribed to the list on "only what concerns me": the creation
+        told them through the assignment only, so nothing is left (found
+        2026-12-14 in verification round 30: every subscriber of the list
+        counted as told of the creation, "Ada added it." stayed)"""
+        self.bob.notification_level = NotificationLevel.CONCERNS_ME
+        self.bob.save()
+        subscribe(self.bob, self.shared)
+        todo = self.act(
+            lambda: ops.create_todo(
+                todolist=self.shared,
+                title="New",
+                creator=self.ada,
+                assignees=[self.bob],
+            )
+        )
+        self.act(lambda: ops.unassign(todo, [self.bob], actor=self.ada))
+        self.assertEqual(lantern.unread_count(self.bob), 0)
+
+    def test_taken_off_again_watching_the_list(self):
+        """Watching the list ("everything"), the creation stays"""
+        subscribe(self.bob, self.shared)
+        todo = self.act(
+            lambda: ops.create_todo(
+                todolist=self.shared,
+                title="New",
+                creator=self.ada,
+                assignees=[self.bob],
+            )
+        )
+        self.act(lambda: ops.unassign(todo, [self.bob], actor=self.ada))
+        self.assertIn("Ada Example added it.", self.lines(self.bob))
+
     def test_all_assignments_of_the_minute_join(self):
         """Every assignment by the creator within the minute joins the one
         line (decided 2026-12-13 by the user, verification round 27: two

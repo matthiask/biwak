@@ -814,7 +814,7 @@ def forget_taken_off(item, removed):
     them, "Ada added it (and mentioned you)." (``mails._assignment()``);
     else their unmailed notifications of them go, and of the creation too
     when only the assignment's subscription told them of it (not its
-    list's subscribers, not mentioned; decided 2026-12-13 by the user,
+    list's watchers, ``watchers()``, not mentioned; decided 2026-12-13 by the user,
     verification round 29: no mail, no lantern entry, no push). The
     subscription stays, as a removed mention's (``forget_mentions()``). A
     query after a creation's minute, a few within it."""
@@ -852,14 +852,13 @@ def forget_taken_off(item, removed):
         gone[event] = people - set(event.data.get("mentioned", ()))
     untold = set().union(*gone.values()) if gone else set()
     if untold:
-        # Told of the creation otherwise: its list's subscribers, mentioned
+        # Told of the creation otherwise: mentioned, or watching its list
+        # (``wanting()``: its subscribers on "everything", not those on
+        # "only what concerns me"; found 2026-12-14 in verification round
+        # 30)
         untold -= set(creation.data.get("mentioned", ()))
-        if item.parent_id:
-            untold -= set(
-                Subscription.objects.filter(
-                    item=item.parent_id, user__in=untold
-                ).values_list("user", flat=True)
-            )
+        if untold and item.parent_id:
+            untold -= {user.pk for user in watchers(item.parent)}
         gone[creation] = untold
     for event, people in gone.items():
         if not people:

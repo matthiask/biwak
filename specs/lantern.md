@@ -83,8 +83,11 @@ verification round 2).
   2026-12-13 by the user, verification round 28). Somebody taken off
   again within the minute isn't told of the assignment at all: the
   assignment's and, when only the assignment's subscription told them of
-  it (not its list's subscribers, not mentioned), the creation's
-  notification go as they're taken off (`notify.forget_taken_off()`; the
+  it (not watching its list, "everything", not mentioned; any
+  subscriber of the list counted until found 2026-12-14 in verification
+  round 30: one on "only what concerns me" kept "Dan added it."), the
+  creation's notification go as they're taken off
+  (`notify.forget_taken_off()`; the
   subscription stays, as a removed mention's); mentioned by the to-do,
   the assignment's notification stays and says "Dan added it (and
   mentioned you)." (decided 2026-12-13 by the user, verification round
