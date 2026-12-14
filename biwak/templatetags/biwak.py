@@ -451,11 +451,21 @@ def _viewer(context):
     return request.user if request is not None else reader()
 
 
+# A conversation's faces on hover, the front one's included; beyond, "+N"
+CONVERSATION_FACES = 8
+
+
 @register.simple_tag(takes_context=True)
-def conversation_people(context, entry):
-    """Who took part in a conversation of the feed besides the viewer
-    (``Conversation.people()``): the mark's faces"""
-    return entry.people(_viewer(context))
+def conversation_faces(context, entry):
+    """A conversation's faces in the feed (``Conversation.faces()``): the
+    front one, those behind it (two at rest, up to ``CONVERSATION_FACES``
+    with the front one on hover) and how many more ("+N")"""
+    faces = entry.faces(_viewer(context))
+    return {
+        "front": faces[0] if faces else None,
+        "behind": faces[1:CONVERSATION_FACES],
+        "more": max(len(faces) - CONVERSATION_FACES, 0),
+    }
 
 
 @register.simple_tag(takes_context=True)

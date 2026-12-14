@@ -467,62 +467,66 @@ class ConversationTest(FeedBase):
             [e.excerpt for e in entry.comments], ["First", "Second", "Third"]
         )
 
-    def mark(self, user):
-        """The titles of the first conversation's faces, front first, and
-        its headline"""
+    def faces(self, user):
+        """The first conversation's faces, front first, by their titles
+        ("+N" for the chip): those at rest and all of the petal"""
         self.client.force_login(user)
-        response = self.client.get("/feed/")
-        html = response.content.decode()
-        html = html.split('class="wb-feed-faces">', 1)[1]
-        mark = html.split("</div>")[0]
-        faces = re.findall(r'title="([^"]+)"', mark)
-        behind = mark.split('class="wb-feed-face-behind">', 1)
-        headline = html.split('class="wb-feed-headline">', 1)[1].split("</div>")[0]
-        headline = " ".join(strip_tags(headline).split())
-        # The face behind comes first in the markup
-        if len(behind) > 1:
-            faces = faces[1:] + faces[:1]
-        return faces, headline
+        html = self.client.get("/feed/").content.decode()
+        mark = html.split('class="wb-feed-faces">', 1)[1].split("</div>")[0]
+        # The front face comes last in the markup, above those behind it
+        front = re.findall(r'title="([^"]+)"', mark)[-1]
+        rest, petal = [front], [front]
+        for chunk in mark.split('class="wb-feed-face-behind')[1:]:
+            classes = chunk.split('"', 1)[0]
+            if "wb-feed-face-more" in classes:
+                face = re.search(r">(\+\d+)<", chunk)[1]
+            else:
+                face = re.search(r'title="([^"]+)"', chunk)[1]
+            petal.append(face)
+            if "wb-feed-face-petal" not in classes:
+                rest.append(face)
+        return rest, petal
 
-    def test_the_mark_leaves_out_the_viewer(self):
-        """The first other person to comment, a second one behind as a
-        crescent (decided 2026-12-14 by the user, comparing with Basecamp);
-        the headline names nobody (decided 2026-12-14 by the user)"""
+    def mark(self, user):
+        """The first conversation's faces at rest, front first"""
+        return self.faces(user)[0]
+
+    def test_the_viewer_behind_the_others(self):
+        """The first other person to comment in front, the viewer behind as
+        a crescent: they took part (decided 2026-12-14 by the user,
+        comparing with Basecamp); the headline names nobody"""
         self.comment(self.bob, 30, text="First")
         self.comment(self.ada, 10, text="Second")
-        # Ada wrote last: Bob's face, not her own
+        # Ada wrote last: Bob's face in front, her own behind
+        self.assertEqual(self.mark(self.ada), ["Bob Example", "Ada Example"])
+        # Bob sees Ada in front
+        self.assertEqual(self.mark(self.bob), ["Ada Example", "Bob Example"])
+        html = self.client.get("/feed/").content.decode()
+        headline = html.split('class="wb-feed-headline">', 1)[1].split("</div>")[0]
         self.assertEqual(
-            self.mark(self.ada), (["Bob Example"], "Conversation on Open point")
-        )
-        # Bob sees Ada
-        self.assertEqual(
-            self.mark(self.bob), (["Ada Example"], "Conversation on Open point")
+            " ".join(strip_tags(headline).split()), "Conversation on Open point"
         )
         # The comment icon stays in the gutter
-        html = self.client.get("/feed/").content.decode()
         gutter = html.split('class="wb-feed-kind">', 1)[1].split("</span>")[0]
         self.assertIn("bi-chat", gutter)
 
-    def test_two_others_in_the_order_they_first_commented(self):
+    def test_the_others_in_the_order_they_first_commented(self):
         dan = person("Dan")
         Membership.objects.create(project=self.project, user=dan)
         self.comment(self.bob, 40, text="One")
         self.comment(dan, 30, text="Two")
         self.comment(self.bob, 20, text="Three")
         self.comment(self.ada, 10, text="Four")
+        # Two behind at rest: the viewer's comes after the others
         self.assertEqual(
-            self.mark(self.ada),
-            (["Bob Example", "Dan Example"], "Conversation on Open point"),
+            self.mark(self.ada), ["Bob Example", "Dan Example", "Ada Example"]
         )
-        # Somebody who didn't comment sees both
+        # Somebody who didn't comment sees the three in their order
         eve = person("Eve")
         Membership.objects.create(project=self.project, user=eve)
-        self.assertEqual(
-            self.mark(eve),
-            (["Bob Example", "Dan Example"], "Conversation on Open point"),
-        )
+        self.assertEqual(self.mark(eve), ["Bob Example", "Dan Example", "Ada Example"])
 
-    def test_three_and_more_others(self):
+    def test_two_behind_at_rest_all_in_the_petal(self):
         dan, eve, finn = (person(n) for n in ["Dan", "Eve", "Finn"])
         for someone in [dan, eve, finn]:
             Membership.objects.create(project=self.project, user=someone)
@@ -531,45 +535,68 @@ class ConversationTest(FeedBase):
         self.comment(eve, 30)
         self.comment(self.bob, 20)
         self.comment(finn, 10)
+        rest, petal = self.faces(self.ada)
+        self.assertEqual(rest, ["Dan Example", "Eve Example", "Bob Example"])
+        # Pointed at: everybody, the viewer last
         self.assertEqual(
-            self.mark(self.ada),
-            (["Dan Example", "Eve Example"], "Conversation on Open point"),
+            petal,
+            [
+                "Dan Example",
+                "Eve Example",
+                "Bob Example",
+                "Finn Example",
+                "Ada Example",
+            ],
+        )
+
+    def test_eight_faces_in_the_petal_then_more(self):
+        names = [f"Person{n}" for n in range(10)]
+        people = []
+        for minutes, name in enumerate(names):
+            someone = person(name)
+            people.append(someone)
+            Membership.objects.create(project=self.project, user=someone)
+            self.comment(someone, 50 - minutes)
+        self.comment(self.ada, 10)
+        rest, petal = self.faces(self.ada)
+        self.assertEqual(rest, [f"{name} Example" for name in names[:3]])
+        # Eight faces, then the last two others and Ada as "+3"
+        self.assertEqual(petal, [f"{name} Example" for name in names[:8]] + ["+3"])
+        # Exactly eight: no "+N"
+        Event.objects.filter(actor__in=people[7:]).delete()
+        rest, petal = self.faces(self.ada)
+        self.assertEqual(
+            petal, [f"{name} Example" for name in names[:7]] + ["Ada Example"]
         )
 
     def test_the_viewer_alone(self):
         self.comment(self.ada, 30, text="Note to self")
         self.comment(self.ada, 10, text="Another")
-        self.assertEqual(
-            self.mark(self.ada), (["Ada Example"], "Conversation on Open point")
-        )
+        self.assertEqual(self.faces(self.ada), (["Ada Example"], ["Ada Example"]))
         # Others see the same
-        self.assertEqual(
-            self.mark(self.bob), (["Ada Example"], "Conversation on Open point")
-        )
+        self.assertEqual(self.mark(self.bob), ["Ada Example"])
 
-    def test_people_without_a_viewer(self):
+    def test_faces_without_a_viewer(self):
         """Rendered outside a request nobody is left out"""
         self.comment(self.ada, 30)
         self.comment(self.bob, 10)
         (entry,) = self.entries()
-        self.assertEqual(entry.people(), [self.ada, self.bob])
-        self.assertEqual(entry.people(self.ada), [self.bob])
+        self.assertEqual(entry.faces(), [self.ada, self.bob])
+        self.assertEqual(entry.faces(self.ada), [self.bob, self.ada])
 
-    def test_clients_arent_told_of_internal_commenters(self):
+    def test_clients_arent_shown_internal_commenters(self):
         """A client's conversation has the comments they may see: a person
-        whose comments were all internal shows no face"""
+        whose comments were all internal shows no face, not in the petal
+        either"""
         dan = person("Dan")
         Membership.objects.create(project=self.project, user=dan)
         self.comment(dan, 50, self.secret, text="Internal")
         ops.set_visibility(self.internal, visible=True, actor=self.ada)
         self.comment(self.ada, 30, self.secret, text="Now visible")
         self.comment(self.cleo, 20, self.secret, text="Thanks")
+        self.assertEqual(self.faces(self.cleo), (["Ada Example", "Cleo Example"],) * 2)
         self.assertEqual(
-            self.mark(self.cleo), (["Ada Example"], "Conversation on Secret")
-        )
-        self.assertEqual(
-            self.mark(self.bob),
-            (["Dan Example", "Ada Example"], "Conversation on Secret"),
+            self.mark(self.bob), ["Dan Example", "Ada Example", "Cleo Example"]
         )
 
     def test_other_events_in_between_dont_break_it_up(self):
@@ -659,6 +686,11 @@ class ConversationTest(FeedBase):
         few = queries()
         for n in range(8):
             self.comment(self.bob, 80 - n, text=f"More {n}")
+        # More faces, in the petal and beyond it
+        for n in range(10):
+            someone = person(f"Person{n}")
+            Membership.objects.create(project=self.project, user=someone)
+            self.comment(someone, 60 - n, text=f"Joining {n}")
         other = ops.create_todo(todolist=self.shared, title="Other", creator=self.ada)
         for n in range(4):
             self.comment(self.ada, 20 - n, other, text=f"Elsewhere {n}")

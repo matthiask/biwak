@@ -162,7 +162,8 @@ one conversation, at the place of the newest one, complete even when it
 started further down. Each entry shows its time and a small icon of
 what happened on the left, then who did it, the project, the line and
 an excerpt; a conversation, "Conversation on Order the tent", shows the
-faces of who else took part (yours only when you were alone), and its
+faces of who else took part, yours behind them (pointed at, they open
+up to show everybody), and its
 comments are one or two lines each, who and what they said (on a phone the time
 is on the project's line). What a person does to several items of a list
 within an hour is one entry, "Ada completed 3 to-dos", with their

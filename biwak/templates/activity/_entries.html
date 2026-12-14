@@ -19,21 +19,30 @@
               <span class="wb-feed-kind">{% include "activity/_action_icon.html" %}</span>
             </div>
             {% comment %}
-              Who did it. A conversation's faces leave out the viewer: the first
-              other person to comment, a second one's peeking out behind as a
-              crescent, the viewer's own only when nobody else took part (decided
-              2026-12-14 by the user, comparing with Basecamp: the viewer's own
-              face as the latest commenter told them nothing;
-              feed.Conversation.people()); a face, not an icon, where the others
-              have one, the comment icon in the gutter as every kind's (decided
-              2026-12-13 by the user)
+              Who did it. A conversation's faces (feed.Conversation.faces(),
+              decided 2026-12-14 by the user, comparing with Basecamp): the
+              first other person to comment in front, the next others and then
+              the viewer, if they took part, behind it, two at rest peeking out
+              further and further to the left; the viewer's own in front only
+              when nobody else took part. Pointed at, up to eight faces open
+              up around the front one like a petal, each with its name as the
+              title, beyond that "+N" (wb-feed-face-petal: only then). A face,
+              not an icon, where the others have one, the comment icon in the
+              gutter as every kind's (decided 2026-12-13 by the user)
             {% endcomment %}
             <div class="wb-feed-mark">
               {% if entry.is_conversation %}
-                {% conversation_people entry as people %}
+                {% conversation_faces entry as faces %}
                 <span class="wb-feed-faces">
-                  {% if people.1 %}<span class="wb-feed-face-behind">{% avatar people.1 "md" %}</span>{% endif %}
-                  {% if people.0 %}{% avatar people.0 "md" %}{% endif %}
+                  {% for person in faces.behind %}<span
+                      class="wb-feed-face-behind{% if forloop.counter > 2 %} wb-feed-face-petal{% endif %}"
+                      style="--i: {{ forloop.counter }}"
+                    >{% avatar person "md" %}</span>{% endfor %}
+                  {% if faces.more %}<span
+                      class="wb-feed-face-behind wb-feed-face-petal wb-feed-face-more"
+                      style="--i: {{ faces.behind|length|add:1 }}"
+                    >+{{ faces.more }}</span>{% endif %}
+                  {% if faces.front %}{% avatar faces.front "md" %}{% endif %}
                 </span>
               {% elif event.actor %}
                 {% avatar event.actor "md" %}

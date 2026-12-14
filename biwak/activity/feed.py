@@ -710,21 +710,21 @@ class Conversation(Entry):
     def comments(self):
         return self.events[::-1]
 
-    def people(self, viewer=None):
-        """Who took part besides the ``viewer``, each once, in the order
-        they first commented; the viewer alone if nobody else did (decided
-        2026-12-14 by the user, comparing with Basecamp: the viewer's own
-        face told them nothing). The comments are those the viewer may
-        see, so nobody whose comments they may not see is named. Without a
-        viewer (rendered outside a request) nobody is left out; ``None``
-        for comments without an actor ("Biwak")."""
-        people = list(dict.fromkeys(event.actor for event in self.comments))
-        others = [
-            person
-            for person in people
-            if viewer is None or person is None or person.pk != viewer.pk
-        ]
-        return others or people
+    def faces(self, viewer=None):
+        """The mark's faces, front first: who took part besides the
+        ``viewer``, each once, in the order they first commented, then the
+        viewer if they commented too (decided 2026-12-14 by the user: the
+        viewer's own face in front told them nothing, but they took part,
+        so behind the others); the viewer alone if nobody else did. The
+        comments are those the viewer may see, so nobody whose comments
+        they may not see shows. Without a viewer (rendered outside a
+        request) in the order they first commented; comments without an
+        actor ("Biwak") have no face."""
+        people = list(
+            dict.fromkeys(e.actor for e in self.comments if e.actor is not None)
+        )
+        others = [p for p in people if viewer is None or p.pk != viewer.pk]
+        return others + [p for p in people if p not in others]
 
 
 def _row_key(event):
