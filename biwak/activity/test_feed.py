@@ -2120,6 +2120,30 @@ class MovedAcrossThenOnTest(FeedBase):
         self.assertIn("Ada moved Open point to Doing", text)
         self.assertNotIn("Website", text.split("Filter", 1)[-1])
 
+    def test_there_and_back_leaves_no_trace(self):
+        # The to-do's moves are hidden, so are the lines the projects keep
+        # (decided 2026-12-14 by the user, verification round 31: "moved 1
+        # to-do to Inbox in Shop")
+        ops.move_todos_to([self.todo], todolist=self.inbox, actor=self.ada)
+        ops.move_todos_to([self.todo], todolist=self.shared, actor=self.ada)
+        for url in ["/feed/", f"/projects/{self.project.pk}/feed/"]:
+            with self.subTest(url=url):
+                self.assertNotIn(
+                    "moved", self.text(self.ada, url).split(" Filter ")[-1]
+                )
+
+    def test_some_back_count_the_others(self):
+        second = ops.create_todo(
+            todolist=self.shared, title="Second point", creator=self.ada
+        )
+        Event.objects.all().delete()
+        ops.move_todos_to([self.todo, second], todolist=self.inbox, actor=self.ada)
+        ops.move_todos_to([self.todo], todolist=self.shared, actor=self.ada)
+        text = self.text(self.ada, "/feed/").split(" Filter ")[-1]
+        self.assertIn("Ada moved 1 to-do to Inbox in Shop", text)
+        self.assertIn("Ada moved Second point from Website to Shop", text)
+        self.assertEqual(text.count("moved"), 2)
+
     def test_merged_rows(self):
         second = ops.create_todo(
             todolist=self.shared, title="Second point", creator=self.ada

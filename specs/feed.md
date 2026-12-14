@@ -105,7 +105,10 @@ From the events (`biwak/activity/`, `notifications.md`);
   line); a move's one line for all to-dos moved to another project
   counts them, "Ada moved 3 to-dos", its rows "2 to-dos – to Inbox in
   Shop" (the target only where the viewer may open it, else "to another
-  project"); projects merged into this one "merged 2 projects", each
+  project"; to-dos moved back within the hour, their moves hidden, are
+  out of it too, the line gone when none is left,
+  `feed.without_round_trips()`, decided 2026-12-14 by the user,
+  verification round 31); projects merged into this one "merged 2 projects", each
   row the project they came from. The project's own events (edited,
   archived, created from a template …) are one row, the project's: no
   merged entry. The rows say what the single line says beyond the item

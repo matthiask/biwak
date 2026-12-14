@@ -228,7 +228,10 @@ across projects, told once about dates, moving telling nobody.
   don't: "moved 23 to-dos to Plans in Website", the list linked, each
   named only to readers who may see it now (`feed.add_target_lists()`,
   `feed.add_projects()`), else "moved 23 to-dos to Website" or "… to
-  another project". Into or out of archived projects and templates is
+  another project". In the feed, to-dos which came back within the hour
+  (their moves hidden, `timeline.moved_back()`) leave the line as their
+  moves: it counts the others or goes (`feed.without_round_trips()`,
+  decided 2026-12-14 by the user, verification round 31). Into or out of archived projects and templates is
   refused, as for lists. The events of more than one to-do share a
   `batch`: the target list's watchers are told once, "Ada moved 23
   to-dos to Launch." (decided 2026-11-28, `notifications.md`, "Watching

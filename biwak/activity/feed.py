@@ -976,6 +976,91 @@ def _others(events):
 WITH_CREATION = dt.timedelta(minutes=1)
 
 
+def _is_trace(event):
+    """The line a project keeps for the to-dos moved out of it to another
+    project (``items.operations.move_todos_to()``)"""
+    return (
+        event.item_id is None
+        and event.action == Action.MOVED
+        and bool(event.data.get("todos"))
+    )
+
+
+def without_round_trips(events):
+    """``events`` without the projects' lines of to-dos moved to another
+    project whose moves ``timeline.moved_back()`` hides, as theirs
+    (decided 2026-12-14 by the user, verification round 31: "moved 1 to-do
+    to Inbox in Shop" after it came back); one of several back counts the
+    others ("moved 1 to-do", a copy). Each line's own moves are those of
+    its actor, between the same projects into the same list, recorded
+    with it (within ``WITH_CREATION``); the moves of their to-dos are read
+    for the line's days, so a project's own feed, without them, hides its
+    line too. Two queries, only for pages with such lines."""
+    from biwak.activity.timeline import moved_back
+
+    traces = [event for event in events if _is_trace(event)]
+    if not traces:
+        return events
+    near = Q()
+    for trace in traces:
+        near |= Q(
+            actor=trace.actor_id,
+            data__from_project_id=trace.project_id,
+            data__to_project_id=trace.data.get("to_project_id"),
+            data__to_id=trace.data.get("to_id"),
+            created_at__range=(
+                trace.created_at - WITH_CREATION,
+                trace.created_at + WITH_CREATION,
+            ),
+        )
+    fields = ("pk", "item_id", "actor_id", "action", "created_at", "data")
+    own = list(
+        Event.objects.filter(near, action=Action.MOVED, item__isnull=False).only(
+            *fields
+        )
+    )
+    if not own:
+        return events
+    days = [timezone.localtime(trace.created_at) for trace in traces]
+    start = min(days).replace(hour=0, minute=0, second=0, microsecond=0)
+    end = max(days).replace(hour=0, minute=0, second=0, microsecond=0)
+    hidden = moved_back(
+        list(
+            Event.objects.filter(
+                item__in={move.item_id for move in own},
+                action=Action.MOVED,
+                created_at__gte=start,
+                created_at__lt=end + dt.timedelta(days=1),
+            ).only(*fields)
+        ),
+        together=_together,
+    )
+    back = {}  # trace -> how many of its to-dos came back
+    for move in own:
+        if move.pk not in hidden:
+            continue
+        matching = [
+            trace
+            for trace in traces
+            if trace.actor_id == move.actor_id
+            and trace.project_id == move.data.get("from_project_id")
+            and trace.data.get("to_project_id") == move.data.get("to_project_id")
+            and trace.data.get("to_id") == move.data.get("to_id")
+        ]
+        if matching:
+            trace = min(matching, key=lambda t: abs(t.created_at - move.created_at))
+            back[trace] = back.get(trace, 0) + 1
+    result = []
+    for event in events:
+        if event not in back:
+            result.append(event)
+        elif (left := event.data["todos"] - back[event]) > 0:
+            others = copy.copy(event)
+            others.data = {**event.data, "todos": left}
+            result.append(others)
+    return result
+
+
 def _created_with(events):
     """``{assigned event: created event}`` for to-dos assigned by their
     creator when they were created (``joined_with()``, decided 2026-12-13
@@ -1200,6 +1285,7 @@ def merge(events):
         if event.pk in carried:
             event.moved_from = carried[event.pk]
     events = [event for event in events if event.pk not in hidden]
+    events = without_round_trips(events)
     events = with_assignments(events)
     entries = []
     for event in conversations(events):
