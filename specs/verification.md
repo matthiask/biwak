@@ -5333,3 +5333,16 @@ copying `_event.html`'s branches.
    Recommended: yes.
 5. A row's move into a list: "nach Erledigt" or "in Erledigt"?
    Recommended: as the single line says it.
+
+**Decided** (2026-12-14, the user): all as recommended: edits and
+comments within the minute before the taking off still tell through the
+subscription kept (1, no change); merged entries without an item say
+"added 2 people", "removed 2 people", "moved 3 to-dos", the rows naming
+each (2); the project page reads at most 100 events, past that an
+assignment may show without its creation (3); `--imported` reports the
+imported projects Basecamp doesn't list (4); a row's move into a list
+says "nach", as the single line (5, no change).
+
+Also built meanwhile (2026-12-14, decided by the user): merged entries
+show a row per item in its final state, counted by items
+(`feed.final_state()`, `specs/feed.md`).
