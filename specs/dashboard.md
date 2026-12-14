@@ -75,11 +75,16 @@ above it, the later days keep theirs.
    ("Ada assigned Dan to Asked" on everybody's Home, `feed.md`; decided
    2026-12-14 by the user, verification round 32).
    My own actions show too (context I contributed to). Clients
-   by the feed's rules. Taken from the newest 50 lines after joining
-   to-dos created and assigned, read like the project page's
-   (`feed.latest()`, at most 100 events), so an assignment shows with its
-   creation (decided 2026-12-14 by the user, verification round 31: cut
-   at 50 events before joining, "Ada assigned Bob" stood alone).
+   by the feed's rules. Taken from the newest 100 events in one query,
+   joined and netted as the feed does, so an assignment among the 10
+   entries shows with its creation (decided 2026-12-14 by the user,
+   verification round 31: cut at 50 events before joining, "Ada assigned
+   Bob" stood alone): `feed.latest(events, 50)`, whose first read, twice
+   the 50 lines and the minute below them, is already the most it reads
+   (`feed.LATEST_AT_MOST`), so it never reads on; a creation beyond those
+   100 events leaves its assignment alone (found 2026-12-14 in
+   verification round 32: this said "the newest 50 lines after
+   joining").
 5. **Projects:** my bookmarked projects as rows of one list, the name
    (with the lock and the clients' eye, which leaves out clients who
    left, as the projects page's badge, decided 2026-12-13 by the user,
