@@ -330,8 +330,8 @@ Einstellungen unter „Profilbild“: Unter **Symbol** klickst du eines an;
 unter **Foto** lädst du ein JPEG-, PNG- oder WebP-Bild hoch (höchstens
 5 MB). „Entfernen“ bringt das Symbol zurück.
 
-**Abwesend:** Wer abwesend ist, hat einen kleinen Mond auf dem
-Profilbild; mit der Maus darüber steht, bis wann, mit der Notiz
+**Abwesend:** Wer abwesend ist, hat einen orangen Ring und einen
+Sonnenschirm auf dem Profilbild; mit der Maus darüber steht, bis wann, mit der Notiz
 („Abwesend bis 3. Dez.: ab dem 4. zurück“). Die Seite der Person sagt es
 auch, und wenn du sie als zugewiesene Person wählst, `@` tippst oder ein
 Team ansiehst, steht „abwesend bis 3. Dez.“. Weist du sie zu oder

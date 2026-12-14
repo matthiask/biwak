@@ -21,7 +21,7 @@
         </div>
         {% if person.show_email %}<div class="small text-body-secondary">{{ person.email }}</div>{% endif %}
         {% if person.is_away %}<div class="wb-away-line" id="away">
-            {% icon "moon-fill" %} {{ person.away_text }}
+            {% icon "umbrella-fill" %} {{ person.away_text }}
           </div>{% endif %}
         {% include "organizations/_invitation.html" with next=request.get_full_path no_deactivate=True %}
       </div>

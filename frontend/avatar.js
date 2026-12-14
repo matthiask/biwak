@@ -14,7 +14,7 @@ function className(person, size) {
 const title = (person) =>
   person.away ? `${person.name}\n${person.away}` : person.name
 
-// Away: the small moon on the mark, like {% avatar %}
+// Away: the ring and the beach umbrella on the mark, like {% avatar %}
 function withAwaySign(person, mark) {
   if (!person.away || person.inactive) return mark
   const wrapper = document.createElement("span")
@@ -23,7 +23,7 @@ function withAwaySign(person, mark) {
   sign.className = "wb-away-sign"
   sign.setAttribute("aria-hidden", "true")
   const icon = document.createElement("i")
-  icon.className = "bi bi-moon-fill"
+  icon.className = "bi bi-umbrella-fill"
   sign.append(icon)
   wrapper.append(mark, sign)
   return wrapper

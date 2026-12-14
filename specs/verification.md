@@ -5463,6 +5463,9 @@ occurrences, the API's mentions through every create and PATCH,
     from the second); bringing back one that isn't archived records
     another event. Lists ignore both (`items/operations.py:3049-3080`).
 
+Fixed (2026-12-14, `away-ring`): 14, with the away mark's new ring
+(decided by the user, `quiet-hours.md`).
+
 **Risks** (not shown): `forget_taken_off()` ignoring a notification
 marked unread within the minute; the watchers read when taken off, not
 at the creation; `latest_due()`'s fallback after the installation's

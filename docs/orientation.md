@@ -288,7 +288,7 @@ a fox, …) next to their name. Choose yours in Settings, "Profile image":
 under **Symbol**, click one; under **Photo**, upload a JPEG, PNG or WebP
 image (at most 5 MB). "Remove" brings the symbol back.
 
-**Away:** somebody out of office has a small moon on their mark;
+**Away:** somebody out of office has an orange ring and a beach umbrella on their mark;
 hovering over it says until when, with their note ("Away until 3 Dec:
 back on the 4th"). Their page says so too, and picking them as an
 assignee, typing `@` or looking at a team says "away until 3 Dec".

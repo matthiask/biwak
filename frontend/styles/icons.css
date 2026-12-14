@@ -277,8 +277,8 @@
 .bi-text-right::before {
   content: "\f5c9";
 }
-.bi-moon-fill::before {
-  content: "\f494";
+.bi-umbrella-fill::before {
+  content: "\f5fc";
 }
 .bi-square::before {
   content: "\f584";

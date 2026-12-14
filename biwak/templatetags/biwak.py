@@ -615,7 +615,7 @@ def avatar(context, person, size="sm"):
         '<span class="wb-away-mark">{}<span class="wb-away-sign"'
         ' aria-hidden="true">{}</span></span>',
         mark,
-        icon("moon-fill"),
+        icon("umbrella-fill"),
     )
 
 
