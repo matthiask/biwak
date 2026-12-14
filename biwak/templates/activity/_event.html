@@ -68,7 +68,8 @@
   {% endif %}
 {% elif event.action == "unassigned" %}
   {% if what %}
-    {% blocktranslate %}removed {{ what }}{% endblocktranslate %}
+    {# The rows name them (decided 2026-12-14 by the user, verification round 31: "removed 2 to-dos" read as if the to-dos went) #}
+    {% blocktranslate %}removed people from {{ what }}{% endblocktranslate %}
   {% elif names %}
     {% blocktranslate %}removed {{ names }} from {{ subject }}{% endblocktranslate %}
   {% else %}

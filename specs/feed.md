@@ -90,7 +90,10 @@ From the events (`biwak/activity/`, `notifications.md`);
   than staff; decided 2026-12-14 by the user, verification round 31: it
   read "from Website", the column lost), assignments, removals and shares everybody
   once, oldest first ("Pack – assigned to Bob, Dan", "taken on" only
-  where its actor alone is assigned), a check-in's people asked from
+  where its actor alone is assigned; merged removals of assignees
+  "Ada removed people from 2 to-dos", decided 2026-12-14 by the user,
+  verification round 31: "removed 2 to-dos" read as if the to-dos
+  went), a check-in's people asked from
   before the first change to after the last, to-dos added summed up,
   everything else the newest event. The line counts items ("Ada moved
   2 to-dos"), and an entry left with one item is no merged entry: its

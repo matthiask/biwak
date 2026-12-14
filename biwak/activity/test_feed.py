@@ -1971,6 +1971,24 @@ class FinalStateTest(FeedBase):
             ["Open point assigned to Ada , Bob", "Second point taken on"],
         )
 
+    def test_removals_say_people_were_removed(self):
+        # "Ada removed 2 to-dos in Shared" read as if the to-dos went
+        # (decided 2026-12-14 by the user, verification round 31)
+        second = ops.create_todo(
+            todolist=self.shared, title="Second point", creator=self.ada
+        )
+        for todo in [self.todo, second]:
+            ops.assign(todo, [self.bob], actor=self.ada)
+        Event.objects.all().delete()
+        for todo in [self.todo, second]:
+            ops.unassign(todo, [self.bob], actor=self.ada)
+        self.client.force_login(self.ada)
+        text = page_text(self.client.get("/feed/"))
+        self.assertIn("Ada removed people from 2 to-dos in Shared", text)
+        self.assertEqual(
+            self.rows(self.ada), ["Second point removed Bob", "Open point removed Bob"]
+        )
+
     def test_edits_of_one_item_count_once(self):
         second = ops.create_todo(
             todolist=self.shared, title="Second point", creator=self.ada
