@@ -1659,6 +1659,25 @@ class ToggleNetTest(FeedBase):
         self.assertEqual(text.count("completed Open point"), 1)
         self.assertNotIn("reopened Open point", text)
 
+    def test_visibility_back_and_forth_shows_nothing(self):
+        # Visible, internal and visible again within the hour nets out
+        # like completing and reopening, for clients too, who don't see
+        # the switch to internal (decided 2026-12-14 by the user,
+        # verification round 31)
+        ops.set_visibility(self.shared, visible=False, actor=self.ada)
+        ops.set_visibility(self.shared, visible=True, actor=self.ada)
+        for user in [self.ada, self.cleo]:
+            with self.subTest(user=user):
+                self.client.force_login(user)
+                text = page_text(self.client.get("/feed/"))
+                self.assertNotIn("Shared", text.split(" Filter ", 1)[-1])
+        # Internal in the end: the last switch
+        ops.set_visibility(self.shared, visible=False, actor=self.ada)
+        self.client.force_login(self.ada)
+        text = page_text(self.client.get("/feed/"))
+        self.assertEqual(text.count("Shared"), 1)
+        self.assertIn("Ada hid Shared from clients", text)
+
     def test_other_events_in_between_dont_break_it_up(self):
         ops.complete(self.todo, actor=self.ada)
         ops.add_comment(self.todo, author=self.bob, content="Really?")
@@ -1738,6 +1757,35 @@ class MoveBackTest(FeedBase):
         self.assertEqual(
             self.shown(), [(Action.MOVED, "Plans"), (Action.COMMENTED, None)]
         )
+
+    def test_into_an_internal_list_and_back_shows_clients_nothing_either(self):
+        # The move into the internal list isn't the client's, but it's
+        # still Ada's: staff see nothing, so the client neither (found
+        # 2026-12-14, verification round 31: "moved Open point to Shared")
+        ops.move_todo(self.todo, todolist=self.internal, actor=self.ada)
+        ops.move_todo(self.todo, todolist=self.shared, actor=self.ada)
+        for user in [self.ada, self.cleo]:
+            with self.subTest(user=user):
+                self.client.force_login(user)
+                for url in ["/feed/", f"/feed/?person={self.ada.pk}"]:
+                    text = page_text(self.client.get(url))
+                    self.assertNotIn("moved Open point", text)
+
+    def test_out_of_the_clients_sight_and_on_into_another_list(self):
+        # Through the internal list into another visible one: the last
+        # move, as staff see it
+        plans = ops.create_list(
+            project=self.project, title="Plans", creator=self.ada, visible=True
+        )
+        Event.objects.all().delete()
+        ops.move_todo(self.todo, todolist=self.internal, actor=self.ada)
+        ops.move_todo(self.todo, todolist=plans, actor=self.ada)
+        for user in [self.ada, self.cleo]:
+            with self.subTest(user=user):
+                self.client.force_login(user)
+                text = page_text(self.client.get("/feed/"))
+                self.assertEqual(text.count("moved Open point"), 1)
+                self.assertIn("Ada moved Open point to Plans", text)
 
     def test_someone_else_moving_it_back_shows(self):
         plans = ops.create_list(project=self.project, title="Plans", creator=self.ada)

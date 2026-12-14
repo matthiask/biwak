@@ -363,7 +363,17 @@ Decisions (2026-11-20 unless dated):
   (`timeline.moved_back()`, from the moves' `group_was` and `to_was`; a
   move into another list ends the column moves before it, see
   `timeline.md`; older moves without them show as they are;
-  the feed and the timeline only, not the lantern and mails). Another
+  the feed and the timeline only, not the lantern and mails). Switching
+  the visibility too (decided 2026-12-14 by the user, verification round
+  31): a person's consecutive switches of an item are the last one, or
+  nothing when it's back as it was (visible, internal and visible again;
+  `timeline.NET_TOGGLES`, the lantern and mails too). What a client
+  doesn't see still counts (found 2026-12-14, verification round 31: a
+  to-do moved into an internal list and back showed the client "moved …
+  to Shared", staff nothing): the same person's moves and switches out
+  of clients' sight are part of their run (`timeline._runs()`, read by
+  `feed._others()` from an hour before the page's first one), so a
+  client never sees one staff see cancelled out. Another
   person's completing, reopening or move breaks it up in the activity
   filtered by a person (and their page's entries) too, where that
   person's events are left out (`feed._others()`, 2026-11-22): it shows

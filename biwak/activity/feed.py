@@ -901,6 +901,7 @@ NET_CHANGES = {
     Action.MARKED_OBSOLETE,
     Action.REOPENED,
     Action.MOVED,
+    Action.VISIBILITY_CHANGED,
 }
 
 
@@ -940,9 +941,13 @@ def _edge(events, size):
 
 def _others(events):
     """The toggles and moves of the items of ``events`` between the first
-    and the last of them which aren't in ``events`` (a person's feed leaves
-    out the others'): another person's still breaks up what cancels out,
-    so a person's feed shows that person's events as the whole feed does"""
+    (less ``MERGE_WINDOW``) and the last of them which aren't in
+    ``events`` (a person's feed leaves out the others'): another person's
+    still breaks up what cancels out, so a person's feed shows that
+    person's events as the whole feed does; those out of clients' sight
+    are still part of their person's run (``timeline._runs()``), so a
+    client never sees a move or a switch staff see cancelled out (found
+    2026-12-14, verification round 31)"""
     changes = [e for e in events if e.action in NET_CHANGES and e.item_id]
     if not changes:
         return []
@@ -952,10 +957,18 @@ def _others(events):
         .filter(
             item__in={e.item_id for e in changes},
             action__in=NET_CHANGES,
-            created_at__range=(min(times), max(times)),
+            created_at__range=(min(times) - MERGE_WINDOW, max(times)),
         )
         .exclude(pk__in=[e.pk for e in changes])
-        .only("pk", "item_id", "actor_id", "action", "created_at", "data")
+        .only(
+            "pk",
+            "item_id",
+            "actor_id",
+            "action",
+            "created_at",
+            "data",
+            "is_client_visible",
+        )
     )
 
 

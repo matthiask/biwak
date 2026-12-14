@@ -129,23 +129,42 @@ def who(event):
     return (event.actor_id, bool((event.data or {}).get("imported")))
 
 
-def cancelled(events, *, together=_always, others=()):
-    """The IDs of the completing and reopening events (of ``events``, in
-    any order) a later one undoes: each person's consecutive completing
-    and reopening of an item (other events don't break it up, another
-    person's completing or reopening does; ``together(older, newer)``
-    for neighbours) is its net change, the last one or nothing when the
-    item is back where it started (decided 2026-11-21, replacing deleting
-    the earlier event when recording). ``others`` are events left out of
-    ``events`` (a person's feed: the others' events) which still break
-    runs up. For the feed, the lantern and the mails; the timeline's
-    lines do the same through ``combine()``."""
-    done = {Action.COMPLETED, Action.MARKED_OBSOLETE, Action.REOPENED}
-    runs = {}  # item ID -> the runs of its completing and reopening
-    for event, other in _in_order(events, others, done):
+# What cancels out (``cancelled()``): each group's actions, and the state
+# an event leaves the item in
+NET_TOGGLES = {
+    "done": (
+        {Action.COMPLETED, Action.MARKED_OBSOLETE, Action.REOPENED},
+        lambda event: event.action != Action.REOPENED,
+    ),
+    # Visible, internal and visible again (decided 2026-12-14 by the user,
+    # verification round 31)
+    "visibility": (
+        {Action.VISIBILITY_CHANGED},
+        lambda event: bool(event.data.get("visible")),
+    ),
+}
+
+
+def _unseen(event):
+    """An event left out (one of ``others``) which the viewer doesn't get
+    because it happened out of clients' sight: for a client, the same
+    person's moves and switches through what they don't see, still part of
+    that person's run (verification round 31: a move into an internal list
+    and back showed the client "moved … to Shared", staff nothing). Staff
+    get those, so for them it's one beyond the page."""
+    return getattr(event, "is_client_visible", True) is False
+
+
+def _runs(pairs, together):
+    """Each person's consecutive events of an item (``_in_order()``'s
+    pairs): ``{item ID: [run, …]}``, a run oldest first. Another person's
+    event left out breaks a run up; the same person's left out ones the
+    viewer doesn't get (``_unseen()``) are part of it."""
+    runs = {}
+    for event, other in pairs:
         item_runs = runs.setdefault(event.item_id, [])
         last = item_runs[-1][-1] if item_runs and item_runs[-1] else None
-        if other:
+        if other and not _unseen(event):
             # Another person's event left out ends the run before it
             if last is not None and who(last) != who(event):
                 item_runs.append([])
@@ -154,17 +173,32 @@ def cancelled(events, *, together=_always, others=()):
             item_runs[-1].append(event)
         else:
             item_runs.append([event])
+    return runs
+
+
+def cancelled(events, *, together=_always, others=()):
+    """The IDs of the completing and reopening events (of ``events``, in
+    any order) a later one undoes: each person's consecutive completing
+    and reopening of an item (other events don't break it up, another
+    person's completing or reopening does; ``together(older, newer)``
+    for neighbours) is its net change, the last one or nothing when the
+    item is back where it started (decided 2026-11-21, replacing deleting
+    the earlier event when recording); the same for switching the
+    visibility (``NET_TOGGLES``). ``others`` are events left out of
+    ``events`` (a person's feed: the others' events) which still break
+    runs up (``_runs()``). For the feed, the lantern and the mails; the
+    timeline's lines do the same through ``combine()``."""
     result = set()
-    for item_runs in runs.values():
-        for run in filter(None, item_runs):
-            # Back where it started (completed or marked obsolete and
-            # reopened): nothing; else the last one
-            if (run[0].action == Action.REOPENED) != (
-                run[-1].action == Action.REOPENED
-            ):
-                result.update(e.pk for e in run)
-            else:
-                result.update(e.pk for e in run[:-1])
+    for actions, state in NET_TOGGLES.values():
+        runs = _runs(_in_order(events, others, actions), together)
+        for item_runs in runs.values():
+            for run in filter(None, item_runs):
+                # Back where it started (completed or marked obsolete and
+                # reopened): nothing; else the last one
+                if state(run[0]) != state(run[-1]):
+                    result.update(e.pk for e in run)
+                else:
+                    result.update(e.pk for e in run[:-1])
     return result
 
 
@@ -223,28 +257,29 @@ def _net_moves(run):
 
 def _move_runs(events, *, together, others, anybody):
     """``{item ID: [run, …]}``: each person's consecutive moves of an item
-    (``moved_back()``), a run ``[(event, kind, to, was, column,
-    column_was)]`` oldest first"""
-    runs = {}
-    for event, other in _in_order(events, others, {Action.MOVED}):
-        move = _move_kind(event)
-        if move is None:
-            continue
-        item_runs = runs.setdefault(event.item_id, [])
-        last = item_runs[-1][-1][0] if item_runs and item_runs[-1] else None
-        if other:
-            if last is not None and who(last) != who(event) and not anybody:
-                item_runs.append([])
-            continue
-        if (
-            last is not None
-            and (anybody or who(last) == who(event))
-            and together(last, event)
-        ):
-            item_runs[-1].append((event, *move))
-        else:
-            item_runs.append([(event, *move)])
-    return runs
+    (``moved_back()``, ``_runs()``), a run ``[(event, kind, to, was,
+    column, column_was)]`` oldest first; ``anybody``: everybody's together"""
+    pairs = [
+        (event, other)
+        for event, other in _in_order(events, others, {Action.MOVED})
+        if _move_kind(event) is not None
+    ]
+    if anybody:
+        runs = {}
+        for event, other in pairs:
+            if other:
+                continue
+            item_runs = runs.setdefault(event.item_id, [])
+            if item_runs and together(item_runs[-1][-1], event):
+                item_runs[-1].append(event)
+            else:
+                item_runs.append([event])
+    else:
+        runs = _runs(pairs, together)
+    return {
+        item_id: [[(e, *_move_kind(e)) for e in run] for run in item_runs]
+        for item_id, item_runs in runs.items()
+    }
 
 
 def moved_back(events, *, together=_always, others=(), anybody=False):
