@@ -20,11 +20,9 @@
   {% plural %}
     {{ counter }} to-dos
   {% endblocktranslate %}
-{% elif "title" in event.data %}
-  {% include "activity/_subject.html" %}
 {% else %}
-  {# The project's own events (edited, merged, created from a template) #}
-  {{ event.project.name }}
+  {# The title at the time, the project's own events (merged, created from a template) the project's name #}
+  {% include "activity/_subject.html" %}
 {% endif %}
 {% capture as names %}{{ event.assignee_links.values|join:", " }}{% endcapture %}
 {% capture as detail %}

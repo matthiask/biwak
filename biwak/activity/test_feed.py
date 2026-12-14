@@ -20,7 +20,12 @@ from biwak.activity.operations import importing, record
 from biwak.formats import format_date
 from biwak.items import operations as ops
 from biwak.items.models import Item
-from biwak.projects.operations import add_member, archive_project, remove_member
+from biwak.projects.operations import (
+    add_member,
+    archive_project,
+    remove_member,
+    unarchive_project,
+)
 from biwak.test_utils import external, person, project
 
 
@@ -82,6 +87,21 @@ class ArchivedProjectTest(FeedBase):
         self.assertFalse(feed.feed_events(self.ada).exists())
         # A project's own feed stays readable
         self.assertTrue(feed.feed_events(self.ada, project=self.project).exists())
+
+
+class ProjectArchivedTest(FeedBase):
+    def test_the_line_names_the_project(self):
+        # Found 2026-12-14 (verification round 30): "Ada brought Untitled
+        # back from the archive"
+        archive_project(self.project, actor=self.ada)
+        unarchive_project(self.project, actor=self.ada)
+        self.client.force_login(self.ada)
+        for url in ["/feed/", f"/projects/{self.project.pk}/"]:
+            with self.subTest(url=url):
+                text = page_text(self.client.get(url))
+                self.assertIn("Ada brought Website back from the archive", text)
+                self.assertIn("Ada archived Website", text)
+                self.assertNotIn("Untitled", text)
 
 
 class MergeTest(FeedBase):

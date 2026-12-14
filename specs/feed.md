@@ -246,7 +246,9 @@ From the events (`biwak/activity/`, `notifications.md`);
   current name for those who may know the person, else the label;
   `activity/_subject.html`, `title_for`), as the moves' lines (decided
   2026-12-13 by the user, verification round 27); without its item the
-  labels.
+  labels, and the project's name for the project's own events ("Ada
+  archived Website"; found 2026-12-14, verification round 30: "Ada
+  brought Untitled back from the archive").
 
 Decisions (2026-11-20 unless dated):
 

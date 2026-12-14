@@ -5355,4 +5355,6 @@ move's count and target), the project's own events one row; rows say
 which way a visibility went and, as the single lines, a check-in's
 people asked, a public link's end, a list merge, "to another project",
 "to another group", "out of its group" (`EveryActionRowTest` renders a
-merged entry of every action).
+merged entry of every action). Found on the way: a project's archiving
+and bringing back read "Ada brought Untitled back from the archive" in
+the feed and on the project page; the project's name now.

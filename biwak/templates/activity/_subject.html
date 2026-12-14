@@ -1,4 +1,4 @@
-{% load biwak i18n %}{% if what %}{{ what }}{% elif event.item %}<a
+{% load biwak i18n %}{# Without an item the title at the time, the project's own events (archived) the project's name #}{% if what %}{{ what }}{% elif event.item %}<a
     href="{{ event.item.get_absolute_url }}"
     data-kb-open
     {% if event.unread_notification %}data-lantern-read="{{ event.unread_notification.read_url }}"{% endif %}
@@ -6,4 +6,4 @@
         class="wb-lantern-unread"
         role="img"
         aria-label="{% translate 'Unread' %}"
-      ></span>{% endif %}{{ event.data.title|title_for:event.item }}</a>{% else %}{{ event.data.title|title_text }}{% endif %}
+      ></span>{% endif %}{{ event.data.title|title_for:event.item }}</a>{% elif "title" in event.data %}{{ event.data.title|title_text }}{% else %}{{ event.project.name }}{% endif %}
