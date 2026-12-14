@@ -461,14 +461,27 @@ def conversation_faces(context, entry):
     front one, those behind it (two at rest, up to ``CONVERSATION_FACES``
     with the front one on hover), how many more ("+N") and their full
     names, the title of "+N" (decided 2026-12-14 by the user, verification
-    round 31)"""
-    faces = entry.faces(_viewer(context))
-    more = faces[CONVERSATION_FACES:]
+    round 31). The viewer's own face is always among those shown, behind
+    the others, "+N" never stands for them; "+N" names people who left
+    "(inactive)", as their avatars' titles (decided 2026-12-14 by the
+    user, verification round 32)"""
+    viewer = _viewer(context)
+    faces = entry.faces(viewer)
+    shown, more = faces[:CONVERSATION_FACES], faces[CONVERSATION_FACES:]
+    if more and viewer is not None and faces[-1].pk == viewer.pk:
+        # ``faces()`` puts the viewer last
+        shown = [*faces[: CONVERSATION_FACES - 1], faces[-1]]
+        more = faces[CONVERSATION_FACES - 1 : -1]
     return {
-        "front": faces[0] if faces else None,
-        "behind": faces[1:CONVERSATION_FACES],
+        "front": shown[0] if shown else None,
+        "behind": shown[1:],
         "more": len(more),
-        "more_names": ", ".join(str(person) for person in more),
+        "more_names": ", ".join(
+            str(person)
+            if person.is_active
+            else gettext("%(name)s (inactive)") % {"name": person}
+            for person in more
+        ),
     }
 
 

@@ -12,7 +12,7 @@ from django.utils import timezone
 from django.utils.html import strip_tags
 
 from biwak import cursors
-from biwak.accounts.models import APIToken
+from biwak.accounts.models import APIToken, User
 from biwak.activity import feed
 from biwak.activity.mails import describe
 from biwak.activity.models import Action, Event
@@ -596,15 +596,28 @@ class ConversationTest(FeedBase):
         self.comment(self.ada, 10)
         rest, petal = self.faces(self.ada)
         self.assertEqual(rest, [f"{name} Example" for name in names[:3]])
-        # Eight faces, then the last two others and Ada as "+3"
-        self.assertEqual(petal, [f"{name} Example" for name in names[:8]] + ["+3"])
+        # Eight faces, the viewer's always among them, behind the others
+        # (decided 2026-12-14 by the user, verification round 32: "+N"
+        # never stands for the viewer), then the last three others as "+3"
+        self.assertEqual(
+            petal,
+            [f"{name} Example" for name in names[:7]] + ["Ada Example", "+3"],
+        )
         # Its title names whom it stands for (decided 2026-12-14 by the
-        # user, verification round 31)
+        # user, verification round 31), people who left "(inactive)" as
+        # their avatars' titles (decided 2026-12-14 by the user,
+        # verification round 32)
+        User.objects.filter(pk=people[9].pk).update(is_active=False)
         self.client.force_login(self.ada)
         self.assertContains(
             self.client.get("/feed/"),
-            'title="Person8 Example, Person9 Example, Ada Example"',
+            'title="Person7 Example, Person8 Example, Person9 Example (inactive)"',
         )
+        # Somebody who didn't comment: the first eight, then "+3"
+        eve = person("Eve")
+        Membership.objects.create(project=self.project, user=eve)
+        rest, petal = self.faces(eve)
+        self.assertEqual(petal, [f"{name} Example" for name in names[:8]] + ["+3"])
         # Exactly eight: no "+N"
         Event.objects.filter(actor__in=people[7:]).delete()
         rest, petal = self.faces(self.ada)
