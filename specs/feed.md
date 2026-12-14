@@ -53,7 +53,10 @@ From the events (`biwak/activity/`, `notifications.md`);
   until 8 are left and down to the minute below the last, so no
   assignment among them misses its creation (`feed.latest()`, decided
   2026-12-13 by the user, verification round 29: cut before joining,
-  "Ada assigned Bob" stood alone and fewer lines were left), reading at
+  "Ada assigned Bob" stood alone and fewer lines were left), checking
+  again after reading on, since a creation read joins its assignment and
+  the next line moves up (decided 2026-12-14 by the user, verification
+  round 31: it read on once and stopped), reading at
   most 100 events (`feed.LATEST_AT_MOST`): past that, in a busy minute
   (an "Assign…" of 150 to-dos), an assignment may show without its
   creation (decided 2026-12-14 by the user, verification round 30).

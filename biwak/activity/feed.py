@@ -1144,8 +1144,13 @@ def latest(events, count):
             edge = lines[count - 1].created_at - WITH_CREATION
             if last.created_at < edge or edge >= floor:
                 break
+            # Read on to the edge, and check again: a creation read joins
+            # its assignment, and the next line moving up may need its
+            # creation too (found 2026-12-14 in verification round 31)
             loaded += below.filter(created_at__gte=edge)[:room]
-            break
+            floor = edge
+            more = len(loaded) < LATEST_AT_MOST
+            continue
         batch = list(below[: min(size, room)])
         loaded += batch
         more = len(batch) == size and len(loaded) < LATEST_AT_MOST

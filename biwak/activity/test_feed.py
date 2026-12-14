@@ -441,6 +441,42 @@ class TakingItOnTest(FeedBase):
         self.assertEqual(len(events), feed.LATEST_AT_MOST)
         self.assertEqual(feed.LATEST_AT_MOST, 100)
 
+    def test_reading_on_checks_again_after_joining(self):
+        """Reading on to the 8th line's creation joins its assignment, and
+        the next line moves up: its creation is read too (found 2026-12-14
+        in verification round 31: ``latest()`` read on once and stopped)"""
+        first, eighth, ninth = self.todos(self.shared, 3)
+        now = timezone.now()
+
+        def at(seconds, action, item=self.todo):
+            data = {"assignees": [self.bob.pk]} if action == Action.ASSIGNED else {}
+            return Event(
+                project=self.project,
+                item=item,
+                actor=self.ada,
+                action=action,
+                data=data,
+                created_at=now - dt.timedelta(seconds=seconds),
+            )
+
+        Event.objects.bulk_create([
+            # Six lines, then a to-do created and assigned nine times: one
+            # line of ten events
+            *(at(10 + n, Action.EDITED) for n in range(6)),
+            *(at(91 + n, Action.ASSIGNED, first) for n in range(9)),
+            at(100, Action.CREATED, first),
+            # The 8th and 9th lines, assignments whose creations are within
+            # their minute, below the minute read first
+            at(130, Action.ASSIGNED, eighth),
+            at(131, Action.ASSIGNED, ninth),
+            at(185, Action.CREATED, eighth),
+            at(191, Action.CREATED, ninth),
+        ])
+        events = feed.latest(Event.objects.filter(project=self.project), 8)
+        lines = feed.with_assignments(events)[:8]
+        self.assertNotIn(Action.ASSIGNED, [e.action for e in lines])
+        self.assertEqual(lines[-1].item, eighth)
+
 
 class ConversationTest(FeedBase):
     def comment(self, author, minutes, item=None, text="Hm"):
