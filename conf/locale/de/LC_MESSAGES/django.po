@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-14 11:43+0100\n"
+"POT-Creation-Date: 2026-12-14 13:15+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -7476,26 +7476,8 @@ msgid "%(organization)s requires more than a code by mail to sign in. Add a pass
 msgstr "%(organization)s verlangt für die Anmeldung mehr als einen Code per Mail. Füge einen Passkey hinzu (Fingerabdruck, Gesicht oder PIN deines Geräts) oder richte eine Authenticator-App auf deinem Handy ein; dann kannst du weitermachen."
 
 #: biwak/templates/activity/_entries.html
-#, python-format
-msgid "%(first)s on %(subject)s"
-msgstr "%(first)s zu %(subject)s"
-
-#: biwak/templates/activity/_entries.html
-#, python-format
-msgid "%(first)s and %(second)s on %(subject)s"
-msgstr "%(first)s und %(second)s zu %(subject)s"
-
-#: biwak/templates/activity/_entries.html
-#, python-format
-msgid "%(first)s, %(second)s and %(third)s on %(subject)s"
-msgstr "%(first)s, %(second)s und %(third)s zu %(subject)s"
-
-#: biwak/templates/activity/_entries.html
-#, python-format
-msgid "%(first)s, %(second)s and %(others)s other on %(subject)s"
-msgid_plural "%(first)s, %(second)s and %(others)s others on %(subject)s"
-msgstr[0] "%(first)s, %(second)s und %(others)s weitere Person zu %(subject)s"
-msgstr[1] "%(first)s, %(second)s und %(others)s weitere zu %(subject)s"
+msgid "Conversation on"
+msgstr "Unterhaltung zu"
 
 #: biwak/templates/activity/_entries.html biwak/templates/activity/_events.html
 msgid "Nothing yet."
@@ -9964,9 +9946,6 @@ msgstr "bearbeitet"
 #, python-format
 msgid "Color: %(color)s"
 msgstr "Farbe: %(color)s"
-
-#~ msgid "Conversation on"
-#~ msgstr "Unterhaltung zu"
 
 #~ msgid "Ctrl+K"
 #~ msgstr "Ctrl+K"

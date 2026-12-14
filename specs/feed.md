@@ -189,20 +189,26 @@ From the events (`biwak/activity/`, `notifications.md`);
   - Fixed columns: a gutter with the entry's time and a small icon of
     what happened (`activity/_action_icon.html`: created, completed,
     commented, edited, assigned, moved …), the actor's avatar (2rem),
-    then the body. A conversation's mark leaves out the viewer (decided
-    2026-12-14 by the user, comparing with Basecamp: the viewer's own
-    face as the latest commenter told them nothing): the first other
-    person to comment, a second other one's avatar peeking out behind
-    it as a crescent (offset to the left, the front one ringed in the
-    page's background), two faces at most; the viewer's own only when
-    nobody else commented. The headline names the others in the order
-    they first commented, linked as every name, then the item: "Bob on
-    …", "Bob and Cleo on …", "Bob, Cleo and Dan on …", from four "Bob,
-    Cleo and 2 others on …" (three named, not "and 1 other", 2026-12-14; instead of
-    "Conversation on …"), the viewer alone by their name.
-    `feed.Conversation.people()`, from the comments the viewer may see:
-    nobody whose comments are all hidden from a client is named to
-    them; outside a request nobody is left out. The time stays the
+    then the body. A conversation's mark (decided 2026-12-14 by the
+    user, comparing with Basecamp: the viewer's own face as the latest
+    commenter told them nothing): the first other person to comment in
+    front, the next others and then the viewer, if they commented too,
+    behind it (they took part), at rest two at most, each peeking out
+    as a crescent a little further to the left (each ringed in the
+    page's background; the gutter keeps room for them, on phones one
+    crescent: a second one reached past the page's edge); the viewer's
+    own in front only when nobody else
+    commented. Pointed at (not on touch screens), the faces open up
+    around the front one like a petal (decided 2026-12-14 by the user):
+    up to eight in all, clockwise from the left 45 degrees apart, then
+    "+N" as the last petal, each with the person's name as its title,
+    above the text around it, in 200 ms (without motion they just
+    appear); pure CSS. One face doesn't open. The headline is "Conversation on …" again
+    (decided 2026-12-14 by the user: naming the others left the viewer
+    out, which didn't make sense, and the faces show who took part;
+    named for a few hours that day). `feed.Conversation.faces()`, from
+    the comments the viewer may see: nobody whose comments are all
+    hidden from a client is shown to them; outside a request nobody is left out. The time stays the
     latest comment's, the comment icon in its gutter (decided
     2026-12-13 by the user, second pass: a face, not a speech bubble
     where the others have the actor's avatar).

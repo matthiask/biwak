@@ -2109,6 +2109,8 @@ button.wb-signal:hover {
   /* Beside the avatar, in its middle */
   height: 2rem;
   align-items: center;
+  /* Room for a conversation's crescents (.wb-feed-faces) */
+  padding-right: 0.5rem;
 }
 
 .wb-feed-time {
@@ -2126,23 +2128,92 @@ button.wb-signal:hover {
 }
 
 /* A conversation's faces (decided 2026-12-14 by the user, comparing with
-   Basecamp): a second person peeks out behind the first as a crescent,
-   the front one ringed in the page's color to separate them */
+   Basecamp): two people peek out behind the first as crescents, further
+   and further to the left, each ringed in the page's color to separate
+   them. Pointed at, they open up around the front face like a petal (up
+   to eight, "+N" beyond), above the text around them; the petals only
+   then (.wb-feed-face-petal). One list of transform functions at rest and
+   open, so each face travels on the arc. */
 .wb-feed-faces {
   position: relative;
   display: inline-flex;
+  isolation: isolate;
 }
 
 .wb-feed-faces > .wb-avatar {
   position: relative;
+  z-index: 10;
+}
+
+.wb-feed-faces .wb-avatar,
+.wb-feed-face-more {
   box-shadow: 0 0 0 2px var(--bs-body-bg);
 }
 
 .wb-feed-face-behind {
+  --wb-face-angle: 180deg;
+  --wb-face-distance: calc(var(--i) * 0.625rem);
+  --wb-face-scale: 1;
   position: absolute;
   top: 0;
-  left: -0.625rem;
+  left: 0;
+  z-index: calc(10 - var(--i));
   display: inline-flex;
+  transform: rotate(var(--wb-face-angle)) translateX(var(--wb-face-distance))
+    rotate(calc(-1 * var(--wb-face-angle))) scale(var(--wb-face-scale));
+  transition:
+    transform 200ms ease-out,
+    opacity 200ms ease-out;
+}
+
+/* Clockwise from the left, where the crescents are, 45 degrees apart */
+.wb-feed-face-petal {
+  --wb-face-angle: calc(135deg + var(--i) * 45deg);
+  --wb-face-distance: 0rem;
+  --wb-face-scale: 0.5;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.wb-feed-face-more {
+  width: 2rem;
+  height: 2rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--bs-secondary-bg);
+  color: var(--bs-body-color);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+@media (hover: hover) {
+  .wb-feed-faces:has(> .wb-feed-face-behind):hover {
+    z-index: 5;
+  }
+
+  /* Keeps it open on the way from the front face to a petal */
+  .wb-feed-faces:has(> .wb-feed-face-behind):hover::before {
+    content: "";
+    position: absolute;
+    inset: -3.5rem;
+    z-index: -1;
+    border-radius: 50%;
+  }
+
+  .wb-feed-faces:hover > .wb-feed-face-behind {
+    --wb-face-angle: calc(135deg + var(--i) * 45deg);
+    --wb-face-distance: 2.75rem;
+    --wb-face-scale: 1;
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wb-feed-face-behind {
+    transition: none;
+  }
 }
 
 .wb-feed-project {
@@ -2257,11 +2328,17 @@ button.wb-signal:hover {
 
   .wb-feed-gutter {
     height: auto;
+    padding-right: 0;
     line-height: 1.25;
   }
 
   .wb-feed-in-project .wb-feed-gutter {
     line-height: 1.5rem;
+  }
+
+  /* One crescent: a second one would reach past the page's edge */
+  .wb-feed-face-behind + .wb-feed-face-behind {
+    display: none;
   }
 }
 
