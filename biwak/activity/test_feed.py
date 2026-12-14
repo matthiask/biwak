@@ -1989,6 +1989,19 @@ class FinalStateTest(FeedBase):
             self.rows(self.ada), ["Second point removed Bob", "Open point removed Bob"]
         )
 
+    def test_two_lists_merged_into_one(self):
+        # A row for each merge, not the later one alone (found 2026-12-14,
+        # verification round 31); the lists merged in are in the trash
+        ops.merge_list(self.plans, into=self.shared, actor=self.ada)
+        ops.merge_list(self.drafts, into=self.shared, actor=self.ada)
+        (entry,) = self.entries()
+        self.assertEqual(entry.what, "2 lists")
+        self.client.force_login(self.ada)
+        self.assertIn("Ada merged 2 lists", page_text(self.client.get("/feed/")))
+        self.assertEqual(
+            self.rows(self.ada), ["Shared from Drafts", "Shared from Plans"]
+        )
+
     def test_edits_of_one_item_count_once(self):
         second = ops.create_todo(
             todolist=self.shared, title="Second point", creator=self.ada

@@ -113,7 +113,11 @@ From the events (`biwak/activity/`, `notifications.md`);
   renders a merged entry of every action): a visibility change
   "visible to clients" or "hidden from clients", a check-in's people
   asked added and removed, a public link's end date, a list merged
-  "into Shared" or "from Internal", a column move "to another group" or
+  "into Shared" or "from Internal" (each merge a row of its own: two
+  lists merged into the same one within the hour read "Ada merged 2
+  lists", "Shared – from Plans", "Shared – from Drafts"; found
+  2026-12-14, verification round 31: the later merge alone showed), a
+  column move "to another group" or
   "out of its group". What the
   viewer may see is decided per event as before (`attach()`): a target
   they don't see stays unnamed, an earlier one they would see isn't

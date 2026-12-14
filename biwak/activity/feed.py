@@ -731,7 +731,11 @@ def _row_key(event):
     """What a merged entry's row is about: the item, a project's member, a
     move to another project (to-dos, or an item: the trace in the one they
     left) or a project merged into this one each a row of its own, the
-    project itself (its settings, archiving it and so on)"""
+    project itself (its settings, archiving it and so on); a list merged
+    into another, each merge (two lists merged into the same one within
+    the hour both, found 2026-12-14, verification round 31)"""
+    if event.action == Action.MERGED and event.item_id is not None:
+        return ("merge", event.pk)
     if event.item_id is not None:
         return ("item", event.item_id)
     if event.action in {Action.ADDED, Action.REMOVED} and event.data.get("user"):
