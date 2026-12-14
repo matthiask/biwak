@@ -305,6 +305,37 @@ class ShownTest(QuietBase):
                 self.assertContains(response, f'title="Bob Example\n{TITLE}"')
                 self.assertContains(response, 'class="wb-away-sign"')
 
+    def test_not_for_people_the_viewer_may_not_know(self):
+        """Clients see the away sign and note of people they may know,
+        like the image (specs/quiet-hours.md; found 2026-12-14 in
+        verification round 30: on every feed entry)"""
+        from biwak.organizations.people import known_ids
+
+        dan = person("Dan")
+        operations.set_away(
+            dan, until=dt.date(2026, 12, 3), note="Secret plans", actor=dan
+        )
+        # Staff who aren't a member act where clients see it
+        ops.add_comment(self.todo, content="Packed.", author=dan)
+        self.assertNotIn(dan.pk, known_ids(self.cleo))
+        self.client.force_login(self.cleo)
+        for url in [self.todo.get_absolute_url(), reverse("feed")]:
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertContains(response, "Packed.")
+                self.assertNotContains(response, "Secret plans")
+                # Who acts is named (specs/access.md)
+                self.assertContains(response, 'title="Dan Example"')
+                # Bob's, whom they know, but not Dan's
+                self.assertNotRegex(
+                    response.content.decode(),
+                    r'wb-away-mark"><[^>]*title="Dan Example',
+                )
+        # Staff know everybody
+        self.client.force_login(self.ada)
+        response = self.client.get(self.todo.get_absolute_url())
+        self.assertContains(response, "Dan Example\nAway until 3 Dec: Secret plans")
+
     def test_the_note_on_the_to_dos_page(self):
         """Under "Assigned to", while the to-do is open (decided 2026-11-23)"""
         line = f'<div class="wb-away-line small">{NOTICE}</div>'

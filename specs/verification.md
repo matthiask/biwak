@@ -5357,4 +5357,12 @@ people asked, a public link's end, a list merge, "to another project",
 "to another group", "out of its group" (`EveryActionRowTest` renders a
 merged entry of every action). Found on the way: a project's archiving
 and bringing back read "Ada brought Untitled back from the archive" in
-the feed and on the project page; the project's name now.
+the feed and on the project page; the project's name now. To fix 8,
+`{% avatar %}` shows the away sign and note only where the viewer may
+know the person (`_known_people()`, as the image); the title keeps the
+full name, as a comment's header shows it to the same readers.
+
+**Left open after building:** the live editor's presence sends the
+person's `avatar_data` with the away note to everybody in the doc, one
+message for all (`collab/consumers.py`), so a client there may read the
+note of staff they may not know.
