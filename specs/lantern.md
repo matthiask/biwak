@@ -154,7 +154,11 @@ verification round 2).
   the page's edges and the menu's limit don't split a pair. The same
   for switching the visibility and back (`timeline.NET_TOGGLES`,
   `mails.NETTED`; found 2026-12-14, verification round 32: the
-  neighbours were only completing and reopening). They cancel
+  neighbours were only completing and reopening); a client's "made it
+  visible to clients" after the same person's switch to internal within
+  the hour, which they weren't told of, doesn't show either
+  (`notifications.md`, decided 2026-12-14 by the user, verification
+  round 32). They cancel
   out also when one was mailed already: someone may have got both mails
   while the lantern shows neither, by design (`notifications.md`).
 - **The page** `/lantern/`: the same, paginated like the feed, filters
