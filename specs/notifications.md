@@ -377,7 +377,7 @@ outside changed nothing but fields the batch changed (decided
   answers, comments; deleting a comment removes all its mentions).
   `notify.forget_mentions()`, from `mentions.update()` before the
   `Mention` rows go: of the events telling of the mention (a comment's
-  `commented` event; an item's other events but assignments) the person
+  `commented` event; an item's other events, assignments too) the person
   is no longer `mentioned`, and their unmailed notification is deleted
   (unsent, or marked sent without a mail, `skipped`: the item trashed
   or hidden from them when the mail was due; found 2026-12-02,
@@ -389,7 +389,12 @@ outside changed nothing but fields the batch changed (decided
   comment was posted told nobody of it: found 2026-12-02, verification
   round 12), or, about a new item, through
   its container (on "everything", a check-in's answers to those wanting
-  a mail each). Assigned, the assignment's own notification tells them.
+  a mail each). Still assigned, the assignment's notification tells
+  them, no longer "(and mentioned you)"; taken off again within the
+  creation's minute, the mention was all it told, so it goes too (found
+  2026-12-14 in verification round 30: assignments were skipped, "Ada
+  added it (and mentioned you)." stayed, the edit before the taking off
+  or after it).
   Those whose notification went are the event's `unmentioned`, which
   `candidates()` leaves out unless mentioned again: a merged edit
   telling its subscribers doesn't bring it back. Only while the mention

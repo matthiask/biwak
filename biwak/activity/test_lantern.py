@@ -1877,6 +1877,61 @@ class CreatedAndAssignedTest(LanternTestCase):
         creation by the assignment only"""
         self.assertFalse(self.taken_off_after_a_move("other"))
 
+    def mention_edited_out(self, *, before):
+        """Created mentioning and assigning Bob, the mention edited out of
+        the notes and Bob taken off within the minute, the edit ``before``
+        the taking off or after it"""
+        todo = self.act(
+            lambda: ops.create_todo(
+                todolist=self.shared,
+                title="New",
+                notes=f"Ask {mentions.syntax(self.bob)}",
+                creator=self.ada,
+                assignees=[self.bob],
+            )
+        )
+        steps = [
+            lambda: ops.update_todo(todo, actor=self.ada, notes="Ask"),
+            lambda: ops.unassign(todo, [self.bob], actor=self.ada),
+        ]
+        for step in steps if before else steps[::-1]:
+            self.act(step)
+        # The edit tells through the subscription kept (decided 2026-12-14
+        # by the user, verification round 30)
+        self.assertIn("Ada Example changed it.", self.lines(self.bob))
+        return Notification.objects.filter(
+            user=self.bob,
+            event__item=todo,
+            event__action__in=[Action.CREATED, Action.ASSIGNED],
+        )
+
+    def test_taken_off_after_the_mention_was_edited_out(self):
+        """Neither assigned nor mentioned any more: not told of the creation
+        or the assignment (found 2026-12-14 in verification round 30: "Ada
+        added it (and mentioned you)." stayed, ``forget_mentions()``
+        skipping assignments)"""
+        self.assertFalse(self.mention_edited_out(before=True).exists())
+
+    def test_mention_edited_out_after_the_taking_off(self):
+        """The other order, the same"""
+        self.assertFalse(self.mention_edited_out(before=False).exists())
+
+    def test_mention_edited_out_still_assigned(self):
+        """Still assigned, the assignment tells, without the mention"""
+        todo = self.act(
+            lambda: ops.create_todo(
+                todolist=self.shared,
+                title="New",
+                notes=f"Ask {mentions.syntax(self.bob)}",
+                creator=self.ada,
+                assignees=[self.bob],
+            )
+        )
+        self.act(lambda: ops.update_todo(todo, actor=self.ada, notes="Ask"))
+        page = self.lines(self.bob)
+        self.assertIn("Ada Example assigned you.", page)
+        self.assertNotIn("mentioned you", page)
+
     def test_all_assignments_of_the_minute_join(self):
         """Every assignment by the creator within the minute joins the one
         line (decided 2026-12-13 by the user, verification round 27: two

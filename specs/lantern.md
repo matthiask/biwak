@@ -92,8 +92,9 @@ verification round 2).
   (`notify.forget_taken_off()`; the
   subscription stays, as a removed mention's); mentioned by the to-do,
   the assignment's notification stays and says "Dan added it (and
-  mentioned you)." (decided 2026-12-13 by the user, verification round
-  29: it read "Dan assigned you (and mentioned you).", and those told
+  mentioned you)." until the mention is edited out (found 2026-12-14
+  in verification round 30, `notifications.md`; decided 2026-12-13 by
+  the user, verification round 29: it read "Dan assigned you (and mentioned you).", and those told
   only by the assignment kept "Dan added it."). "You were mentioned." follows it
   when the to-do or one of the assignments mentions the person; the
   API's `mentioned` stays each notification's own, as `?mentions=true`
