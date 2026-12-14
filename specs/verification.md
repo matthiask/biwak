@@ -5877,8 +5877,8 @@ at most `LATEST_AT_MOST`; to fix 12 with decision 7, an assignment alone
 names only `feed.assigned_ids()` (its assignees without `taken_off`),
 also for "took on" (`took_it_on()`; the timeline, which tells the
 taking off, still names them: `attach(…, taken_off=True)`), and with
-everybody taken off it reads as the creation, "Ada created Asked" (chosen
-while building it, to be confirmed); to fix 15 with decision 8,
+everybody taken off it reads as the creation, "Ada created Asked"
+(chosen while building it, confirmed by the user the same day); to fix 15 with decision 8,
 `archive_project()` says whether it archived, the page sets the Undo's
 session key only then, the CLI reads the project before the change, as
 `todos obsolete` does, and says "#4 Website is archived already." (CLI

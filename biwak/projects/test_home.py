@@ -399,7 +399,8 @@ class UpdatesTest(HomeTestCase):
 
     def test_an_assignment_alone_of_nobody_left(self):
         """Everybody taken off again: the line of the creation it was made
-        with, which the mention would have been on"""
+        with, which the mention would have been on (decided 2026-12-14 by
+        the user, verification round 32)"""
         other = project("Other", members=[self.ada, self.bob])
         other_list = ops.create_list(project=other, title="L", creator=self.ada)
         asked = ops.create_todo(
