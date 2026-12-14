@@ -45,6 +45,17 @@ class ArchivePageTest(TestCase):
         # Said once
         self.assertNotContains(self.client.get(reverse("projects")), "Archived Camp.")
 
+    def test_archived_already_says_nothing(self):
+        """A stale page archiving it again: no "Archived Camp.", no Undo
+        bringing back the earlier archiving (decided 2026-12-14 by the
+        user, verification round 32)"""
+        project_ops.archive_project(self.camp, actor=self.ada)
+        response = self.client.post(self.url, follow=True)
+        self.assertRedirects(response, reverse("projects"))
+        self.assertNotContains(response, "Archived Camp.")
+        self.assertNotContains(response, 'name="undo"')
+        self.assertNotIn("archived_project", self.client.session)
+
     def test_undo_restores_without_a_message(self):
         self.client.post(self.url)
         response = self.client.post(self.url, {"unarchive": 1, "undo": 1}, follow=True)

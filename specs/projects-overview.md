@@ -158,7 +158,12 @@ link; all confirmed by the user 2026-11-22). The bookmarks page's cards
   records nothing; both read the project again under its lock
   (`archive_project()`, `unarchive_project()`; found 2026-12-14 in
   verification round 31: a second archiving made questions asked
-  before the first due again when it came back).
+  before the first due again when it came back). Archiving one archived
+  already (a stale page) says nothing, no "Archived Website." and no
+  Undo, which would bring back the earlier archiving; the CLI's
+  `projects archive` says "#4 Website is archived already." (exit 0,
+  from the project read before the change, as `todos obsolete` does;
+  decided 2026-12-14 by the user, verification round 32).
 - Admins get a link "All projects" below the cards (decided
   2026-11-22, `handover.md`): `/projects/all/` lists every project,
   with "Join" for limited projects they're not a member of.

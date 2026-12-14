@@ -14,6 +14,7 @@ from biwak_cli.core import (
     name_given,
     need,
     notify_option,
+    peek,
     request,
     table,
     terminate,
@@ -261,10 +262,16 @@ def project_edit(project_id, name, description, limited, color, as_json):
 @json_option
 def project_archive(project_id, as_json):
     """Archive the project ID (staff): readable, but out of the way"""
+    # What it was, to say only what changed (decided 2026-12-14 by the
+    # user, verification round 32)
+    before = (peek(f"projects/{project_id}/") or {}).get("archived_at")
     data = request("PATCH", f"projects/{project_id}/", json={"archived": True})
     if as_json:
         return echo_json(data)
-    click.echo(f"Archived #{data['id']} {data['name']}.")
+    if before is not None:
+        click.echo(f"#{data['id']} {data['name']} is archived already.")
+    else:
+        click.echo(f"Archived #{data['id']} {data['name']}.")
     return None
 
 

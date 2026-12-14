@@ -706,8 +706,11 @@ def project_archive(request, pk):
         if request.POST.get("undo"):
             return redirect("projects")
         return redirect(project)
-    project_ops.archive_project(project, actor=request.user)
-    request.session["archived_project"] = project.pk
+    # Archived already (a stale page): nothing to say, no Undo bringing back
+    # the earlier archiving (decided 2026-12-14 by the user, verification
+    # round 32)
+    if project_ops.archive_project(project, actor=request.user):
+        request.session["archived_project"] = project.pk
     return redirect("projects")
 
 
