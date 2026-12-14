@@ -536,11 +536,9 @@ def _known_people(request):
     """None if the viewer may know everybody, else the set of the people
     they may know (``biwak.organizations.people.known_people()``); looked
     up once per request"""
-    from biwak.organizations.people import known_ids
+    from biwak.organizations.people import known_ids_of
 
-    if not hasattr(request, "_known_people"):
-        request._known_people = known_ids(request.user)
-    return request._known_people
+    return known_ids_of(request)
 
 
 @register.simple_tag(takes_context=True)

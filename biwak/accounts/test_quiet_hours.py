@@ -505,6 +505,45 @@ class APITest(QuietBase):
         ).json()
         self.assertEqual(data[0]["away_until"], "2026-12-03")
 
+    def test_not_for_people_the_reader_may_not_know(self):
+        """``away_until`` null and ``away_note`` empty for people the
+        reader may not know, as on the pages (decided 2026-12-14 by the
+        user, verification round 31: comments, the feed, reactions,
+        ``completed_by`` gave clients the notes of staff)"""
+        from biwak.reactions.operations import add_reaction
+
+        dan = person("Dan")
+        operations.set_away(
+            dan, until=dt.date(2026, 12, 3), note="Secret plans", actor=dan
+        )
+        # Staff who aren't a member act where clients see it
+        ops.add_comment(self.todo, content="Packed.", author=dan)
+        add_reaction(dan, "👍", item=self.todo)
+        ops.complete(self.todo, actor=dan)
+        paths = [
+            f"todos/{self.todo.pk}/",
+            f"items/{self.todo.pk}/comments/",
+            f"items/{self.todo.pk}/reactions/",
+            "feed/",
+            f"projects/{self.project.pk}/feed/",
+        ]
+        for path in paths:
+            with self.subTest(path=path):
+                response = self.call("get", self.cleo, path)
+                self.assertEqual(response.status_code, 200)
+                self.assertIn(f'"id": {dan.pk}', response.content.decode())
+                self.assertNotIn("Secret plans", response.content.decode())
+                # Bob, whom they know, keeps his
+                if path.startswith("todos/"):
+                    self.assertIn(NOTE, response.content.decode())
+                response = self.call("get", self.ada, path)
+                self.assertIn("Secret plans", response.content.decode())
+        data = self.call("get", self.cleo, f"todos/{self.todo.pk}/").json()
+        self.assertEqual(
+            (data["completed_by"]["away_until"], data["completed_by"]["away_note"]),
+            (None, ""),
+        )
+
     def test_admins_for_others(self):
         path = f"people/{self.ada.pk}/away/"
         response = self.call("put", self.admin, path, {"until": "2026-11-24"})

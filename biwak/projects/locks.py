@@ -1130,7 +1130,8 @@ SLOWER = 5
 # A job skipping the same project this long in a row is an error (seconds)
 SKIPPING_TOO_LONG = 600
 
-# The web request being answered (``RefusedMiddleware``), for the log
+# The web request being answered (``RefusedMiddleware``), for the log and
+# for ``current_request()``
 _request = contextvars.ContextVar("biwak_lock_request", default=None)
 # The lock being waited for: the projects and who held them then
 _waiting_for = contextvars.ContextVar("biwak_lock_waiting_for", default=None)
@@ -1171,6 +1172,12 @@ def _describe_holders(found):
         f" {running.total_seconds():.1f} s, query: {(query or '')[:200]}"
         for pk, name, running, query in found
     )
+
+
+def current_request():
+    """The web request being answered, None outside one (the API's
+    ``person_out()`` asks whom the reader may know)"""
+    return _request.get()
 
 
 def _who():

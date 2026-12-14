@@ -73,7 +73,8 @@ own time zone per question goes (`checkins.md`, decided 2026-11-22).
   characters), set by the person in Settings ("Out of office"), by
   admins for others (when someone forgot), and in the API (`PUT/DELETE
   /api/v1/me/away/` and `/api/v1/people/{id}/away/`, `away_until` and
-  `away_note` on every person) and CLI (`biwak away`). Ends by itself
+  `away_note` on every person the reader may know, null and empty on
+  the others) and CLI (`biwak away`). Ends by itself
   the day after the date; "I'm back" ends it early. The date is today or
   later and within 20 years of today, like due and start dates
   (`start-dates.md`; decided 2026-12-02 by the user, verification round
@@ -104,7 +105,11 @@ own time zone per question goes (`checkins.md`, decided 2026-11-22).
   found 2026-12-14 in verification round 30, the title carried the note
   of staff they may not know on every feed entry). The title's name
   stays the full name: who acts is named (`access.md`), a comment's
-  header too.
+  header too. The API the same: `person_out()` gives `away_until` null
+  and `away_note` "" for people the reader may not know (`known_ids()`,
+  looked up once per request as for `{% avatar %}`; decided 2026-12-14
+  by the user, verification round 31: comments, the feed, reactions,
+  answers and `completed_by` carried the notes of staff).
   The live editor's presence carries no away note at all: one message
   goes to everybody in the doc, clients too (decided 2026-12-14 by the
   user, verification round 30).

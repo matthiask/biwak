@@ -79,6 +79,14 @@ def known_ids(viewer):
     return set(known_people(viewer).values_list("pk", flat=True))
 
 
+def known_ids_of(request):
+    """``known_ids()`` of the request's user, looked up once per request
+    (``{% avatar %}``, the API's ``person_out()``)"""
+    if not hasattr(request, "_known_people"):
+        request._known_people = known_ids(request.user)
+    return request._known_people
+
+
 def linked_name(person, label, known):
     """``label`` linked to the person's page (quiet, ``.wb-person-link``)
     when the viewer may open it (``known``: ``known_ids()``), else plain

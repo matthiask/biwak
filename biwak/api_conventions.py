@@ -22,6 +22,7 @@
   ``refusal()``. What was never visible stays 404.
 - People the reader may not know are ``{"id": null, "name": "Someone"}``
   where a person names who did something to others (``SomeoneOut``).
+  Elsewhere they're named, but without their away note (``person_out()``).
 """
 
 import base64
@@ -195,10 +196,13 @@ class PersonOut(Schema):
     away_until: Date | None = Field(
         None,
         description="Away up to and including this day (out of office,"
-        " specs/quiet-hours.md); null when not away.",
+        " specs/quiet-hours.md); null when not away, or when you may not"
+        " know the person.",
     )
     away_note: str = Field(
-        "", description="The note of the person away, one line; empty otherwise."
+        "",
+        description="The note of the person away, one line; empty otherwise"
+        " (also when you may not know the person).",
     )
 
 
@@ -214,9 +218,26 @@ def someone_out():
     return {"id": None, "name": gettext("Someone")}
 
 
+def _may_know(user):
+    """Whether the request's reader may know ``user`` (``known_ids()``,
+    looked up once per request as ``{% avatar %}`` does); not outside a
+    request"""
+    from biwak.organizations.people import known_ids_of
+    from biwak.projects.locks import current_request
+
+    if (request := current_request()) is None:
+        return False
+    known = known_ids_of(request)
+    return known is None or user.pk in known
+
+
 def person_out(user):
+    """A person; the away time and note only for readers who may know them,
+    as on the pages (decided 2026-12-14 by the user, verification round 31:
+    clients read the notes of staff in comments, the feed, reactions)"""
     if user is None:
         return None
+    away = user.is_away and _may_know(user)
     return {
         "id": user.pk,
         "name": str(user),
@@ -227,8 +248,8 @@ def person_out(user):
         "organization_id": user.organization_id,
         "image_url": absolute(user.image_url) if user.image else None,
         "mark": user.mark,
-        "away_until": user.away_until if user.is_away else None,
-        "away_note": user.away_note if user.is_away else "",
+        "away_until": user.away_until if away else None,
+        "away_note": user.away_note if away else "",
     }
 
 
