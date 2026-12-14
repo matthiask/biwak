@@ -360,6 +360,9 @@ def candidates(event):
         ids -= set(event.data.get("assigned", ())) - set(
             event.data.get("mentioned", ())
         )
+    # Taken off within the creation's minute by this change, or replaced
+    # by this assignment: not told of it unless mentioned (``keep_out()``)
+    ids -= set(event.data.get("replaced", ())) - set(event.data.get("mentioned", ()))
     ids.discard(event.actor_id)
     return User.objects.active().filter(pk__in=ids)
 
@@ -853,13 +856,15 @@ def forget_taken_off(item, removed):
     as without it (``_tell_instead()``). Read, marked unread or pushed,
     a notification stays, nothing told in its place (decided 2026-12-14
     by the user, verification round 32, as ``forget_mentions()``). The
-    subscription stays, as a removed mention's. A query after a
-    creation's minute, a few within it."""
+    subscription stays, as a removed mention's. Returns the IDs of those
+    taken off (``keep_out()``). A query after a creation's minute, a few
+    within it."""
     from biwak.activity import feed
 
+    taken = set()
     creation = _creation_within_the_minute(item)
     if creation is None:
-        return
+        return taken
     assignments = Event.objects.filter(
         item=item,
         action=Action.ASSIGNED,
@@ -884,6 +889,7 @@ def forget_taken_off(item, removed):
         people = set(event.data.get("assignees", ())) & set(removed)
         if not people:
             continue
+        taken |= people
         event.data["taken_off"] = sorted(set(event.data.get("taken_off", ())) | people)
         # Told only of a mention the texts still have: one edited out while
         # they were assigned is gone (found 2026-12-14 in verification
@@ -923,6 +929,23 @@ def forget_taken_off(item, removed):
         if event is not creation:
             forgotten |= deleted
     _tell_instead(item, creation, forgotten)
+    return taken
+
+
+def keep_out(events, people):
+    """``people`` (IDs), taken off within the creation's minute
+    (``forget_taken_off()``), aren't told of ``events``: the change taking
+    them off (an edit replacing them, "Assign…" with "Instead of") and the
+    assignment replacing them in it (``replaced``, unless they mention them;
+    decided 2026-12-14 by the user, verification round 32: subscribed by
+    the assignment taken back, they got "Ada assigned Dan."). Read again
+    first: ``_tell_instead()`` may have changed them."""
+    if not people:
+        return
+    for event in events:
+        event.data = Event.objects.values_list("data", flat=True).get(pk=event.pk)
+        event.data["replaced"] = sorted(set(event.data.get("replaced", ())) | people)
+        event.save(update_fields=["data"])
 
 
 def _creation(item):

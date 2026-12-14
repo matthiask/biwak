@@ -794,7 +794,14 @@ large).
   or pushed already, a notification stays and nothing is told in its
   place, taken off before a mention is edited out or after it, as for a
   removed mention (decided 2026-12-14 by the user, verification round
-  32: the read one went, a new unread "Ada added it." in its place). Told of the creation
+  32: the read one went, a new unread "Ada added it." in its place).
+  The change taking them off within the minute (an edit replacing them,
+  "Assign…" with "Instead of") and the assignment replacing them in it
+  don't tell them either, unless they mention them: no lantern entry,
+  mail or push (`notify.keep_out()`, `replaced` on those events, which
+  `operations.bring_back()` clears like `unmentioned`; decided
+  2026-12-14 by the user, verification round 32: subscribed only by the
+  assignment taken back, they got "Ada assigned Dan."). Told of the creation
   otherwise: mentioned by it, or subscribed to the to-do no later than
   its creation (its list's watchers are subscribed before its event, a
   repeating one's next to-do copies the subscribers before assigning),

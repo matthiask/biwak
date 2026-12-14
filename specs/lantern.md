@@ -95,7 +95,11 @@ verification round 2).
   subscription stays, as a removed mention's), unless read, marked
   unread or pushed already: then it stays and nothing is told in its
   place, in either order with a mention edited out (decided 2026-12-14
-  by the user, verification round 32). Assigned and mentioned
+  by the user, verification round 32). Nor are they told of the change
+  taking them off (an edit replacing them, "Assign…" with "Instead
+  of") or of the assignment replacing them in it ("Ada assigned Dan.",
+  `notify.keep_out()`, decided 2026-12-14 by the user, verification
+  round 32). Assigned and mentioned
   by the same change, the assignment had told them in its place: told
   of the assignment no more, that change tells them as without it, the
   creation those it tells otherwise ("Dan added it." for a watcher), an

@@ -2048,6 +2048,66 @@ class CreatedAndAssignedTest(LanternTestCase):
         self.assertEqual(self.bob_told(todo), [Action.EDITED])
         self.assertIn("Ada Example changed it.", self.lines(self.bob))
 
+    def replaced(self, replace, *, watching=False):
+        """Created with Bob assigned, replaced by Dan within the minute
+        through ``replace(todo, dan)``; what Bob is told of"""
+        dan = person("Dan")
+        if watching:
+            subscribe(self.bob, self.shared)
+        todo = self.act(
+            lambda: ops.create_todo(
+                todolist=self.shared,
+                title="New",
+                creator=self.ada,
+                assignees=[self.bob],
+            )
+        )
+        self.act(lambda: replace(todo, dan))
+        # Dan is told
+        self.assertTrue(
+            Notification.objects.filter(
+                user=dan, event__item=todo, event__action=Action.ASSIGNED
+            ).exists()
+        )
+        return self.bob_told(todo)
+
+    def test_replaced_by_an_edit(self):
+        """An edit replacing Bob within the creation's minute, and the
+        assignment replacing him in it, don't tell him (decided 2026-12-14
+        by the user, verification round 32: "Ada assigned Dan." and "Ada
+        changed it.", subscribed only by the assignment taken back)"""
+        self.assertEqual(self.replaced(self.edit_replacing), [])
+
+    def edit_replacing(self, todo, dan):
+        ops.update_todo(todo, actor=self.ada, title="Newer", assignees=[dan])
+
+    def test_replaced_by_an_edit_watching(self):
+        """Watching the list, told of the creation still"""
+        self.assertEqual(
+            self.replaced(self.edit_replacing, watching=True), [Action.CREATED]
+        )
+
+    def test_replaced_by_assign_instead_of(self):
+        """ "Assign…" with "Instead of" the same (decided 2026-12-14 by the
+        user, verification round 32)"""
+
+        def replace(todo, dan):
+            ops.assign_todos([todo], [dan], actor=self.ada, replace=True)
+
+        self.assertEqual(self.replaced(replace), [])
+
+    def test_replaced_after_the_minute(self):
+        """After the creation's minute the assignment tells its subscribers
+        as before"""
+
+        def replace(todo, dan):
+            with time_machine.travel(timezone.now() + dt.timedelta(minutes=2)):
+                ops.assign_todos([todo], [dan], actor=self.ada, replace=True)
+
+        self.assertEqual(
+            self.replaced(replace), [Action.ASSIGNED, Action.ASSIGNED, Action.CREATED]
+        )
+
     def test_taken_off_after_reading(self):
         """Read or marked unread, the notifications stay when taken off
         within the minute, as a removed mention's (decided 2026-12-14 by
