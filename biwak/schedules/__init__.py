@@ -165,6 +165,19 @@ def next_date(rule, after, tz=None, *, anchor=None):
     return found.date() if found else None
 
 
+def previous_date(rule, before, *, anchor):
+    """The last date of the rule before the date ``before``, counting from
+    the date ``anchor`` (as ``next_date()``); ``None`` when there's none.
+    The rule is parsed once, however far back the date is."""
+    try:
+        rule = validate(rule)
+    except InvalidRule:
+        return None
+    parsed = rrule.rrulestr(rule, dtstart=dt.datetime.combine(anchor, dt.time()))
+    found = parsed.before(dt.datetime.combine(before, dt.time()))
+    return found.date() if found else None
+
+
 def today(tz=None):
     return timezone.localtime(timezone.now(), _tz(tz)).date()
 

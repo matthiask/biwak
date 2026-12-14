@@ -175,6 +175,46 @@ class ComingBackTest(ViewsTestCase):
         self.assertEqual(self.due(), [self.shared.pk])
 
 
+class ComingBackWithImportedTest(ViewsTestCase):
+    """A date skipped while paused, trashed or archived counts as skipped
+    even when the importer brought Basecamp's occurrence for it: only
+    Biwak's own count as asked, as for ``due()`` (found 2026-12-14 in
+    verification round 30)"""
+
+    def imported(self):
+        ops.add_occurrence(
+            self.shared,
+            date=dt.date(2027, 3, 29),
+            asked_at=at("2027-03-29 09:00"),
+            people=[self.ada, self.cleo],
+        )
+
+    def due(self):
+        return [o.question.item_id for o in ops.due(self.cleo)]
+
+    def test_resuming(self):
+        ops.pause(self.shared, actor=self.ada, now=at("2027-03-22 10:00"))
+        self.imported()
+        ops.resume(self.shared, actor=self.ada, now=at("2027-03-29 10:00"))
+        self.assertEqual(self.due(), [])
+
+    def test_restored_from_the_trash(self):
+        with time_machine.travel(at("2027-03-22 10:00")):
+            item_ops.trash(self.shared, actor=self.ada)
+        self.imported()
+        with time_machine.travel(at("2027-03-29 10:00")):
+            item_ops.restore(Item.objects.get(pk=self.shared.pk), actor=self.ada)
+        self.assertEqual(self.due(), [])
+
+    def test_its_project_unarchived(self):
+        with time_machine.travel(at("2027-03-22 10:00")):
+            project_ops.archive_project(self.project, actor=self.ada)
+        self.imported()
+        with time_machine.travel(at("2027-03-29 10:00")):
+            project_ops.unarchive_project(self.project, actor=self.ada)
+        self.assertEqual(self.due(), [])
+
+
 class PagesTest(ViewsTestCase):
     def test_the_latest_is_answered_from_the_header_only(self):
         """One "Answer" for the latest, the header's; older ones keep their

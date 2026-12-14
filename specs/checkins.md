@@ -261,7 +261,11 @@ Traps the tests cover (`schedule.py`):
   moment it's asked (a gap just before midnight asks at 00:30 for the day
   before).
 - **After downtime** a question is asked once, for the latest date due,
-  not for every missed date.
+  not for every missed date. `schedule.latest_due()` asks the rule for
+  the last date up to now at once (`schedules.previous_date()`, the rule
+  parsed once), not walking every date since (found 2026-12-14 in
+  verification round 30: `skipped()` took up to 2 seconds for an old
+  daily question, under the project's lock).
 - **Pausing** clears `next_at`; resuming counts from now, so missed
   occurrences aren't asked. **Pausing and resuming tell nobody** (decided
   2026-12-13 by the user, verification round 28: they were `edited`
@@ -279,6 +283,9 @@ Traps the tests cover (`schedule.py`):
   asked, today's question stays due): `skipped()`, a date of the
   schedule as it is at resuming between the pause and now that wasn't
   asked (a new time on the day asked skips nothing, a new day does).
+  Asked means by Biwak: an occurrence the importer brought from
+  Basecamp for the date doesn't count, as for `due()` (found 2026-12-14
+  in verification round 30: it kept the question asked before due).
   **The same after the trash and the archive** (decided 2026-12-13 by
   the user, verification round 29: an occurrence weeks old was due
   again): restoring a question (`_restore()`, from the item's or the

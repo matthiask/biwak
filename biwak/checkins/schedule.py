@@ -88,18 +88,42 @@ def next_fire_of(question, *, after):
     return found and found[1]
 
 
+def latest_occurrence(*, rule, starts_on, time_of_day, time_zone, now):
+    """The last date the rule asks whose moment is at or before ``now`` and
+    its moment (UTC), as ``(date, moment)``, or None. Asked of the rule
+    directly, not by walking the dates up to ``now``."""
+    # A date after ``now``'s is asked after ``now``; today's may still be
+    # ahead, and yesterday's too (a time in a gap before midnight is
+    # today): three dates back are enough
+    day = local_date(now, time_zone) + dt.timedelta(days=1)
+    for _attempt in range(5):
+        day = schedules.previous_date(rule, day, anchor=starts_on)
+        if day is None:
+            return None
+        fire = fire_at(day, time_of_day, time_zone)
+        if fire <= now:
+            return day, fire
+    return None  # pragma: no cover
+
+
 def latest_due(question, *, first, now):
     """The last date up to ``now`` the rule asks and its moment, as
     ``(date, moment)``, counting on from ``first`` (the stored next time,
     one of the rule's moments): after downtime, a question is asked once,
     for the latest date, not for every date missed. (An ``Occurrence`` is
-    what's created for it: ``operations.latest_occurrence()``.) None when
-    the rule gives no date (a stored rule which isn't valid any more)."""
-    latest = next_occurrence_of(question, after=first - dt.timedelta(microseconds=1))
-    if latest is None:
-        return None
-    while (following := next_occurrence_of(question, after=latest[1])) and (
-        following[1] <= now
-    ):
-        latest = following
-    return latest
+    what's created for it: ``operations.latest_occurrence()``.) The first
+    date from ``first`` on when there's none up to ``now``; None when the
+    rule gives no date (a stored rule which isn't valid any more). Asked
+    of the rule once, not walking every date since ``first`` (found
+    2026-12-14 in verification round 30: up to 2 seconds for an old daily
+    question, under the project's lock)."""
+    latest = latest_occurrence(
+        rule=question.rule,
+        starts_on=question.starts_on,
+        time_of_day=question.time_of_day,
+        time_zone=time_zone(),
+        now=now,
+    )
+    if latest is not None and latest[1] >= first:
+        return latest
+    return next_occurrence_of(question, after=first - dt.timedelta(microseconds=1))

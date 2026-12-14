@@ -698,7 +698,10 @@ same way.
   "Resume" with its answer trashed), until Biwak asks the question for
   that date itself (resumed on the day): then it's Biwak's, those not
   asked yet are asked (`checkins.md`, found 2026-11-29 in verification
-  round 6: nobody was asked that day). Tests run
+  round 6: nobody was asked that day). Nor do they count as asked for a
+  date skipped while paused, trashed or archived (`skipped()`, found
+  2026-12-14 in verification round 30: the question asked before stayed
+  due). Tests run
   `send_mails` with the after-commit callbacks, where mails are sent.
 - **Visibility** as in Basecamp, so a client never sees what was internal
   there: top-level containers and items get Basecamp's
