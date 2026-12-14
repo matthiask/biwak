@@ -345,8 +345,10 @@ def attach(events, user):
             for pk in _people_of(event)
             if pk in names
         }
-        # "took it on" (decided 2026-12-13 by the user, UI review)
+        # "took it on" (decided 2026-12-13 by the user, UI review), "gave
+        # it up" (decided 2026-12-14 by the user, verification round 32)
         event.is_self_assigned = is_self_assigned(event)
+        event.is_self_removal = is_self_removal(event)
         if event.action == Action.EDITED and "people_was" in event.data:
             added, removed = _people_changed(event)
             event.people_added = [
@@ -365,6 +367,17 @@ def is_self_assigned(event):
     Ada to …" (decided 2026-12-13 by the user, UI review)"""
     return (
         event.action == Action.ASSIGNED
+        and event.actor_id is not None
+        and event.data.get("assignees") == [event.actor_id]
+    )
+
+
+def is_self_removal(event):
+    """A removal of its actor alone: "Ada gave up Pack", not "Ada removed
+    Ada from …", as the timeline's "Ada gave this up" (decided 2026-12-14
+    by the user, verification round 32)"""
+    return (
+        event.action == Action.UNASSIGNED
         and event.actor_id is not None
         and event.data.get("assignees") == [event.actor_id]
     )
@@ -673,6 +686,11 @@ class Entry:
         return all(is_self_assigned(row) for row in self.rows)
 
     @property
+    def gave_up(self):
+        """Removals of their actor alone: "Ada gave up 4 to-dos" """
+        return all(is_self_removal(row) for row in self.rows)
+
+    @property
     def contents(self):
         """What a person reacted with, oldest first, each once"""
         return list(
@@ -808,6 +826,7 @@ def final_state(events):
             row.assignee_links |= getattr(event, "assignee_links", {})
         row.assignee_names = list(row.assignee_links.values())
         row.is_self_assigned = is_self_assigned(row)
+        row.is_self_removal = is_self_removal(row)
     elif latest.action == Action.MOVED and any(
         getattr(event, "moved_from", False) is None for event in events
     ):

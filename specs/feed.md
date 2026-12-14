@@ -63,6 +63,11 @@ From the events (`biwak/activity/`, `notifications.md`);
 - **Taking it on** (decided 2026-12-13 by the user, UI review): an
   assignment of its actor alone reads "Ada took on Sitemap", merged
   "Ada took on 4 to-dos", the wording of "created … and took it on";
+  removing oneself alone "Ada gave up Sitemap", merged "Ada gave up 4
+  to-dos" (a row of a merged entry not all given up "Sitemap – given
+  up"; `feed.is_self_removal()`, decided 2026-12-14 by the user,
+  verification round 32: "Ada removed Ada from Pack", the timeline's
+  "Ada gave this up");
   the mails and the lantern "Ada took it on." It stays in the feed: it
   tells the others who's doing it. Home's "assign me" source leaves out
   my own assigning (`dashboard.md`).

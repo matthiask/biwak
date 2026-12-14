@@ -169,7 +169,8 @@ is on the project's line). What a person does to several items of a list
 within an hour is one entry, "Ada completed 3 to-dos", with their
 titles below it. Each item is there once, as it ended up: a to-do moved
 twice shows where it went in the end, a to-do assigned to two people
-names both. People added to a project are one entry too, "Ada added 2
+names both. Assigning yourself reads "Ada took on Pack", taking
+yourself off "Ada gave up Pack". People added to a project are one entry too, "Ada added 2
 people", with their names below it; to-dos moved to another project
 are counted, "Ada moved 3 to-dos", each move below it with where to.
 What a person undoes within an hour isn't shown: a to-do completed and

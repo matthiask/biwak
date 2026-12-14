@@ -48,7 +48,11 @@ def squash(response):
 
 def page_text(response):
     """The text of the page's main part, without tags"""
-    html = response.content.decode().split("<main", 1)[1].split("</main>")[0]
+    return page_text_of(response.content.decode())
+
+
+def page_text_of(html):
+    html = html.split("<main", 1)[1].split("</main>")[0]
     return " ".join(re.sub(r"<[^>]+>", " ", html).split())
 
 
@@ -288,8 +292,8 @@ class CreatedAndAssignedTest(FeedBase):
         self.client.force_login(self.cleo)
         text = page_text(self.client.get("/feed/"))
         self.assertNotIn("and took it on", text)
-        self.assertLess(text.index("took on Pack"), text.index("removed Ada from"))
-        self.assertLess(text.index("removed Ada from"), text.index("created Pack"))
+        self.assertLess(text.index("took on Pack"), text.index("gave up Pack"))
+        self.assertLess(text.index("gave up Pack"), text.index("created Pack"))
 
     def test_taken_off_again_left_out(self):
         """Someone taken off again within the minute isn't named in the
@@ -378,6 +382,57 @@ class TakingItOnTest(FeedBase):
         self.client.force_login(self.bob)
         self.assertIn(
             "Ada assigned Bob to Open point", page_text(self.client.get("/feed/"))
+        )
+
+    def test_giving_up_alone_and_merged(self):
+        # "gave up" as the timeline's "Ada gave this up", not "Ada removed
+        # Ada from …" (decided 2026-12-14 by the user, verification round 32)
+        todos = self.todos(self.shared, 3)
+        for todo in todos:
+            ops.assign(todo, [self.ada, self.bob], actor=self.ada)
+        Event.objects.all().delete()
+        ops.unassign(todos[0], [self.ada], actor=self.ada)
+        self.client.force_login(self.cleo)
+        text = page_text(self.client.get("/feed/"))
+        self.assertIn("Ada gave up Todo 0", text)
+        self.assertNotIn("removed Ada", text)
+        for todo in todos[1:]:
+            ops.unassign(todo, [self.ada], actor=self.ada)
+        for user in [self.ada, self.cleo]:
+            with self.subTest(user=user):
+                self.client.force_login(user)
+                text = page_text(self.client.get("/feed/")).split(" Filter ")[-1]
+                self.assertIn("Ada gave up 3 to-dos in Shared", text)
+                self.assertNotIn("removed", text)
+                self.assertNotIn("given up", text)
+        self.ada.language = "de"
+        self.ada.save()
+        self.client.force_login(self.ada)
+        self.assertIn(
+            "Ada hat 3 To-dos abgegeben", page_text(self.client.get("/feed/"))
+        )
+        ops.assign(todos[0], [self.ada], actor=self.ada)
+        Event.objects.all().delete()
+        ops.unassign(todos[0], [self.ada], actor=self.ada)
+        self.assertIn("Ada hat Todo 0 abgegeben", page_text(self.client.get("/feed/")))
+
+    def test_giving_up_among_removals(self):
+        todos = self.todos(self.shared, 2)
+        for todo in todos:
+            ops.assign(todo, [self.ada, self.bob], actor=self.ada)
+        Event.objects.all().delete()
+        ops.unassign(todos[0], [self.ada], actor=self.ada)
+        ops.unassign(todos[1], [self.bob], actor=self.ada)
+        self.client.force_login(self.ada)
+        html = self.client.get("/feed/").content.decode()
+        self.assertIn("Ada removed people from 2 to-dos", page_text_of(html))
+        rows = html.split('class="list-unstyled wb-feed-rows">', 1)[1].split("</ul>")[0]
+        self.assertEqual(
+            [
+                " ".join(re.sub(r"<[^>]+>", " ", row).split())
+                for row in rows.split("</li>")[:-1]
+            ],
+            ["Todo 1 removed Bob", "Todo 0 given up"],
         )
 
     def test_the_project_page(self):
