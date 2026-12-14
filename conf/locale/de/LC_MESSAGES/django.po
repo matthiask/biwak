@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-13 23:04+0100\n"
+"POT-Creation-Date: 2026-12-14 07:53+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -7895,6 +7895,16 @@ msgstr "jemanden entfernt"
 #, python-format
 msgid "with %(names)s"
 msgstr "mit %(names)s"
+
+#: biwak/templates/activity/_row.html
+#, python-format
+msgid "from %(source)s to %(target)s"
+msgstr "von %(source)s nach %(target)s"
+
+#: biwak/templates/activity/_row.html
+#, python-format
+msgid "from %(source)s"
+msgstr "von %(source)s"
 
 #: biwak/templates/activity/_row.html
 #, python-format
