@@ -780,14 +780,16 @@ def final_state(events):
     """One event saying what the ``events`` (of one item in one entry,
     newest first) did together (decided 2026-12-14 by the user): the newest,
     a move's target the last one's and its source project the first move
-    to another project's, also one ``moved_back()`` hid (``moved_from``);
+    to another project's, also one ``moved_back()`` hid (``moved_from``),
+    none for moves back into the project they started from (``moved_from``
+    None: a move within it);
     assignments, removals and shares naming everybody once, oldest first;
     a check-in's people asked from before the first change to after the
     last; to-dos added summed up. A copy where it differs from the newest,
     with what ``attach()`` added for the viewer, so it says nothing the
     events wouldn't."""
     latest = events[0]
-    if len(events) == 1 and not getattr(latest, "moved_from", None):
+    if len(events) == 1 and not hasattr(latest, "moved_from"):
         return latest
     oldest = events[-1]
     row = copy.copy(latest)
@@ -803,6 +805,15 @@ def final_state(events):
             row.assignee_links |= getattr(event, "assignee_links", {})
         row.assignee_names = list(row.assignee_links.values())
         row.is_self_assigned = is_self_assigned(row)
+    elif latest.action == Action.MOVED and any(
+        getattr(event, "moved_from", False) is None for event in events
+    ):
+        # Out to another project and back into another list of this one
+        # within the hour: the move within it (decided 2026-12-14 by the
+        # user, verification round 32: "from Website to Website")
+        for key in ("from_project", "from_project_id", "to_project", "to_project_id"):
+            row.data.pop(key, None)
+        row.source_project = row.target_project = ""
     elif latest.action == Action.MOVED:
         # From the first move to another project, also one ``moved_back()``
         # hid (``timeline.moved_from()``), the target the last move's

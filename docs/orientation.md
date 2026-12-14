@@ -177,7 +177,9 @@ reopened, moved somewhere and back, a list shown to clients and made
 internal again. A to-do moved to another project and on there says
 both, "Ada moved Open point from Website to Doing"; the project it left
 keeps its line, "Ada moved 1 to-do to Inbox in Shop", unless the to-do
-comes back there within the hour.
+comes back there within the hour. Moved out and back into another list
+of the same project, it reads as the move within it, "Ada moved Open
+point to Plans".
 
 ## The lantern
 

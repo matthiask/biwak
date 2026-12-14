@@ -2248,6 +2248,27 @@ class MovedAcrossThenOnTest(FeedBase):
         self.assertNotIn("1 to-do", text)
         self.assertEqual(text.count("moved"), 1)
 
+    def test_back_into_another_list_reads_as_the_move_within(self):
+        # Not "from Website to Website" (decided 2026-12-14 by the user,
+        # verification round 32)
+        plans = ops.create_list(
+            project=self.project, title="Plans", creator=self.ada, visible=True
+        )
+        doing = ops.create_group(todolist=plans.todolist, title="Doing")
+        Event.objects.all().delete()
+        ops.move_todos_to([self.todo], todolist=self.inbox, actor=self.ada)
+        ops.move_todos_to([self.todo], todolist=plans, actor=self.ada)
+        for user in [self.ada, self.cleo]:
+            with self.subTest(user=user):
+                text = self.text(user, "/feed/").split(" Filter ")[-1]
+                self.assertIn("Ada moved Open point to Plans", text)
+                self.assertNotIn("from Website", text)
+        # And on into a column there
+        ops.move_todo(self.todo, todolist=plans, group=doing, actor=self.ada)
+        text = self.text(self.ada, "/feed/").split(" Filter ")[-1]
+        self.assertIn("Ada moved Open point to Doing", text)
+        self.assertNotIn("from Website", text)
+
     def test_some_back_count_the_others(self):
         second = ops.create_todo(
             todolist=self.shared, title="Second point", creator=self.ada

@@ -205,6 +205,9 @@ hat Offener Punkt von Website nach In Arbeit verschoben“; das Projekt,
 das es verlassen hat, behält seine Zeile, „Ada hat 1 To-do nach Inbox in
 Shop verschoben“, ausser das To-do kommt innerhalb der Stunde dorthin
 zurück.
+Hinaus und zurück in eine andere Liste desselben Projekts verschoben,
+liest es sich wie die Verschiebung darin, „Ada hat Offener Punkt nach
+Pläne verschoben“.
 
 ## Die Laterne
 

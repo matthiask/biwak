@@ -91,7 +91,11 @@ From the events (`biwak/activity/`, `notifications.md`);
   hides the move to the other project, `timeline.moved_from()`; each
   named only where the viewer may see it, so a client never reads more
   than staff; decided 2026-12-14 by the user, verification round 31: it
-  read "from Website", the column lost), assignments, removals and shares everybody
+  read "from Website", the column lost; out and back into another list
+  of the same project within the hour reads as the move within it, "Ada
+  moved Open point to Plans", `moved_from` None, decided 2026-12-14 by
+  the user, verification round 32: it read "from Website to Website"),
+  assignments, removals and shares everybody
   once, oldest first ("Pack – assigned to Bob, Dan", "taken on" only
   where its actor alone is assigned; merged removals of assignees
   "Ada removed people from 2 to-dos", decided 2026-12-14 by the user,
