@@ -131,7 +131,10 @@ From the events (`biwak/activity/`, `notifications.md`);
   "into Shared" or "from Internal" (each merge a row of its own: two
   lists merged into the same one within the hour read "Ada merged 2
   lists", "Shared – from Plans", "Shared – from Drafts"; found
-  2026-12-14, verification round 31: the later merge alone showed), a
+  2026-12-14, verification round 31: the later merge alone showed; a
+  row per pair of lists, so a list merged and restored within the hour,
+  its event in both lists shown, is one line, "Ada merged Plans into
+  Shared", decided 2026-12-14 by the user, verification round 32), a
   column move "to another group" or
   "out of its group". What the
   viewer may see is decided per event as before (`attach()`): a target

@@ -2131,6 +2131,20 @@ class FinalStateTest(FeedBase):
             self.rows(self.ada), ["Shared from Drafts", "Shared from Plans"]
         )
 
+    def test_a_list_merged_and_restored_is_one_line(self):
+        # Both lists' events, one row per pair of lists (decided 2026-12-14
+        # by the user, verification round 32: "merged 2 lists")
+        ops.merge_list(self.plans, into=self.shared, actor=self.ada)
+        ops.restore(Item.objects.get(pk=self.plans.pk), actor=self.ada)
+        merges = [
+            entry for entry in self.entries() if entry.latest.action == Action.MERGED
+        ]
+        self.assertEqual([entry.count for entry in merges], [1])
+        self.client.force_login(self.ada)
+        text = page_text(self.client.get("/feed/"))
+        self.assertIn("Ada merged Plans into Shared", text)
+        self.assertNotIn("2 lists", text)
+
     def test_edits_of_one_item_count_once(self):
         second = ops.create_todo(
             todolist=self.shared, title="Second point", creator=self.ada
@@ -2410,6 +2424,7 @@ class EveryActionRowTest(FeedBase):
     def test_no_row_is_untitled(self):
         other = project("Shop", members=[self.ada])
         inbox = ops.create_list(project=other, title="Inbox", creator=self.ada)
+        drafts = ops.create_list(project=self.project, title="Drafts", creator=self.ada)
         second = ops.create_todo(
             todolist=self.shared, title="Second point", creator=self.ada
         )
@@ -2456,17 +2471,30 @@ class EveryActionRowTest(FeedBase):
         for action in sorted(set(Action) - projects):
             items = lists if action in on_lists else todos
             extra = data.get(action, {})
+            merges = {}
             if action == Action.MERGED:
-                extra = {
-                    "from_list": self.internal.title,
-                    "from_list_id": self.internal.pk,
-                    "to_list": self.shared.title,
-                    "to_list_id": self.shared.pk,
+                # Two merges into Shared, each a row of its own: the events
+                # of one pair of lists are one (``_row_key()``)
+                merges = {
+                    item.pk: {
+                        "from_list": source.title,
+                        "from_list_id": source.pk,
+                        "to_list": self.shared.title,
+                        "to_list_id": self.shared.pk,
+                    }
+                    for item, source in zip(items, [self.internal, drafts], strict=True)
                 }
             cases.append((
                 action,
                 [
-                    {"item": item, "data": {"title": item.title, **extra}}
+                    {
+                        "item": item,
+                        "data": {
+                            "title": item.title,
+                            **extra,
+                            **merges.get(item.pk, {}),
+                        },
+                    }
                     for item in items
                 ],
             ))
