@@ -17,9 +17,11 @@ from biwak.activity import feed
 from biwak.activity.mails import describe
 from biwak.activity.models import Action, Event
 from biwak.activity.operations import importing, record
+from biwak.bookmarks.operations import add_bookmark
 from biwak.formats import format_date
 from biwak.items import operations as ops
 from biwak.items.models import Item
+from biwak.projects.models import Membership
 from biwak.projects.operations import (
     add_member,
     archive_project,
@@ -465,17 +467,100 @@ class ConversationTest(FeedBase):
             [e.excerpt for e in entry.comments], ["First", "Second", "Third"]
         )
 
-    def test_its_mark_is_the_latest_commenter(self):
-        """A face like every entry's, the comment icon in the gutter
-        (decided 2026-12-13 by the user)"""
-        self.comment(self.ada, 30, text="First")
-        self.comment(self.bob, 10, text="Second")
-        self.client.force_login(self.ada)
+    def mark(self, user):
+        """The titles of the first conversation's faces, front first, and
+        its headline"""
+        self.client.force_login(user)
+        response = self.client.get("/feed/")
+        html = response.content.decode()
+        html = html.split('class="wb-feed-faces">', 1)[1]
+        mark = html.split("</div>")[0]
+        faces = re.findall(r'title="([^"]+)"', mark)
+        behind = mark.split('class="wb-feed-face-behind">', 1)
+        headline = html.split('class="wb-feed-headline">', 1)[1].split("</div>")[0]
+        headline = " ".join(strip_tags(headline).split())
+        # The face behind comes first in the markup
+        if len(behind) > 1:
+            faces = faces[1:] + faces[:1]
+        return faces, headline
+
+    def test_the_mark_and_headline_leave_out_the_viewer(self):
+        """The first other person to comment, a second one behind as a
+        crescent; the headline names them (decided 2026-12-14 by the user,
+        comparing with Basecamp)"""
+        self.comment(self.bob, 30, text="First")
+        self.comment(self.ada, 10, text="Second")
+        # Ada wrote last: Bob's face, not her own
+        self.assertEqual(self.mark(self.ada), (["Bob Example"], "Bob on Open point"))
+        # Bob sees Ada
+        self.assertEqual(self.mark(self.bob), (["Ada Example"], "Ada on Open point"))
+        # The comment icon stays in the gutter
         html = self.client.get("/feed/").content.decode()
-        mark = html.split('class="wb-feed-mark">', 1)[1].split("</div>")[0]
-        self.assertIn('title="Bob Example"', mark)
         gutter = html.split('class="wb-feed-kind">', 1)[1].split("</span>")[0]
         self.assertIn("bi-chat", gutter)
+
+    def test_two_others_in_the_order_they_first_commented(self):
+        dan = person("Dan")
+        Membership.objects.create(project=self.project, user=dan)
+        self.comment(self.bob, 40, text="One")
+        self.comment(dan, 30, text="Two")
+        self.comment(self.bob, 20, text="Three")
+        self.comment(self.ada, 10, text="Four")
+        self.assertEqual(
+            self.mark(self.ada),
+            (["Bob Example", "Dan Example"], "Bob and Dan on Open point"),
+        )
+        # Somebody who didn't comment sees both
+        eve = person("Eve")
+        Membership.objects.create(project=self.project, user=eve)
+        self.assertEqual(
+            self.mark(eve),
+            (["Bob Example", "Dan Example"], "Bob, Dan and Ada on Open point"),
+        )
+
+    def test_three_and_more_others(self):
+        dan, eve, finn = (person(n) for n in ["Dan", "Eve", "Finn"])
+        for someone in [dan, eve, finn]:
+            Membership.objects.create(project=self.project, user=someone)
+        self.comment(dan, 50)
+        self.comment(self.ada, 40)
+        self.comment(eve, 30)
+        self.comment(self.bob, 20)
+        self.comment(finn, 10)
+        self.assertEqual(
+            self.mark(self.ada),
+            (["Dan Example", "Eve Example"], "Dan, Eve and 2 others on Open point"),
+        )
+
+    def test_the_viewer_alone(self):
+        self.comment(self.ada, 30, text="Note to self")
+        self.comment(self.ada, 10, text="Another")
+        self.assertEqual(self.mark(self.ada), (["Ada Example"], "Ada on Open point"))
+        # Others see the same
+        self.assertEqual(self.mark(self.bob), (["Ada Example"], "Ada on Open point"))
+
+    def test_people_without_a_viewer(self):
+        """Rendered outside a request nobody is left out"""
+        self.comment(self.ada, 30)
+        self.comment(self.bob, 10)
+        (entry,) = self.entries()
+        self.assertEqual(entry.people(), [self.ada, self.bob])
+        self.assertEqual(entry.people(self.ada), [self.bob])
+
+    def test_clients_arent_told_of_internal_commenters(self):
+        """A client's conversation has the comments they may see: a person
+        whose comments were all internal isn't named, nor their face"""
+        dan = person("Dan")
+        Membership.objects.create(project=self.project, user=dan)
+        self.comment(dan, 50, self.secret, text="Internal")
+        ops.set_visibility(self.internal, visible=True, actor=self.ada)
+        self.comment(self.ada, 30, self.secret, text="Now visible")
+        self.comment(self.cleo, 20, self.secret, text="Thanks")
+        self.assertEqual(self.mark(self.cleo), (["Ada Example"], "Ada on Secret"))
+        self.assertEqual(
+            self.mark(self.bob),
+            (["Dan Example", "Ada Example"], "Dan, Ada and Cleo on Secret"),
+        )
 
     def test_other_events_in_between_dont_break_it_up(self):
         self.comment(self.ada, 40, text="First")
@@ -516,7 +601,7 @@ class ConversationTest(FeedBase):
         self.comment(self.bob, 20, text="Monday works")
         self.client.force_login(self.ada)
         response = self.client.get("/feed/")
-        self.assertIn("Conversation on Open point", page_text(response))
+        self.assertIn("Bob on Open point", page_text(response))
         self.assertContains(response, "Can we do Monday?")
         self.assertContains(response, "Monday works")
         self.assertNotContains(response, "commented on")
@@ -536,7 +621,7 @@ class ConversationTest(FeedBase):
         self.comment(self.ada, 10, self.secret, text="Welcome")
         self.client.force_login(self.cleo)
         response = self.client.get("/feed/")
-        self.assertIn("Conversation on Secret", page_text(response))
+        self.assertIn("Ada on Secret", page_text(response))
         self.assertNotContains(response, "Internal one")
         self.assertNotContains(response, "Internal two")
         for text in ["Now visible", "Thanks", "Welcome"]:
@@ -550,7 +635,7 @@ class ConversationTest(FeedBase):
         # And a client sees nothing of a list that's internal again
         ops.set_visibility(self.internal, visible=False, actor=self.ada)
         self.client.force_login(self.cleo)
-        self.assertNotIn("Conversation on Secret", page_text(self.client.get("/feed/")))
+        self.assertNotIn("on Secret", page_text(self.client.get("/feed/")))
 
     def test_a_fixed_number_of_queries(self):
         def queries():
@@ -817,6 +902,38 @@ class FeedViewsTest(FeedBase):
         self.assertContains(response, "Website")
         self.assertContains(response, "Today")
         self.assertContains(response, "Bob")
+
+    def test_the_project_is_a_link(self):
+        """Above every entry, not in a project's own activity (decided
+        2026-12-14 by the user); a client sees entries, and so the links,
+        only of projects they can open"""
+        other = project("Shop", members=[self.ada])
+        shop = ops.create_list(project=other, title="Inbox", creator=self.ada)
+        ops.create_todo(todolist=shop, title="Elsewhere", creator=self.ada)
+        ops.add_comment(self.todo, author=self.bob, content="One")
+        ops.add_comment(self.todo, author=self.ada, content="Two")
+        ops.complete(self.todo, actor=self.ada)
+
+        def links(user, url):
+            self.client.force_login(user)
+            html = self.client.get(url).content.decode()
+            return [
+                re.search(r'href="([^"]+)"', label)[1]
+                for label in html.split('class="wb-feed-project">')[1:]
+            ]
+
+        website = self.project.get_absolute_url()
+        self.assertEqual(
+            sorted(set(links(self.ada, "/feed/"))),
+            sorted([website, other.get_absolute_url()]),
+        )
+        # Conversations' and single events' alike
+        self.assertEqual(links(self.cleo, "/feed/"), [website, website])
+        # Home's recent updates, from the bookmarked projects
+        add_bookmark(self.cleo, project=self.project)
+        self.assertEqual(links(self.cleo, "/"), [website, website])
+        self.assertEqual(links(self.cleo, f"/people/{self.ada.pk}/"), [website] * 2)
+        self.assertEqual(links(self.ada, f"/projects/{self.project.pk}/feed/"), [])
 
     def test_mentions_in_where_and_to(self):
         """Lists' titles with mentions show them as @Name, not the syntax"""

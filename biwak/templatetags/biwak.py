@@ -452,6 +452,13 @@ def _viewer(context):
 
 
 @register.simple_tag(takes_context=True)
+def conversation_people(context, entry):
+    """Who took part in a conversation of the feed besides the viewer
+    (``Conversation.people()``): the mark's faces and the headline's names"""
+    return entry.people(_viewer(context))
+
+
+@register.simple_tag(takes_context=True)
 def short_name(context, person):
     """The person's short name as the viewer sees it (``display_name()``:
     "Moritz F." when somebody else they may know is a Moritz too). The one

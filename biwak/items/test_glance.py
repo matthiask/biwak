@@ -353,7 +353,10 @@ class FeedExcerptsTest(Fixture):
         ops.add_comment(self.todo, author=self.ada, content="Third comment")
         self.client.force_login(self.ada)
         html = self.client.get(f"/projects/{self.project.pk}/feed/").text
-        self.assertIn("Conversation on", html)
+        # Ada alone: her name (decided 2026-12-14 by the user)
+        headline = html.split('class="wb-feed-headline">', 1)[1].split("</div>")[0]
+        self.assertIn(">Ada<", headline)
+        self.assertNotIn("Conversation on", html)
         self.assertNotIn("<details>", html)
         for text in ["A long comment about it", "Second comment", "Third comment"]:
             # A conversation's comments: "Name – text" (decided 2026-12-13)

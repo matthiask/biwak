@@ -116,8 +116,9 @@ From the events (`biwak/activity/`, `notifications.md`);
   on the same item, by anyone, on the same day (in `TIME_ZONE`; decided
   2026-12-08 by the user, comparing with Basecamp: a comment hours before
   the latest one belongs in that thread's context, so no more "each
-  within an hour of the one before"), become one entry, "Conversation on Order the tent",
-  with each comment indented below it (who, the excerpt, the time),
+  within an hour of the one before"), become one entry, "Bob and Cleo
+  on Order the tent" (who took part besides the viewer, see "How it
+  looks"; decided 2026-12-14 by the user), with each comment indented below it (who, the excerpt, the time),
   oldest first. Other events in between don't break it up: it sits at the
   place of its newest comment (`feed.conversations()`). One comment alone
   stays an ordinary event. The feed has no `<details>`. Grouping works on
@@ -188,12 +189,26 @@ From the events (`biwak/activity/`, `notifications.md`);
   - Fixed columns: a gutter with the entry's time and a small icon of
     what happened (`activity/_action_icon.html`: created, completed,
     commented, edited, assigned, moved …), the actor's avatar (2rem),
-    then the body. A conversation's avatar is its latest commenter's,
-    the comment icon in its gutter (decided 2026-12-13 by the user,
-    second pass: not a speech bubble where the others have the actor's
-    avatar).
+    then the body. A conversation's mark leaves out the viewer (decided
+    2026-12-14 by the user, comparing with Basecamp: the viewer's own
+    face as the latest commenter told them nothing): the first other
+    person to comment, a second other one's avatar peeking out behind
+    it as a crescent (offset to the left, the front one ringed in the
+    page's background), two faces at most; the viewer's own only when
+    nobody else commented. The headline names the others in the order
+    they first commented, linked as every name, then the item: "Bob on
+    …", "Bob and Cleo on …", "Bob, Cleo and Dan on …", from four "Bob,
+    Cleo and 2 others on …" (three named, not "and 1 other", 2026-12-14; instead of
+    "Conversation on …"), the viewer alone by their name.
+    `feed.Conversation.people()`, from the comments the viewer may see:
+    nobody whose comments are all hidden from a client is named to
+    them; outside a request nobody is left out. The time stays the
+    latest comment's, the comment icon in its gutter (decided
+    2026-12-13 by the user, second pass: a face, not a speech bubble
+    where the others have the actor's avatar).
   - The body in a fixed order: the project (small, muted, its color's
-    dot; not in a project's activity), the line "Ada completed Pack"
+    dot, linked to the project, quiet until hovered, for every kind of
+    entry: decided 2026-12-14 by the user; not in a project's activity), the line "Ada completed Pack"
     as one unit, then the excerpt, a merged entry's rows or a
     conversation's comments, all at the body's left edge. The line is
     the entry's strongest (decided 2026-12-13 by the user, second pass:
