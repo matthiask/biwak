@@ -279,6 +279,9 @@ Traps the tests cover (`schedule.py`):
   asked, today's question stays due): `skipped()`, a date of the
   schedule as it is at resuming between the pause and now that wasn't
   asked (a new time on the day asked skips nothing, a new day does).
+  Asked means by Biwak: an occurrence the importer brought from
+  Basecamp for the date doesn't count, as for `due()` (found 2026-12-14
+  in verification round 30: it kept the question asked before due).
   **The same after the trash and the archive** (decided 2026-12-13 by
   the user, verification round 29: an occurrence weeks old was due
   again): restoring a question (`_restore()`, from the item's or the

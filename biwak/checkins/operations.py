@@ -420,13 +420,17 @@ def skipped(question, *, since, now):
     its project's archive) which skipped none keeps the question asked
     before due (decided 2026-12-13 by the user, verification round 29). A
     schedule edited meanwhile counts as edited: a new time on the day
-    asked skips nothing, a new day does."""
+    asked skips nothing, a new day does. Only Biwak's own occurrences
+    count as asked: one the importer brought from Basecamp for the date
+    doesn't, as for ``due()`` (found 2026-12-14 in verification round
+    30)."""
     first = schedule.next_fire_of(question, after=since)
     if first is None or first > now:
         return False
     latest = schedule.latest_due(question, first=first, now=now)
     return (
-        latest is not None and not question.occurrences.filter(date=latest[0]).exists()
+        latest is not None
+        and not question.occurrences.filter(date=latest[0], imported=False).exists()
     )
 
 
