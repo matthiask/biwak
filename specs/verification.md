@@ -5792,3 +5792,32 @@ already." (8); `--imported` names mappings marked deleted (9); the
 viewer's face always among the faces, behind (10); "+N" marks people
 who left "(inactive)" (11); the not-listed line names the merge's
 target (12).
+
+Built (2026-12-14, `fix49-feed`): to fix 4 with decision 1, a project's
+line for to-dos moved to another project goes only when the to-do comes
+back to that project within the hour; moved on there (another list, a
+third project) the line stays, and the project a to-do only passed
+through keeps none (`timeline.passed_through()`, in
+`feed.without_round_trips()`: a person's consecutive moves of the
+to-do, a move to another project hidden when a later one goes back into
+the project it left, or when it leaves a project the to-do only came to
+among them); to fix 5 with decision 1, out to another project and back
+into another list of the first within the hour reads as the move within
+it, "Ada moved Open point to Plans" (`timeline.moved_from()` maps the
+shown moves of such a run to None, `final_state()` drops their
+projects; its signature unchanged, its values may be None now); to fix
+6, `feed._edge()` links a person's moves and switches of an item
+through those the viewer doesn't get (`_others()`, read once and passed
+to `merge()`, which takes `others=` now), so a client's moves through an
+internal list and back stay on one page and cancel out as for staff;
+decision 3, a list merge's rows are per pair of lists (`_row_key()`), so
+merged and restored within the hour reads "Ada merged Plans into
+Shared"; decision 4, removing oneself reads "Ada gave up Pack", merged
+"Ada gave up 3 to-dos", a row among other removals "given up"
+(`feed.is_self_removal()`, `Entry.gave_up`; German "hat … abgegeben",
+the row's "abgegeben" with the context "to-do", the outbox's "given up"
+being "aufgegeben"). Decided on the way: where a list is cut instead of
+paged (a person's page, Home, the project page), nothing more is read:
+the client's events being a part of staff's, their cut is never newer,
+so the newest half shows (or hides) for both alike, the other half
+beyond the cut.
