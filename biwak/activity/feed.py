@@ -1139,7 +1139,9 @@ def latest(events, count):
         last = loaded[-1]
         below = events.filter(cursors.older("created_at", last.created_at, last.pk))
         room = LATEST_AT_MOST - len(loaded)
-        lines = _unjoined(loaded)
+        # Netted without the others' events, which only break runs up:
+        # never more lines than the page shows
+        lines = _unjoined(netted(loaded, others=()))
         if len(lines) >= count:
             edge = lines[count - 1].created_at - WITH_CREATION
             if last.created_at < edge or edge >= floor:
@@ -1155,6 +1157,23 @@ def latest(events, count):
         loaded += batch
         more = len(batch) == size and len(loaded) < LATEST_AT_MOST
     return loaded
+
+
+def netted(events, *, others=None):
+    """``events`` (newest first) without the completing, reopening and
+    moves a later one cancels out (``timeline.cancelled()``,
+    ``moved_back()``), as ``merge()`` leaves them out: the project page's
+    latest events (found 2026-12-14 in verification round 31: they showed
+    every one). ``others`` from ``_others()`` unless given, a query where
+    there are any."""
+    from biwak.activity.timeline import cancelled, moved_back
+
+    if others is None:
+        others = _others(events)
+    hidden = cancelled(events, together=_together, others=others) | moved_back(
+        events, together=_together, others=others
+    )
+    return [event for event in events if event.pk not in hidden]
 
 
 def merge(events):

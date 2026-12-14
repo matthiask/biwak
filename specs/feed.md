@@ -358,8 +358,9 @@ Decisions (2026-11-20 unless dated):
   filtered by a person (and their page's entries) too, where that
   person's events are left out (`feed._others()`, 2026-11-22): it shows
   the person's events as the whole feed does. In the feed (and the
-  project page's latest events) each within an hour of the one before
-  and on the same day, like merging; the to-do's timeline
+  project page's latest events, `feed.netted()`, decided 2026-12-14 by
+  the user, verification round 31: they showed every one) each within an
+  hour of the one before and on the same day, like merging; the to-do's timeline
   does the same within its lines (`combine()`, `timeline.md`); the
   lantern and the mails: `notifications.md`. The API lists single
   events, all of them.

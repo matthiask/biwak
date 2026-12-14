@@ -1740,6 +1740,44 @@ class ToggleNetTest(FeedBase):
         self.assertEqual(self.shown(), [Action.COMPLETED])
 
 
+class ProjectPageNetTest(FeedBase):
+    """The project page's latest events net out completing and reopening
+    and moves back and forth as the feed does (found 2026-12-14 in
+    verification round 31: they showed every one)"""
+
+    def lines(self, user):
+        self.client.force_login(user)
+        return self.client.get(self.project.get_absolute_url()).context["events"]
+
+    def test_completed_and_reopened_shows_nothing(self):
+        ops.complete(self.todo, actor=self.ada)
+        ops.reopen(self.todo, actor=self.ada)
+        for user in [self.ada, self.cleo]:
+            with self.subTest(user=user):
+                self.assertEqual(self.lines(user), [])
+        ops.complete(self.todo, actor=self.ada)
+        self.assertEqual([e.action for e in self.lines(self.ada)], [Action.COMPLETED])
+
+    def test_moved_into_a_column_and_back_shows_nothing(self):
+        done = ops.create_group(todolist=self.shared.todolist, title="Done")
+        plans = ops.create_list(project=self.project, title="Plans", creator=self.ada)
+        Event.objects.all().delete()
+        ops.move_todo(self.todo, todolist=self.shared, group=done, actor=self.ada)
+        ops.move_todo(self.todo, todolist=self.shared, group=None, actor=self.ada)
+        ops.move_todo(self.todo, todolist=plans, actor=self.ada)
+        ops.move_todo(self.todo, todolist=self.shared, actor=self.ada)
+        self.assertEqual(self.lines(self.ada), [])
+
+    def test_eight_lines_after_netting(self):
+        for n in range(8):
+            ops.add_comment(self.todo, author=self.ada, content=f"Note {n}")
+        for _n in range(6):
+            ops.complete(self.todo, actor=self.ada)
+            ops.reopen(self.todo, actor=self.ada)
+        lines = self.lines(self.ada)
+        self.assertEqual([e.action for e in lines], [Action.COMMENTED] * 8)
+
+
 class MoveBackTest(FeedBase):
     """A to-do moved into another column or list and back shows nothing,
     like completing and reopening (decision B, specs/feed.md)"""
