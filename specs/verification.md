@@ -5346,7 +5346,9 @@ says "nach", as the single line (5, no change).
 Built (2026-12-14, `fix47-misc`): to fix 6, the API's folder create
 resolves the title's mentions for the visibility the folder gets
 (`visible_in()`, in a folder its parent's); the PATCH resolves for the
-folder as it is, a move resolves no title (as every item's).
+folder as it is, a move resolves no title (as every item's); decision
+4, `import_basecamp --imported` names the imported projects Basecamp
+doesn't list on stderr before the run (`not_listed()`).
 
 Also built meanwhile (2026-12-14, decided by the user): merged entries
 show a row per item in its final state, counted by items
