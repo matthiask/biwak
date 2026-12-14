@@ -867,6 +867,32 @@ class BackAndForthTest(MailsBase):
         self.assertEqual(mail.outbox, [])
         self.assertFalse(Notification.objects.filter(user=self.bob).exists())
 
+    def test_a_digest_tells_a_visibility_switched_back_over_midnight(self):
+        """Switched at 23:50 and back at 00:10: in neither day's digest
+        (found 2026-12-14, verification round 32: ``done_neighbours()``
+        read only completing and reopening)"""
+        self.bob.mail_delivery = MailDelivery.DIGEST
+        self.bob.save()
+        subscribe(self.bob, self.internal)
+        self.act(
+            lambda: ops.set_visibility(self.internal, visible=True, actor=self.ada)
+        )
+        Notification.objects.update(
+            created_at=dt.datetime(2026, 11, 19, 23, 50, tzinfo=ZURICH)
+        )
+        self.act(
+            lambda: ops.set_visibility(self.internal, visible=False, actor=self.ada)
+        )
+        Notification.objects.filter(event__data__visible=False).update(
+            created_at=dt.datetime(2026, 11, 20, 0, 10, tzinfo=ZURICH)
+        )
+        self.assertEqual(Notification.objects.filter(user=self.bob).count(), 2)
+        mail.outbox.clear()
+        self.assertEqual(self.send(dt.datetime(2026, 11, 20, 7, 0, tzinfo=ZURICH)), 0)
+        self.assertEqual(self.send(dt.datetime(2026, 11, 21, 7, 0, tzinfo=ZURICH)), 0)
+        self.assertEqual(mail.outbox, [])
+        self.assertFalse(Notification.objects.filter(user=self.bob).exists())
+
     def test_digests_too(self):
         self.bob.mail_delivery = MailDelivery.DIGEST
         self.bob.save()

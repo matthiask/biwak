@@ -822,7 +822,9 @@ large).
   the mail count too (`mails.done_neighbours()`, decided 2026-11-22): a
   to-do completed in the evening and reopened before the 07:00 digest is
   in no digest, and the cancelled ones after midnight are deleted with
-  the others. A completion already mailed is
+  the others; a visibility switched at 23:50 and back at 00:10 the same
+  (`mails.NETTED`, every action of `timeline.NET_TOGGLES`; found
+  2026-12-14, verification round 32). A completion already mailed is
   followed by a mail of the reopening, so the inbox ends up right. One
   marked sent without a mail (`skipped`, e.g. while the address
   bounced) and still unread counts as not mailed: its reopening cancels
@@ -832,6 +834,17 @@ large).
   one of them was mailed already: someone may get both mails while the
   lantern shows neither, by design (the inbox ends up right, the lantern
   shows what's left to see).
+- **Switching the visibility and back** cancels out the same way
+  (`timeline.NET_TOGGLES`, decided 2026-12-14 by the user, verification
+  round 31). Clients are never told of the switch to internal (an
+  internal event), so they'd hold only "Ada made it visible to
+  clients.": their "made it visible to clients" is left out when the
+  same person made it internal within the hour before
+  (`feed.MERGE_WINDOW`), the missing half read as `_move_partners()`
+  does for moves (`mails._internal_switches()`, counted as that
+  person's run by `timeline._unseen()`; decided 2026-12-14 by the user,
+  verification round 32). Made visible again by someone else, or after
+  the hour, they're told.
 - **Checked again when sending:** inactive people and people who can't
   see the item any more get nothing, and read ones are left out
   (`lantern.md`). Inactive people's notifications are deleted, and so

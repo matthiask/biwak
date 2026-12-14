@@ -5792,3 +5792,26 @@ already." (8); `--imported` names mappings marked deleted (9); the
 viewer's face always among the faces, behind (10); "+N" marks people
 who left "(inactive)" (11); the not-listed line names the merge's
 target (12).
+
+Built (2026-12-14, `fix49-misc`): to fix 7 with decision 2, a client's
+"made it visible to clients" is left out when the same person made it
+internal within the hour before: `mails._internal_switches()` reads
+the switches to internal they were never told of (the missing half, as
+`_move_partners()` for moves), which `timeline.cancelled()` counts as
+that person's run (`_unseen()`), in the lantern and mails alike; made
+visible again by someone else or after the hour, they're told. To fix
+8, `done_neighbours()` reads every action of `timeline.NET_TOGGLES`
+(`mails.NETTED`), so a switch at 23:50 and back at 00:10 is in no
+digest and a page's edge or the menu's limit doesn't split it; found
+on the way, the badge (`unread_counts()`) counted such a pair as one
+unread for staff, now loaded with the others that may cancel out. To
+fix 13, the to-dos page reads the grouping from `form.cleaned_data`, so
+a refused filter keeps it, in "Reset filters" and the page. To fix 14,
+`person_out()` gives no away time or note for people who left. Decision
+9, `--imported` names a mapping marked deleted by a `--project` run
+while its project is gone (one marked deleted whose project exists
+isn't). Decision 10, `{% conversation_faces %}` puts the viewer's own
+face last among the eight shown when there are more, "+N" standing for
+the others only. Decision 11, "+N"'s title marks people who left
+"(inactive)". Decision 12, the not-listed line names a merged source by
+`merged_end()`.

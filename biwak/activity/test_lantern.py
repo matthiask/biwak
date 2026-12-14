@@ -1667,6 +1667,78 @@ class BackAndForthTest(LanternTestCase):
             1,
         )
 
+    def test_a_visibility_switched_back_split_by_a_page(self):
+        """Switching the visibility and back cancels out across a page's
+        edge, the menu's limit and in the badge, as completing and
+        reopening (found 2026-12-14, verification round 32)"""
+        subscribe(self.bob, self.internal)
+        self.act(
+            lambda: ops.set_visibility(self.internal, visible=True, actor=self.ada)
+        )
+        self.act(
+            lambda: ops.set_visibility(self.internal, visible=False, actor=self.ada)
+        )
+        self.comment(self.secret)
+        self.assertEqual(lantern.unread_count(self.bob), 1)
+        groups, cursor = lantern.page(self.bob, size=2)
+        self.assertEqual([item.title for item, _e in groups], ["Budget"])
+        self.assertIsNone(cursor)
+        with mock.patch.object(lantern, "MENU_UNREAD", 1):
+            unread = lantern.menu(self.bob)[1]
+        self.assertEqual([item.title for item, _e in unread], ["Budget"])
+
+    def switch_back(self, by=None, *, minutes=30):
+        """A message visible to clients made internal by Ada, ``minutes``
+        before it's made visible again ``by`` her or someone else"""
+        message = self.act(
+            lambda: ops.create_message(
+                project=self.project, title="Packing", creator=self.ada, visible=True
+            )
+        )
+        for user in [self.bob, self.cleo]:
+            subscribe(user, message)
+            # Its posting read
+            lantern.read(user)
+        start = timezone.now()
+        with time_machine.travel(start, tick=False):
+            self.act(lambda: ops.set_visibility(message, visible=False, actor=self.ada))
+        with time_machine.travel(start + dt.timedelta(minutes=minutes), tick=False):
+            self.act(
+                lambda: ops.set_visibility(message, visible=True, actor=by or self.ada)
+            )
+        return start + dt.timedelta(minutes=minutes)
+
+    def client_mail(self, now):
+        mail.outbox.clear()
+        with self.captureOnCommitCallbacks(execute=True):
+            send_mails(now=now + dt.timedelta(minutes=11))
+        return [m for m in mail.outbox if m.to == [self.cleo.email]]
+
+    def test_a_client_isnt_told_of_a_switch_back(self):
+        """Made internal and visible again by the same person within the
+        hour: clients never got the switch to internal, the missing half is
+        read (decided 2026-12-14 by the user, verification round 32), as
+        staff aren't told of either"""
+        now = self.switch_back()
+        for user in [self.bob, self.cleo]:
+            with self.subTest(user=user):
+                self.assertEqual(self.items(user, unread=True), [])
+                self.assertEqual(lantern.unread_count(user), 0)
+        self.assertEqual(self.client_mail(now), [])
+
+    def test_a_client_is_told_after_the_hour(self):
+        now = self.switch_back(minutes=61)
+        self.assertEqual(self.items(self.cleo, unread=True), ["Packing"])
+        self.assertEqual(lantern.unread_count(self.cleo), 1)
+        (message,) = self.client_mail(now)
+        self.assertIn("Ada Example made it visible to clients.", message.body)
+
+    def test_a_client_is_told_when_someone_else_switched_it_back(self):
+        """Not the same person's run: both told, as staff"""
+        self.switch_back(self.bob)
+        self.assertEqual(self.items(self.cleo, unread=True), ["Packing"])
+        self.assertEqual(lantern.unread_count(self.cleo), 1)
+
     def test_marking_unread_with_only_a_pair_cancelling_out(self):
         self.act(lambda: ops.complete(self.todo, actor=self.ada))
         self.act(lambda: ops.reopen(self.todo, actor=self.ada))

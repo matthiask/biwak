@@ -109,7 +109,10 @@ own time zone per question goes (`checkins.md`, decided 2026-11-22).
   and `away_note` "" for people the reader may not know (`known_ids()`,
   looked up once per request as for `{% avatar %}`; decided 2026-12-14
   by the user, verification round 31: comments, the feed, reactions,
-  answers and `completed_by` carried the notes of staff).
+  answers and `completed_by` carried the notes of staff). Neither for
+  people who left: deactivating keeps the away time and note, the
+  pages and the API leave them out (`person_out()` checks `is_active`,
+  verification round 32).
   The live editor's presence carries no away note at all: one message
   goes to everybody in the doc, clients too (decided 2026-12-14 by the
   user, verification round 30).

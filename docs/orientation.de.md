@@ -186,7 +186,7 @@ es weiter unten angefangen hat. Jeder Eintrag zeigt links seine Zeit
 und ein kleines Symbol dafür, was passiert ist, dann wer es getan hat,
 das Projekt, die Zeile und einen Auszug; ein Gespräch, „Unterhaltung zu
 Zelt bestellen“, zeigt die Gesichter derer, die sonst mitgeredet haben,
-deines dahinter (mit der Maus darauf zeigt es bis zu acht, „+3“ nennt die übrigen), und seine Kommentare sind je eine oder zwei Zeilen, wer
+deines dahinter (mit der Maus darauf zeigt es bis zu acht, deines darunter, „+3“ nennt die übrigen), und seine Kommentare sind je eine oder zwei Zeilen, wer
 und was (auf dem Handy steht die Zeit auf der Zeile des Projekts).
 Was eine Person innerhalb einer Stunde mit mehreren Einträgen einer Liste
 tut, ist ein Eintrag, „Ada hat 3 To-dos erledigt“, mit ihren Titeln
