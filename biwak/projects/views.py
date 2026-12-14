@@ -838,8 +838,9 @@ def project_detail(request, pk):
     root_counts = file_queries.root_counts(project, request.user)
     # A to-do created and assigned is one line, as in the activity (decided
     # 2026-12-13 by the user, UI review: "Ada assigned Ada to …" below
-    # "Ada created …")
-    events = feed.with_assignments(events)[:FRONT_EVENTS]
+    # "Ada created …"); completing and reopening, moves back and forth net
+    # out as in the activity (found 2026-12-14 in verification round 31)
+    events = feed.with_assignments(feed.netted(events))[:FRONT_EVENTS]
     return render(
         request,
         "projects/project_detail.html",

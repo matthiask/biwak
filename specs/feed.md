@@ -53,7 +53,10 @@ From the events (`biwak/activity/`, `notifications.md`);
   until 8 are left and down to the minute below the last, so no
   assignment among them misses its creation (`feed.latest()`, decided
   2026-12-13 by the user, verification round 29: cut before joining,
-  "Ada assigned Bob" stood alone and fewer lines were left), reading at
+  "Ada assigned Bob" stood alone and fewer lines were left), checking
+  again after reading on, since a creation read joins its assignment and
+  the next line moves up (decided 2026-12-14 by the user, verification
+  round 31: it read on once and stopped), reading at
   most 100 events (`feed.LATEST_AT_MOST`): past that, in a busy minute
   (an "Assign…" of 150 to-dos), an assignment may show without its
   creation (decided 2026-12-14 by the user, verification round 30).
@@ -355,8 +358,9 @@ Decisions (2026-11-20 unless dated):
   filtered by a person (and their page's entries) too, where that
   person's events are left out (`feed._others()`, 2026-11-22): it shows
   the person's events as the whole feed does. In the feed (and the
-  project page's latest events) each within an hour of the one before
-  and on the same day, like merging; the to-do's timeline
+  project page's latest events, `feed.netted()`, decided 2026-12-14 by
+  the user, verification round 31: they showed every one) each within an
+  hour of the one before and on the same day, like merging; the to-do's timeline
   does the same within its lines (`combine()`, `timeline.md`); the
   lantern and the mails: `notifications.md`. The API lists single
   events, all of them.

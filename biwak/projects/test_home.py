@@ -5,6 +5,7 @@ import datetime as dt
 import re
 
 from django.db import connection
+from django.db.models import F
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
@@ -343,6 +344,28 @@ class UpdatesTest(HomeTestCase):
         self.assertIn("Given", found)
         self.assertNotIn("assigned Ada", self.section(self.ada, "updates"))
 
+    def test_not_assigned_and_taken_off_within_the_minute(self):
+        """Taken off again within the creation's minute: no news, as in the
+        lantern, mails and pushes; a mention still is (decided 2026-12-14
+        by the user, verification round 31)"""
+        other = project("Other", members=[self.ada, self.bob])
+        other_list = ops.create_list(project=other, title="L", creator=self.ada)
+        gone = ops.create_todo(
+            todolist=other_list, title="Gone", creator=self.ada, assignees=[self.bob]
+        )
+        ops.unassign(gone, [self.bob], actor=self.ada)
+        asked = ops.create_todo(
+            todolist=other_list,
+            title="Asked",
+            notes=f"Ask {mentions.syntax(self.bob)}",
+            creator=self.ada,
+            assignees=[self.bob],
+        )
+        ops.unassign(asked, [self.bob], actor=self.ada)
+        found = self.titles(self.bob)
+        self.assertNotIn("Gone", found)
+        self.assertIn("Asked", found)
+
     def test_only_the_last_week(self):
         self.todo("Old job", assignees=[self.bob])
         Event.objects.update(created_at=timezone.now() - dt.timedelta(days=8))
@@ -359,6 +382,38 @@ class UpdatesTest(HomeTestCase):
             ops.create_todo(todolist=todolist, title=f"Job {n}", creator=self.ada)
         entries = [e for _d, _l, es in self.days(self.bob) for e in es]
         self.assertEqual(len(entries), 10)
+
+    def test_an_assignment_with_its_creation_past_fifty_events(self):
+        """Home reads on like the project page (``feed.latest()``): an
+        assignment among its entries has its creation (decided 2026-12-14
+        by the user, verification round 31: cut at 50 events before
+        joining, "Ada assigned Bob" stood alone)"""
+        bookmark_ops.add_bookmark(self.bob, project=self.project)
+        ship = self.todo("Ship", assignees=[self.bob])
+        other = self.todo("Other")
+        now = timezone.now()
+        Event.objects.filter(item=other).delete()
+        Event.objects.update(created_at=F("created_at") - dt.timedelta(minutes=10))
+        # One entry of 49 edits
+        Event.objects.bulk_create(
+            Event(
+                project=self.project,
+                item=other,
+                actor=self.ada,
+                action="edited",
+                created_at=now - dt.timedelta(seconds=n),
+            )
+            for n in range(49)
+        )
+        lines = [
+            event
+            for _d, _l, entries in self.days(self.bob)
+            for entry in entries
+            for event in entry.events
+            if event.item == ship
+        ]
+        self.assertEqual([e.action for e in lines], ["created"])
+        self.assertTrue(lines[0].assigned_with)
 
     def test_empty_is_left_out(self):
         self.assertNotContains(self.page(self.bob), "Recent updates")

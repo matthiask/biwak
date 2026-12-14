@@ -5532,3 +5532,17 @@ they were out of office carried Basecamp's "OUT" banner; replaced by
 hand with their image from Basecamp (the importer never overwrites an
 image). Idea: the importer leaves out Basecamp's out-of-office images,
 as generated ones.
+
+Built (2026-12-14, `fix48-latest`): to fix 3, `feed.latest()` checks
+again after reading on to the 8th line's creation, so the line moving up
+gets its creation too (still at most `LATEST_AT_MOST`, no query more
+where the first read is enough); to fix 5, the project page's latest
+events net out completing and reopening and moves back and forth
+(`feed.netted()`, `timeline.cancelled()` and `moved_back()` with
+`_others()`, as `merge()`), `latest()` counting its lines netted (without
+the others' events: never fewer lines than the page shows); to fix 4
+with decision 8, Home's recent updates read the newest 50 lines after
+joining through `feed.latest()` (one query, at most 100 events) instead of
+cutting at 50 events; decision 7, Home leaves out assignments whose
+`taken_off` names the viewer, unless a mention brings them in (as the
+lantern's "(and mentioned you)").
