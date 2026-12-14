@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-13 20:37+0100\n"
+"POT-Creation-Date: 2026-12-13 23:04+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -7868,6 +7868,45 @@ msgstr "Nichts Neues."
 #: biwak/templates/activity/_lantern_menu.html biwak/templates/base.html
 msgid "All notifications"
 msgstr "Alle Benachrichtigungen"
+
+#: biwak/templates/activity/_row.html
+msgid "taken on"
+msgstr "übernommen"
+
+#: biwak/templates/activity/_row.html
+#, python-format
+msgid "assigned to %(assigned)s"
+msgstr "%(assigned)s zugewiesen"
+
+#: biwak/templates/activity/_row.html
+msgid "assigned to someone"
+msgstr "jemandem zugewiesen"
+
+#: biwak/templates/activity/_row.html
+#, python-format
+msgid "removed %(names)s"
+msgstr "%(names)s entfernt"
+
+#: biwak/templates/activity/_row.html
+msgid "removed someone"
+msgstr "jemanden entfernt"
+
+#: biwak/templates/activity/_row.html
+#, python-format
+msgid "with %(names)s"
+msgstr "mit %(names)s"
+
+#: biwak/templates/activity/_row.html
+#, python-format
+msgid "to %(target)s"
+msgstr "nach %(target)s"
+
+#: biwak/templates/activity/_row.html
+#, python-format
+msgid "%(counter)s to-do"
+msgid_plural "%(counter)s to-dos"
+msgstr[0] "%(counter)s To-do"
+msgstr[1] "%(counter)s To-dos"
 
 #: biwak/templates/activity/feed.html biwak/templates/items/_list_filters.html
 #: biwak/templates/projects/all.html

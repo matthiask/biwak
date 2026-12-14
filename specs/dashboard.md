@@ -43,7 +43,10 @@ above (`.wb-section-title`); the groups by date (Overdue, Next week …)
 and the activity's days are the small semibold headings
 (`.wb-subheading`, `ui.md`); the due rows sit in a card per group, as
 on the to-dos page by due date. Recent updates are the feed's entries
-in its layout (`feed.md`, "How it looks").
+in its layout (`feed.md`, "How it looks"); its first day, right under
+the section's hairline, has no hairline of its own (decided 2026-12-13
+by the user: two rules on top of each other), like the groups by date
+above it, the later days keep theirs.
 
 1. **Due** (everyone): my open to-dos overdue or due within the next 7
    days (decided 2026-11-21: 7 days, so a Friday still shows next

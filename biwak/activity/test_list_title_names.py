@@ -84,8 +84,9 @@ class ListTitleNamesTest(TestCase):
         the current names (decided 2026-12-13 by the user, verification
         round 27)"""
         self.rename()
-        self.assertIn("created Ask @Robert", self.feed(self.ada))
-        self.assertIn("created Ask @Bob", self.feed(self.cleo))
+        # A row of "Ada created 2 lists", the title alone (decided 2026-12-13)
+        self.assertIn("created 2 lists in Camp Ask @Robert", self.feed(self.ada))
+        self.assertIn("created 2 lists in Camp Ask @Bob", self.feed(self.cleo))
         # The title at the time
         ops.update_list(self.target, title="Tents", actor=self.ada)
-        self.assertIn("created Ask @Robert", self.feed(self.ada))
+        self.assertIn("created 2 lists in Camp Ask @Robert", self.feed(self.ada))

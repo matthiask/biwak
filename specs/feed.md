@@ -63,7 +63,15 @@ From the events (`biwak/activity/`, `notifications.md`);
 - **A merged entry's rows** (decided 2026-12-13 by the user, UI review)
   don't repeat its actor, and show their time only where it differs
   from the entry's (to the minute shown); a conversation's comments
-  their time the same way.
+  their time the same way. A row is the linked title alone (decided
+  2026-12-13 by the user, second pass: "hat Pack erledigt" on every row
+  under "Ada hat 3 To-dos erledigt" read badly in German), for every
+  action, in both languages; after it, muted, only what the line above
+  doesn't say (`activity/_row.html`): "Ship – assigned to Bob", "Pack –
+  taken on" (created and assigned with it, or assigned in an entry not
+  all taken on), "removed Bob" (or "someone"), "with Bob" (shared), "to
+  Done" (moved: the target where the viewer may see it, as the line's),
+  "3 to-dos" (added to-dos), a reaction's emoji.
 - **Conversations, nothing collapses** (decided 2026-11-21): comments
   on the same item, by anyone, on the same day (in `TIME_ZONE`; decided
   2026-12-08 by the user, comparing with Basecamp: a comment hours before
@@ -140,13 +148,19 @@ From the events (`biwak/activity/`, `notifications.md`);
   - Fixed columns: a gutter with the entry's time and a small icon of
     what happened (`activity/_action_icon.html`: created, completed,
     commented, edited, assigned, moved …), the actor's avatar (2rem),
-    then the body. A conversation's mark is the comment icon on the
-    quiet fill (it has no one actor), its gutter the time alone.
+    then the body. A conversation's avatar is its latest commenter's,
+    the comment icon in its gutter (decided 2026-12-13 by the user,
+    second pass: not a speech bubble where the others have the actor's
+    avatar).
   - The body in a fixed order: the project (small, muted, its color's
     dot; not in a project's activity), the line "Ada completed Pack"
-    as one unit (medium weight, the title linked), then the excerpt, a
-    merged entry's rows or a conversation's comments, all at the body's
-    left edge.
+    as one unit, then the excerpt, a merged entry's rows or a
+    conversation's comments, all at the body's left edge. The line is
+    the entry's strongest (decided 2026-12-13 by the user, second pass:
+    it barely stood out from the content): medium weight in the emphasis
+    color, the actor semibold, the title linked; the excerpts and the
+    comments' text muted, the comments' names medium weight in the body
+    color.
   - A readable measure: the body at most about 70ch, the day's rule as
     wide.
   - A conversation's comments compact: "Name 14:46 – text" (the time

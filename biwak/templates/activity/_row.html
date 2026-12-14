@@ -1,0 +1,58 @@
+{% load biwak i18n %}
+{% comment %}
+  A merged entry's row (activity/_entries.html): the title, the line above
+  says who did what (decided 2026-12-13 by the user: "hat … erledigt" on
+  every row read badly in German); after it, muted, only what the line
+  doesn't say (to whom, where to, with what), without the actor and the
+  verb's auxiliary
+{% endcomment %}
+{% include "activity/_subject.html" %}
+{% capture as names %}{{ event.assignee_links.values|join:", " }}{% endcapture %}
+{% capture as detail %}
+{% if event.action == "created" and event.assigned_with %}
+  {% if event.assigned_with.is_self_assigned %}
+    {% translate "taken on" %}
+  {% else %}
+    {% capture as assigned %}{{ event.assigned_with.assignee_links.values|join:", " }}{% endcapture %}
+    {% if assigned %}
+      {% blocktranslate %}assigned to {{ assigned }}{% endblocktranslate %}
+    {% else %}
+      {% translate "assigned to someone" %}
+    {% endif %}
+  {% endif %}
+{% elif event.action == "assigned" %}
+  {% if event.is_self_assigned %}
+    {% if not entry.took_on %}{% translate "taken on" %}{% endif %}
+  {% elif names %}
+    {% blocktranslate with assigned=names %}assigned to {{ assigned }}{% endblocktranslate %}
+  {% else %}
+    {% translate "assigned to someone" %}
+  {% endif %}
+{% elif event.action == "unassigned" %}
+  {% if names %}
+    {% blocktranslate %}removed {{ names }}{% endblocktranslate %}
+  {% else %}
+    {% translate "removed someone" %}
+  {% endif %}
+{% elif event.action == "shared" and names %}
+  {% blocktranslate %}with {{ names }}{% endblocktranslate %}
+{% elif event.action == "moved" %}
+  {# The target only where the viewer may see it, as in activity/_event.html #}
+  {% if event.target_project %}
+    {% blocktranslate with target=event.target_project %}to {{ target }}{% endblocktranslate %}
+  {% elif event.data.group and event.target_group %}
+    {% blocktranslate with target=event.target_group|title_text %}to {{ target }}{% endblocktranslate %}
+  {% elif event.target_list %}
+    {% blocktranslate with target=event.target_list_shown %}to {{ target }}{% endblocktranslate %}
+  {% endif %}
+{% elif event.action == "added_todos" %}
+  {% blocktranslate trimmed count counter=event.data.todos|default:0 %}
+    {{ counter }} to-do
+  {% plural %}
+    {{ counter }} to-dos
+  {% endblocktranslate %}
+{% elif event.action == "reacted" %}
+  {{ event.data.content }}
+{% endif %}
+{% endcapture %}
+{% if detail %}<span class="wb-feed-row-detail">{{ detail }}</span>{% endif %}

@@ -1,10 +1,9 @@
 {% load biwak i18n %}
 {# One event, or a merged entry: pass `what` ("5 to-dos") and `where` (the list or project) with its latest event. Later parts add their actions here. #}
 {# `own_excerpt`: the caller shows the excerpt itself, after the time (activity/_excerpt.html) #}
-{# `no_actor`: a merged entry's rows, whose actor is the entry's (decided 2026-12-13) #}
 {# Whole sentences after the actor, the subject a placeholder: a translation orders the words (specs/languages.md) #}
 {# The actor's avatar is the caller's: a column of its own in the feed (decided 2026-12-13 by the user) #}
-{% if not no_actor %}<span class="wb-event-actor">{% person_link event.actor %}</span>{% endif %}
+<span class="wb-event-actor">{% person_link event.actor %}</span>
 {% capture as subject %}{% include "activity/_subject.html" %}{% endcapture %}
 {% capture as names %}{{ event.assignee_links.values|join:", " }}{% endcapture %}
 {% if event.action == "created" and not event.item %}

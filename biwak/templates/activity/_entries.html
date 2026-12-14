@@ -16,16 +16,15 @@
           <li class="wb-event wb-feed-entry" data-kb-row>
             <div class="wb-feed-gutter">
               <span class="wb-feed-time">{{ event.created_at|dateformat:"TIME_FORMAT" }}</span>
-              <span
-                class="wb-feed-kind"
-              >{% if not entry.is_conversation %}{% include "activity/_action_icon.html" %}{% endif %}</span>
+              <span class="wb-feed-kind">{% include "activity/_action_icon.html" %}</span>
             </div>
+            {% comment %}
+              Who did it; a conversation's latest commenter (decided 2026-12-13
+              by the user: not an icon where the others have a face), the comment
+              icon in the gutter as every kind's
+            {% endcomment %}
             <div class="wb-feed-mark">
-              {% if entry.is_conversation %}
-                <span class="wb-avatar wb-avatar-md wb-feed-mark-icon">{% icon "chat" %}</span>
-              {% elif event.actor %}
-                {% avatar event.actor "md" %}
-              {% endif %}
+              {% if event.actor %}{% avatar event.actor "md" %}{% endif %}
             </div>
             {% if not project %}<div class="wb-feed-project">
                 {% project_dot event.project %}{{ event.project }}
@@ -54,14 +53,10 @@
                 </div>
                 {% include "activity/_excerpt.html" with what=entry.what %}
                 <ul class="list-unstyled wb-feed-rows">
-                  {% comment %}
-                    The entry's rows without its actor, and their time only where
-                    it differs from the entry's (decided 2026-12-13 by the user, UI
-                    review)
-                  {% endcomment %}
+                  {# The entry's rows (activity/_row.html), their time only where it differs from the entry's #}
                   {% for event in entry.events %}
                     <li>
-                      {% include "activity/_event.html" with own_excerpt=True no_actor=True %}
+                      {% include "activity/_row.html" %}
                       {% if event.created_at|dateformat:"TIME_FORMAT" != entry.latest.created_at|dateformat:"TIME_FORMAT" %}<span
                           class="wb-feed-row-time"
                         >{{ event.created_at|dateformat:"TIME_FORMAT" }}</span>{% endif %}
