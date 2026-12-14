@@ -8,7 +8,7 @@ decided 2026-11-28 by the user).
 **Status:** spec written (2026-11-28); rounds 1, 2 and 3 run on
 2026-11-28; round 2's questions were answered and built the same day,
 round 3's too; rounds 4 and 5 and a second check of the risks run,
-decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run, decided and built on 2026-12-03, its risks checked, decided and built the same day; round 15 run, decided and built on 2026-12-04; rounds 16 and 17 and their risks run, decided and built the same day; round 18 run, decided and built on 2026-12-05; round 19 run, decided and built on 2026-12-07; round 20 run, decided and built on 2026-12-08; round 21 run, decided and built on 2026-12-08; round 22 run, decided and built on 2026-12-09; round 23 run, decided and built on 2026-12-09, its risks checked the same day, decided and built on 2026-12-10; round 24 run, decided and built on 2026-12-10; round 25 run, decided and built on 2026-12-11; round 26 run, decided and built on 2026-12-11; round 27 run, decided and built on 2026-12-13; round 28 run, decided and built on 2026-12-13; round 29 run, decided and built on 2026-12-13; round 30 run, decided and built on 2026-12-14. What's open now is under "Open now";
+decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run, decided and built on 2026-12-03, its risks checked, decided and built the same day; round 15 run, decided and built on 2026-12-04; rounds 16 and 17 and their risks run, decided and built the same day; round 18 run, decided and built on 2026-12-05; round 19 run, decided and built on 2026-12-07; round 20 run, decided and built on 2026-12-08; round 21 run, decided and built on 2026-12-08; round 22 run, decided and built on 2026-12-09; round 23 run, decided and built on 2026-12-09, its risks checked the same day, decided and built on 2026-12-10; round 24 run, decided and built on 2026-12-10; round 25 run, decided and built on 2026-12-11; round 26 run, decided and built on 2026-12-11; round 27 run, decided and built on 2026-12-13; round 28 run, decided and built on 2026-12-13; round 29 run, decided and built on 2026-12-13; round 30 run, decided and built on 2026-12-14; round 31 run on 2026-12-14. What's open now is under "Open now";
 the rounds below are the history (each open list says where it was
 settled).
 
@@ -5383,3 +5383,127 @@ full name, as a comment's header shows it to the same readers.
 **Decided** (2026-12-14, the user): the live editor's presence, one
 message for everybody in the doc, carries no away note (built the same
 day, `collab/consumers.py`).
+
+### Round 31 (2026-12-14): round 30's fixes and the feed's conversations
+
+Four areas, an agent each, read-only in the `biwak-verify-*` worktrees
+at `0b3c16c5` (`main`): notifications after round 30's fixes; the feed's
+merged entries and rows; conversations, avatars, project links and the
+filters' row; check-ins, the API's mentions and `--imported`. Every bug
+shown with a throwaway test by the agents; the lines read again in this
+session. Held: `_created_in()` across moves and merges, `watchers()`
+against `wanting()`, `forget_mentions()` in both orders, `latest()`'s
+cap; `final_state()` for assignments, shares and check-ins' people,
+counts by items, clients' rows naming only visible targets;
+`Conversation.faces()` (order, the viewer behind, "+N"), avatars known
+per request, away notes elsewhere only to people the viewer may know,
+the live editor's presence, project links moving with their events;
+`skipped()` and `latest_due()` over pauses, edits, trash and Basecamp's
+occurrences, the API's mentions through every create and PATCH,
+`--imported` with excluded projects and the dry run.
+
+**To fix**
+
+1. Notifications: a list watcher assigned and mentioned at the creation,
+   the mention edited out and taken off within the minute (either
+   order), gets nothing: `assign()` moves them from the creation's
+   `mentioned` to `assigned` (`items/operations.py:1444-1449`), so they
+   never had the creation's notification that `forget_taken_off()`
+   keeps for watchers (`activity/notify.py:884-891`); an edit assigning
+   and mentioning them the same way never tells them "changed it".
+2. Notifications: someone subscribed to the to-do before the assignment
+   (the next to-do of a repeating one, its creator assigned) loses the
+   creation when taken off within the minute: only watchers and those
+   mentioned are spared (`notify.py:884-891`).
+3. Project page: `feed.latest()` extends once and stops
+   (`activity/feed.py:1144-1148`); the extension joins the 8th line's
+   assignment, the next one moves up without its creation (about 30
+   events, far below 100).
+4. Home: "Recent updates" cuts at 50 events before joining
+   (`projects/home.py:76`), an assignment shown without its creation,
+   as round 29 found on the project page.
+5. Project page: its latest events never net out completing and
+   reopening or moves back and forth (`projects/views.py:827-846`, no
+   `cancelled()`/`moved_back()`), though `feed.md` says they do.
+6. Feed: moved to another project and then into a column there, the
+   line reads "moved Open point from Website", the column lost:
+   `final_state()` copies the first move's `source_project` and the
+   templates test it before the group (`feed.py:801-804`,
+   `_event.html:149-152`, `_row.html`); a client sees "to Doing".
+7. Feed: bulk "Assign…" with "Instead of" records `unassign()` and
+   `assign()` per to-do in turn (`items/operations.py:1549-1562`), so
+   nothing merges: two lines per to-do.
+8. Feed: a to-do moved to another project and back leaves the bulk
+   move's trace ("moved 1 to-do to Inbox in Shop") though its moves are
+   hidden (`items/operations.py:3910-3920`).
+9. Feed: moved from a visible list to an internal one and back, a client
+   sees "moved Open point to Shared", staff nothing: the internal move
+   isn't the client's, `moved_back()` never pairs them
+   (`timeline.py:224-260`).
+10. Feed: two lists merged into the same list within the hour show only
+    the later merge (`_row_key()`, `feed.py:730-741`: same item, the
+    latest kept).
+11. Feed: merged removals of assignees read "Ada removed 2 to-dos in
+    Shared" (`_event.html:71`); the German is right.
+12. API: `person_out()` gives clients the away note of staff they may
+    not know (`api_conventions.py:228-229`: no viewer), in comments, the
+    feed, histories, reactions, answers; `quiet-hours.md` still says
+    "on every person".
+13. Filters: on a list's page the menu's "Reset filters" drops `?view=`
+    (`items/_list_filters.html:21`, `reset_url=request.path`), the
+    line's keeps it.
+14. Feed faces: an away person's front face is wrapped in
+    `.wb-away-mark`, which `.wb-feed-faces > .wb-avatar`
+    (`main.css:2143`) doesn't lift, so the first crescent covers it
+    (read in the markup; a screenshot to confirm).
+15. Projects: archiving an archived project archives it again
+    (`projects/operations.py:1223-1234`, no check under the lock):
+    `archived_at` moves, a second event, and bringing it back makes a
+    question asked before the first archiving due again (`came_back()`
+    from the second); bringing back one that isn't archived records
+    another event. Lists ignore both (`items/operations.py:3049-3080`).
+
+**Risks** (not shown): `forget_taken_off()` ignoring a notification
+marked unread within the minute; the watchers read when taken off, not
+at the creation; `latest_due()`'s fallback after the installation's
+time zone changed; `previous_date()`'s rrule still iterating from
+`starts_on`; the API's creates in a folder reading its visibility before
+the lock (`mentions.update()` filters who's told); `refuse_client_switch()`
+in a folder refusing a switch it would ignore; the person filter's
+merged rows naming people since taken off; `Entry.where` the parent now;
+the feed's person combobox in the one-line row, `:not(.dropdown-menu *)`
+in older Safari; screen readers reading up to eight faces; a digest at
+07:00 within the creation's minute.
+
+**Questions**
+
+1. Made visible, internal and visible again within the hour: net out
+   like completing and reopening? Recommended: yes.
+2. Bug 11's wording: "removed people from 2 to-dos"? Recommended: yes.
+3. Moved to another project, then to another list there within the
+   hour: keep "from Website" though `moved_back()` hides the first
+   move? Recommended: yes, the first move's source.
+4. Bulk moves' traces after a round trip (bug 8): hidden as the moves
+   are? Recommended: yes.
+5. Bulk replace (bug 7): all removals recorded first, then the
+   assignments, so each merges ("took on 3 to-dos", "removed Bob from 3
+   to-dos")? Recommended: yes.
+6. A subscription to the to-do older than the assignment (bug 2,
+   carried to the next to-do of a repeating one too) counts as told
+   otherwise, the subscription's `created_at` deciding (which also
+   settles watchers changing within the minute)? Recommended: yes.
+7. Home: leave out assignments whose `taken_off` names the viewer
+   (lantern, mails and pushes drop them already)? Recommended: yes.
+8. Home's cut (bug 4): read on like `feed.latest()`, capped?
+   Recommended: yes.
+9. API (bug 12): `away_until` null and `away_note` "" for people the
+   reader may not know (`known_ids()`), as the pages? Recommended: yes.
+10. The to-dos page's "Reset filters" keeps `?grouping=` (a view, not a
+    filter, as the list keeps `view`)? Recommended: yes.
+11. The faces' "+N" gets a title naming whom it stands for?
+    Recommended: yes.
+12. `--imported` names projects archived in Biwak it still updates
+    ("archived in Biwak") and mappings whose project was deleted
+    ("deleted in Biwak")? Recommended: yes.
+13. The not-listed line: "archived or trashed, or you aren't on them"?
+    Recommended: yes.
