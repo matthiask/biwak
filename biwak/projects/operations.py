@@ -1221,15 +1221,27 @@ def offers_joining(user, project):
     )
 
 
+def _archived_at(project):
+    """The project's ``archived_at`` as stored (under its lock)"""
+    return Project.objects.values_list("archived_at", flat=True).get(pk=project.pk)
+
+
 @transaction.atomic
 def archive_project(project, *, actor):
-    """Out of the lists and the feed; everything stays readable. Its
+    """Out of the lists and the feed; everything stays readable; archiving
+    an archived project changes nothing. Its
     public links end for good (specs/public-links.md): its lock taken
     before deciding, as ``create_public_link()`` takes it (found
     2026-11-29, after verification round 6)."""
     from biwak.public_links.operations import end_links
 
     locks.lock_projects(project)
+    # Read again under the lock: archiving an archived project changes
+    # nothing (a double submit), as for lists (found 2026-12-14 in
+    # verification round 31: ``archived_at`` moved, a second event)
+    project.archived_at = _archived_at(project)
+    if project.archived_at is not None:
+        return
     end_links(project=project)
     project.archived_at = timezone.now()
     project.save(update_fields=["archived_at"])
@@ -1512,20 +1524,24 @@ def merged_end(project):
 
 @transaction.atomic
 def unarchive_project(project, *, actor):
+    """Brings an archived project back; one that isn't archived stays as it
+    is"""
     from biwak.checkins import operations as checkin_ops
     from biwak.checkins.models import Question
 
     locks.lock_projects(project)
-    archived_at = Project.objects.values_list("archived_at", flat=True).get(
-        pk=project.pk
+    archived_at = _archived_at(project)
+    if archived_at is None:
+        # Not archived (anymore): nothing changes, as for lists (found
+        # 2026-12-14 in verification round 31: another event)
+        project.archived_at = None
+        return
+    # What was asked before isn't due, as after resuming (decided
+    # 2026-12-13 by the user, verification round 29)
+    checkin_ops.came_back(
+        Question.objects.select_for_update().filter(item__project=project),
+        since=archived_at,
     )
-    if archived_at is not None:
-        # What was asked before isn't due, as after resuming (decided
-        # 2026-12-13 by the user, verification round 29)
-        checkin_ops.came_back(
-            Question.objects.select_for_update().filter(item__project=project),
-            since=archived_at,
-        )
     project.archived_at = None
     project.save(update_fields=["archived_at"])
     record(actor=actor, action=Action.UNARCHIVED, project=project)

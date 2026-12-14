@@ -5527,6 +5527,26 @@ reader may not know (9); the to-dos page's "Reset filters" keeps
 mappings whose project was deleted (12); the not-listed line says
 "archived or trashed, or you aren't on them" (13).
 
+Built (2026-12-14, `fix48-misc`): 12 and decision 9, the API's
+`person_out()` gives `away_until` null and `away_note` "" for people the
+reader may not know (`known_ids()` of the request's user, looked up once
+per request and shared with `{% avatar %}`: `known_ids_of()`; the
+request from `locks.current_request()`, which `RefusedMiddleware`
+sets); 13, a list's menu's "Reset filters" keeps `?view=` (one
+`reset_url` for both links); decision 10, the to-dos page's keeps
+`?grouping=` (`frontend/filters.js` unchanged: the reset forgets the
+stored query and the page stores the grouping again when it loads);
+decision 11, "+N" titled with the names it stands for; 15, archiving an
+archived project and bringing back one that isn't change nothing,
+read under the lock (`merge_project()` refuses an archived source
+already, the API's check before the lock now only a shortcut);
+decisions 12 and 13, `--imported` names the listed projects archived in
+Biwak ("archived in Biwak, still updated", the name of the project the
+updates go to, a merged one's target) and those whose project was
+deleted in Biwak ("deleted in Biwak, not imported again", Basecamp's
+name; not named when Basecamp doesn't list them either), the not-listed
+line says "archived or trashed".
+
 **Data** (2026-12-14): a person's image imported from Basecamp while
 they were out of office carried Basecamp's "OUT" banner; replaced by
 hand with their image from Basecamp (the importer never overwrites an

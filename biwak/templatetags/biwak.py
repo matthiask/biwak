@@ -459,12 +459,16 @@ CONVERSATION_FACES = 8
 def conversation_faces(context, entry):
     """A conversation's faces in the feed (``Conversation.faces()``): the
     front one, those behind it (two at rest, up to ``CONVERSATION_FACES``
-    with the front one on hover) and how many more ("+N")"""
+    with the front one on hover), how many more ("+N") and their full
+    names, the title of "+N" (decided 2026-12-14 by the user, verification
+    round 31)"""
     faces = entry.faces(_viewer(context))
+    more = faces[CONVERSATION_FACES:]
     return {
         "front": faces[0] if faces else None,
         "behind": faces[1:CONVERSATION_FACES],
-        "more": max(len(faces) - CONVERSATION_FACES, 0),
+        "more": len(more),
+        "more_names": ", ".join(str(person) for person in more),
     }
 
 
@@ -536,11 +540,9 @@ def _known_people(request):
     """None if the viewer may know everybody, else the set of the people
     they may know (``biwak.organizations.people.known_people()``); looked
     up once per request"""
-    from biwak.organizations.people import known_ids
+    from biwak.organizations.people import known_ids_of
 
-    if not hasattr(request, "_known_people"):
-        request._known_people = known_ids(request.user)
-    return request._known_people
+    return known_ids_of(request)
 
 
 @register.simple_tag(takes_context=True)

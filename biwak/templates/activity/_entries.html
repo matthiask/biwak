@@ -41,6 +41,7 @@
                   {% if faces.more %}<span
                       class="wb-feed-face-behind wb-feed-face-petal wb-feed-face-more"
                       style="--i: {{ faces.behind|length|add:1 }}"
+                      title="{{ faces.more_names }}"
                     >+{{ faces.more }}</span>{% endif %}
                   {% if faces.front %}{% avatar faces.front "md" %}{% endif %}
                 </span>

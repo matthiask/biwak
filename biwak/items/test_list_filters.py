@@ -68,6 +68,13 @@ class ListFilterTest(TestCase):
         self.assertEqual(response.context["filtered"], 0)
         self.assertNotContains(response, 'id="list-filtered"')
 
+    def test_reset_keeps_the_view(self):
+        """Both "Reset filters", the menu's and the line's, keep the view
+        (found 2026-12-14 in verification round 31: the menu's dropped it)"""
+        response = self.page(self.ada, assignee=self.bob.pk, view="board")
+        url = f"{self.list.get_absolute_url()}?view=board"
+        self.assertEqual(response.content.decode().count(f'href="{url}"'), 2)
+
     def test_a_person(self):
         response = self.page(self.ada, assignee=self.bob.pk)
         self.assertEqual(self.shown(response), {"Bob's", "Bob's grouped", "Bob's done"})

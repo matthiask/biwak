@@ -220,7 +220,10 @@ read as a verb, binning the project).
   before; a list's filter menu stacks its fields.
 - **"Reset filters"** is a small link at the end of the row, centred
   on the fields (decided 2026-12-14 by the user, as in Workbench), not a
-  button.
+  button. It keeps the view choices, which aren't filters: a list's
+  `?view=` (both its links, the menu's and the line's), the to-dos
+  page's `?grouping=` (decided 2026-12-14 by the user, verification
+  round 31; the page stores the grouping again when it loads).
 - **On phones** (2026-11-22: the feed's filters took five rows before
   the first entry) a filter form with several fields sits behind a
   "Filters" button saying how many are set (`.wb-filter-disclosure`,

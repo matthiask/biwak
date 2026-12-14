@@ -152,6 +152,13 @@ link; all confirmed by the user 2026-11-22). The bookmarks page's cards
 - **No archiving from this page** (decided 2026-11-21): archiving and
   bringing back are in the project's own "More" menu. After archiving
   the projects page says "Archived Website." with an Undo.
+- **Twice changes nothing**, as for lists: archiving an archived
+  project (a double submit, the API) keeps its `archived_at` and
+  records no second event, bringing back one that isn't archived
+  records nothing; both read the project again under its lock
+  (`archive_project()`, `unarchive_project()`; found 2026-12-14 in
+  verification round 31: a second archiving made questions asked
+  before the first due again when it came back).
 - Admins get a link "All projects" below the cards (decided
   2026-11-22, `handover.md`): `/projects/all/` lists every project,
   with "Join" for limited projects they're not a member of.

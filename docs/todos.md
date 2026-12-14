@@ -220,7 +220,8 @@ The filters apply as you change them:
 - **visibility** (staff): visible to clients or internal;
 - **group by**: project (the default) or due date.
 
-Your browser remembers the filters; "Reset filters" forgets them.
+Your browser remembers the filters; "Reset filters" forgets them and
+keeps the grouping.
 To-dos of archived lists don't show here.
 
 ## The calendar

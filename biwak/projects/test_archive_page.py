@@ -2,10 +2,15 @@
 "Archived projects"): the projects page has no archive buttons, says "Archived Camp." with an Undo
 afterwards, and lists the archived projects to open them"""
 
+import datetime as dt
+
+import time_machine
 from django.test import TestCase
 from django.urls import reverse
 
+from biwak.activity.models import Action, Event
 from biwak.projects import operations as project_ops
+from biwak.projects.models import Project
 from biwak.test_utils import person, project
 
 
@@ -67,3 +72,37 @@ class ArchivePageTest(TestCase):
         secret = project("Secret", members=[self.cleo], all_access=False)
         response = self.client.post(reverse("project_archive", args=[secret.pk]))
         self.assertEqual(response.status_code, 404)
+
+
+class TwiceTest(TestCase):
+    """Archiving an archived project, or bringing back one that isn't
+    archived, changes nothing, read under its lock as lists do (found
+    2026-12-14 in verification round 31: ``archived_at`` moved, a second
+    event, and bringing it back made questions asked before the first
+    archiving due again)"""
+
+    def setUp(self):
+        self.ada = person("Ada")
+        self.camp = project("Camp", members=[self.ada])
+
+    def events(self, action):
+        return Event.objects.filter(project=self.camp, action=action).count()
+
+    def test_archiving_twice(self):
+        # Both read before the first archived it (a double submit)
+        stale = Project.objects.get(pk=self.camp.pk)
+        project_ops.archive_project(self.camp, actor=self.ada)
+        archived_at = Project.objects.get(pk=self.camp.pk).archived_at
+        with time_machine.travel(archived_at + dt.timedelta(hours=1)):
+            project_ops.archive_project(stale, actor=self.ada)
+        self.assertEqual(Project.objects.get(pk=self.camp.pk).archived_at, archived_at)
+        self.assertEqual(stale.archived_at, archived_at)
+        self.assertEqual(self.events(Action.ARCHIVED), 1)
+
+    def test_bringing_back_one_that_isnt_archived(self):
+        project_ops.archive_project(self.camp, actor=self.ada)
+        stale = Project.objects.get(pk=self.camp.pk)
+        project_ops.unarchive_project(self.camp, actor=self.ada)
+        project_ops.unarchive_project(stale, actor=self.ada)
+        self.assertIsNone(stale.archived_at)
+        self.assertEqual(self.events(Action.UNARCHIVED), 1)

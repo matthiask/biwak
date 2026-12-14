@@ -43,12 +43,22 @@ verification round 8: the dry run crashed).
   parallel; their mappings are "Template", and a Biwak template is left
   out too), and listed in `/projects.json` (asked fresh, all pages), in
   that listing's order. The imported projects Basecamp doesn't list
-  (archived there, or the token's owner isn't on them) are named on
-  stderr before the run, by name, also with `-v 0`: "3 imported projects
-  not listed by Basecamp (archived, or you aren't on them): Name (ID),
-  …", the Biwak project's name and the Basecamp ID (`not_listed()`;
-  decided 2026-12-14 by the user, verification round 30: they were left
-  out silently). Not with `--project` or `--templates`. Each
+  (archived or trashed there, or the token's owner isn't on them) are
+  named on stderr before the run, by name, also with `-v 0`: "3 imported
+  projects not listed by Basecamp (archived or trashed, or you aren't
+  on them): Name (ID), …", the Biwak project's name and the Basecamp ID
+  (`not_listed()`; decided 2026-12-14 by the user, verification round
+  30: they were left out silently; "or trashed" decided 2026-12-14 by
+  the user, verification round 31). Two more lines the same way
+  (decided 2026-12-14 by the user, verification round 31): the listed
+  projects archived in Biwak, which it still updates ("2 imported
+  projects archived in Biwak, still updated: Name (ID), …", the name of
+  the project the updates go to, a merged one's target, archived:
+  `archived_in_biwak()`), and the listed projects whose mapping's
+  project was deleted in Biwak, which the run skips ("1 imported project
+  deleted in Biwak, not imported again: Name (ID)", Basecamp's name:
+  `deleted_in_biwak()`; one Basecamp doesn't list either is gone on both
+  sides, not named). Not with `--project` or `--templates`. Each
   project runs in its own process (`manage.py import_basecamp --project
   N`, `run_project()`), so memory stays bounded, with "[2/14] Name (ID)"
   before it; the options are passed on (`--dry-run`, `--archive`,
