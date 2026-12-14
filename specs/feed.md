@@ -1,6 +1,6 @@
 # Activity feed, item history, bookmarks, links
 
-**Status:** built (2026-11-20; links on projects only since 2026-11-21; the bookmarks page with cards and Home's rows since 2026-11-30; conversations of a whole day, complete across pages, since 2026-12-08).
+**Status:** built (2026-11-20; links on projects only since 2026-11-21; the bookmarks page with cards and Home's rows since 2026-11-30; conversations of a whole day, complete across pages, since 2026-12-08; older pages appended as you scroll since 2026-12-14).
 The project page keeps its short list of the latest 8 events
 (`activity/_events.html`, `FRONT_EVENTS`; 20 until decided 2026-12-13
 by the user, UI review, `core.md`) with a link to the feed.
@@ -319,6 +319,31 @@ From the events (`biwak/activity/`, `notifications.md`);
   start the index scan at the cursor: the scan read every event above it
   (20,000 deep: 85 to 210 ms); `feed._below()` adds `created_at <= t`,
   which does.
+- **Older pages load in place as you scroll** (decided 2026-12-14 by the
+  user): "Older" stays, the trigger and the way without JavaScript (or
+  with a modifier key, the middle button: the next page, as before). With
+  JavaScript (`frontend/feed.js`, an `IntersectionObserver` 600 px ahead,
+  not htmx: the seam needs a script anyway, and htmx's events fire on the
+  replaced link), when it comes into view or is activated (a click,
+  Enter), the page fetches its address with the `HX-Feed-Page` header,
+  which answers the entries and that page's "Older" only
+  (`activity/_feed_page.html`; `Vary: HX-Feed-Page`), and puts them in
+  the link's place. An appended page without entries (trashed in
+  between) shows nothing, not "Nothing yet." under the entries. At the
+  seam a day already shown goes on in its section (`data-feed-day`), no
+  second heading; merged lines a page's edge split stay two, as across
+  pages. Activated, the focus goes to the first new entry; a failed fetch
+  leaves "Older" (activated: it opens the page). The address becomes the
+  appended page's (`history.replaceState`), the filters in it as in the
+  cursor's URL, so reloading and Back land on that page, at its top
+  (`history.scrollRestoration = "manual"` once something was appended:
+  the browser's position on the longer page would land below it). A page
+  opened at `?before=` offers a quiet "Newest" at its top, the same
+  filters without the cursor (there was no way back but the navigation).
+  Only the activity and a project's activity page this way; Home, a
+  person's page and the project page show their latest entries without
+  "Older", the lantern's page and search have their own "Older" and stay
+  pages.
 - **Rendering** per action in one template (`activity/_event.html`) with
   the event's `data` (title at the time, assignees, where it moved);
   later parts add their actions there. The subject is the title at the

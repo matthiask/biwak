@@ -180,7 +180,10 @@ gruppiert, über alle deine Projekte. Jedes Projekt hat eine eigene, und
 „Meine Aktivität“ in deinem Menü zeigt, was du getan hast (die
 Aktivität nach dir gefiltert). Filter grenzen sie auf eine Art von
 Eintrag, eine Person, ein Team (Mitarbeitende: was seine Mitglieder
-getan haben) oder eine Aktion ein (auf dem Handy hinter „Filter“). Alle Kommentare zum selben Eintrag am selben Tag werden als
+getan haben) oder eine Aktion ein (auf dem Handy hinter „Filter“). Ältere Einträge kommen beim
+Hinunterscrollen darunter dazu (oder mit „Ältere“); neu laden oder
+zurückgehen öffnet den Teil, bis zu dem du gekommen bist, und „Neueste“
+oben führt zurück. Alle Kommentare zum selben Eintrag am selben Tag werden als
 ein Gespräch gezeigt, an der Stelle des neusten, vollständig, auch wenn
 es weiter unten angefangen hat. Jeder Eintrag zeigt links seine Zeit
 und ein kleines Symbol dafür, was passiert ist, dann wer es getan hat,

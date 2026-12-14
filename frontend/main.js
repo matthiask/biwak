@@ -37,6 +37,8 @@ import "./combobox.js"
 import "./invite.js"
 import "./view-edit.js"
 import "./lantern.js"
+// The feed loads older pages as it scrolls (specs/feed.md, "Paging")
+import "./feed.js"
 // Push notifications on this device, in the settings (specs/web-push.md)
 import "./push.js"
 // Clearing stored docs and ending pushes, then signing out

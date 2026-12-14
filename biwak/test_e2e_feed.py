@@ -1,0 +1,82 @@
+"""The activity in the browser: older pages appended as it scrolls
+(``frontend/feed.js``, specs/feed.md, "Paging", decided 2026-12-14 by the
+user)"""
+
+import datetime as dt
+import re
+
+from django.utils import timezone
+
+from biwak.activity import feed
+from biwak.activity.models import Action, Event
+from biwak.activity.operations import record
+from biwak.items.models import Item
+from biwak.test_e2e import E2ETestCase, expect
+
+
+# Two pages and some, also filtered by one of the two people
+EVENTS = 2 * feed.PAGE_SIZE + 20
+
+
+class FeedScrollTest(E2ETestCase):
+    def setUp(self):
+        super().setUp()
+        self.make_list(visible=True, todos=["Plan", "Pack"])
+        todos = list(Item.objects.filter(title__in=["Plan", "Pack"]))
+        Event.objects.all().delete()
+        # All of them yesterday from 8:00, three minutes apart, Ada and
+        # Cleo in turns (nothing merges): one day across the pages
+        yesterday = timezone.localdate() - dt.timedelta(days=1)
+        start = timezone.make_aware(dt.datetime.combine(yesterday, dt.time(8)))
+        for n in range(EVENTS):
+            event = record(
+                actor=[self.ada, self.cleo][n % 2],
+                action=Action.EDITED,
+                project=self.project,
+                item=todos[n // 2 % 2],
+            )
+            Event.objects.filter(pk=event.pk).update(
+                created_at=start + dt.timedelta(minutes=3 * (EVENTS - n))
+            )
+
+    def scroll_to_the_end(self, page):
+        """ "Older" into view until there's none: each time the next page
+        comes in its place, with its own "Older" (or none)"""
+        older = page.locator("[data-feed-older]")
+        while older.count():
+            href = older.get_attribute("href")
+            older.scroll_into_view_if_needed()
+            expect(page.locator(f'[data-feed-older][href="{href}"]')).to_have_count(0)
+
+    def test_scrolling_appends_the_older_pages(self):
+        page = self.page
+        self.goto(page, "/feed/")
+        entries = page.locator(".wb-feed-entry")
+        expect(entries).to_have_count(feed.PAGE_SIZE)
+        # In view, "Older" brings the next page, and that one's the next:
+        # everything on one page in the end, under one day heading
+        self.scroll_to_the_end(page)
+        expect(entries).to_have_count(EVENTS)
+        expect(page.locator(".wb-feed-day-heading")).to_have_count(1)
+        expect(page.locator("[data-feed-day]")).to_have_count(1)
+        # The address is the last page's
+        expect(page).to_have_url(re.compile(r"/feed/\?before="))
+        self.assertEqual(self.errors, [])
+
+        # Reloaded: that page from its top, with a way to the newest
+        page.reload()
+        expect(entries.first).to_be_visible()
+        newest = page.get_by_role("link", name="Newest")
+        expect(newest).to_have_attribute("href", "/feed/")
+        self.assertEqual(self.errors, [])
+
+    def test_the_filter_stays(self):
+        page = self.page
+        self.goto(page, f"/feed/?person={self.cleo.pk}")
+        entries = page.locator(".wb-feed-entry")
+        self.scroll_to_the_end(page)
+        # Cleo's only, all of them (her edits merge into entries)
+        expect(entries.filter(has_text="Ada")).to_have_count(0)
+        expect(page.locator("[data-feed-day]")).to_have_count(1)
+        expect(page).to_have_url(re.compile(rf"/feed/\?person={self.cleo.pk}&before="))
+        self.assertEqual(self.errors, [])
