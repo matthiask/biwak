@@ -201,7 +201,10 @@ Stunde rückgängig macht, wird nicht gezeigt: ein To-do erledigt und
 wieder geöffnet, irgendwohin verschoben und zurück, eine Liste für
 Kund:innen sichtbar und wieder intern gemacht. Ein To-do, das in ein
 anderes Projekt und dort weiter verschoben wurde, nennt beides, „Ada
-hat Offener Punkt von Website nach In Arbeit verschoben“.
+hat Offener Punkt von Website nach In Arbeit verschoben“; das Projekt,
+das es verlassen hat, behält seine Zeile, „Ada hat 1 To-do nach Inbox in
+Shop verschoben“, ausser das To-do kommt innerhalb der Stunde dorthin
+zurück.
 
 ## Die Laterne
 

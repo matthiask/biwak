@@ -327,6 +327,33 @@ def moved_from(events, *, together=_always, others=()):
     return result
 
 
+def passed_through(events, *, together=_always):
+    """The IDs of the moves to another project (of ``events``, in any order)
+    whose project left keeps no line for them (``feed.without_round_trips()``):
+    in each person's consecutive moves of a to-do, those followed by one
+    back into the project they left, and those out of a project it only
+    came to among them. A project's line stays unless the to-do comes back
+    to that project; the projects it only passed through keep none
+    (decided 2026-12-14 by the user, verification round 32: moved on in
+    the other project counted as come back)."""
+    result = set()
+    for item_runs in _move_runs(
+        events, together=together, others=(), anybody=False
+    ).values():
+        for run in filter(None, item_runs):
+            across = [m[0] for m in run if "from_project_id" in m[0].data]
+            if not across:
+                continue
+            start = across[0].data["from_project_id"]
+            for n, move in enumerate(across):
+                left = move.data["from_project_id"]
+                if left != start or any(
+                    later.data.get("to_project_id") == left for later in across[n + 1 :]
+                ):
+                    result.add(move.pk)
+    return result
+
+
 class Effect:
     """One thing an event did: ``key`` says what it was about (a later
     effect on the same key replaces it), ``value`` what it set,

@@ -988,15 +988,16 @@ def _is_trace(event):
 
 def without_round_trips(events):
     """``events`` without the projects' lines of to-dos moved to another
-    project whose moves ``timeline.moved_back()`` hides, as theirs
-    (decided 2026-12-14 by the user, verification round 31: "moved 1 to-do
-    to Inbox in Shop" after it came back); one of several back counts the
-    others ("moved 1 to-do", a copy). Each line's own moves are those of
+    project which came back to it within the hour, or which only passed
+    through it (``timeline.passed_through()``; decided 2026-12-14 by the
+    user, verification rounds 31 and 32: "moved 1 to-do to Inbox in Shop"
+    after it came back, kept when it moved on there); one of several back
+    counts the others ("moved 1 to-do", a copy). Each line's own moves are those of
     its actor, between the same projects into the same list, recorded
     with it (within ``WITH_CREATION``); the moves of their to-dos are read
     for the line's days, so a project's own feed, without them, hides its
     line too. Two queries, only for pages with such lines."""
-    from biwak.activity.timeline import moved_back
+    from biwak.activity.timeline import passed_through
 
     traces = [event for event in events if _is_trace(event)]
     if not traces:
@@ -1024,7 +1025,7 @@ def without_round_trips(events):
     days = [timezone.localtime(trace.created_at) for trace in traces]
     start = min(days).replace(hour=0, minute=0, second=0, microsecond=0)
     end = max(days).replace(hour=0, minute=0, second=0, microsecond=0)
-    hidden = moved_back(
+    hidden = passed_through(
         list(
             Event.objects.filter(
                 item__in={move.item_id for move in own},

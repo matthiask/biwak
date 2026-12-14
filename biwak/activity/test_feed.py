@@ -2213,6 +2213,41 @@ class MovedAcrossThenOnTest(FeedBase):
                     "moved", self.text(self.ada, url).split(" Filter ")[-1]
                 )
 
+    def test_then_into_another_list_keeps_the_first_projects_line(self):
+        # Not back in Website: its line stays (decided 2026-12-14 by the
+        # user, verification round 32: ``moved_back()`` hiding the move to
+        # Shop counted it as come back)
+        ops.move_todos_to([self.todo], todolist=self.inbox, actor=self.ada)
+        ops.move_todo(self.todo, todolist=self.later, actor=self.ada)
+        text = self.text(self.ada, f"/projects/{self.project.pk}/feed/")
+        self.assertIn("Ada moved 1 to-do to Inbox in Shop", text)
+
+    def test_on_to_a_third_project(self):
+        # Website keeps its line, Shop's for a to-do only there for a moment
+        # is hidden (decided 2026-12-14 by the user, verification round 32)
+        third = project("Third", members=[self.ada])
+        backlog = ops.create_list(project=third, title="Backlog", creator=self.ada)
+        Event.objects.all().delete()
+        ops.move_todos_to([self.todo], todolist=self.inbox, actor=self.ada)
+        ops.move_todos_to([self.todo], todolist=backlog, actor=self.ada)
+        text = self.text(self.ada, "/feed/").split(" Filter ")[-1]
+        self.assertIn("Ada moved 1 to-do to Inbox in Shop", text)
+        self.assertNotIn("to Backlog in Third", text)
+        self.assertIn("Ada moved Open point from Website to Third", text)
+        shop = self.text(self.ada).split(" Filter ")[-1]
+        self.assertNotIn("moved", shop)
+
+    def test_back_into_another_list_of_the_first(self):
+        # Back in Website: neither project's line (decided 2026-12-14 by the
+        # user, verification round 32)
+        plans = ops.create_list(project=self.project, title="Plans", creator=self.ada)
+        Event.objects.all().delete()
+        ops.move_todos_to([self.todo], todolist=self.inbox, actor=self.ada)
+        ops.move_todos_to([self.todo], todolist=plans, actor=self.ada)
+        text = self.text(self.ada, "/feed/").split(" Filter ")[-1]
+        self.assertNotIn("1 to-do", text)
+        self.assertEqual(text.count("moved"), 1)
+
     def test_some_back_count_the_others(self):
         second = ops.create_todo(
             todolist=self.shared, title="Second point", creator=self.ada

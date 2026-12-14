@@ -111,7 +111,12 @@ From the events (`biwak/activity/`, `notifications.md`);
   project"; to-dos moved back within the hour, their moves hidden, are
   out of it too, the line gone when none is left,
   `feed.without_round_trips()`, decided 2026-12-14 by the user,
-  verification round 31); projects merged into this one "merged 2 projects", each
+  verification round 31; only those back in that project: moved on
+  there, to another list or a third project, the line stays, and the
+  project a to-do only passed through keeps none,
+  `timeline.passed_through()`, decided 2026-12-14 by the user,
+  verification round 32: moving on there counted as coming back);
+  projects merged into this one "merged 2 projects", each
   row the project they came from. The project's own events (edited,
   archived, created from a template …) are one row, the project's: no
   merged entry. The rows say what the single line says beyond the item
