@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-14 07:53+0100\n"
+"POT-Creation-Date: 2026-12-14 08:06+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -1140,6 +1140,20 @@ msgstr "Gelöschter Kommentar"
 msgid "%(name)s (inactive)"
 msgstr "%(name)s (inaktiv)"
 
+#: biwak/activity/feed.py
+#, python-format
+msgid "%(count)d person"
+msgid_plural "%(count)d people"
+msgstr[0] "%(count)d Person"
+msgstr[1] "%(count)d Personen"
+
+#: biwak/activity/feed.py
+#, python-format
+msgid "%(count)d project"
+msgid_plural "%(count)d projects"
+msgstr[0] "%(count)d Projekt"
+msgstr[1] "%(count)d Projekte"
+
 #: biwak/activity/feed.py biwak/items/across.py biwak/items/list_merging.py
 #: biwak/items/views.py biwak/projects/template_views.py
 #, python-format
@@ -1847,6 +1861,7 @@ msgid "data"
 msgstr "Daten"
 
 #: biwak/activity/models.py biwak/bookmarks/models.py biwak/items/models.py
+#: biwak/templates/activity/_row.html
 msgid "visible to clients"
 msgstr "für Kund:innen sichtbar"
 
@@ -7652,6 +7667,11 @@ msgstr "hat auf %(subject)s reagiert"
 
 #: biwak/templates/activity/_event.html
 #, python-format
+msgid "moved %(subject)s"
+msgstr "hat %(subject)s verschoben"
+
+#: biwak/templates/activity/_event.html
+#, python-format
 msgid "moved %(counter)s to-do to %(target)s in %(project)s"
 msgid_plural "moved %(counter)s to-dos to %(target)s in %(project)s"
 msgstr[0] "hat %(counter)s To-do nach %(target)s in %(project)s verschoben"
@@ -7670,11 +7690,6 @@ msgid "moved %(counter)s to-do to another project"
 msgid_plural "moved %(counter)s to-dos to another project"
 msgstr[0] "hat %(counter)s To-do in ein anderes Projekt verschoben"
 msgstr[1] "hat %(counter)s To-dos in ein anderes Projekt verschoben"
-
-#: biwak/templates/activity/_event.html
-#, python-format
-msgid "moved %(subject)s"
-msgstr "hat %(subject)s verschoben"
 
 #: biwak/templates/activity/_event.html
 #, python-format
@@ -7764,6 +7779,11 @@ msgstr "hat %(subject)s gelöst"
 #: biwak/templates/activity/_event.html
 msgid "edited the project"
 msgstr "hat das Projekt bearbeitet"
+
+#: biwak/templates/activity/_event.html
+#, python-format
+msgid "merged %(what)s"
+msgstr "hat %(what)s zusammengeführt"
 
 #: biwak/templates/activity/_event.html
 #, python-format
@@ -7870,6 +7890,13 @@ msgid "All notifications"
 msgstr "Alle Benachrichtigungen"
 
 #: biwak/templates/activity/_row.html
+#, python-format
+msgid "%(counter)s to-do"
+msgid_plural "%(counter)s to-dos"
+msgstr[0] "%(counter)s To-do"
+msgstr[1] "%(counter)s To-dos"
+
+#: biwak/templates/activity/_row.html
 msgid "taken on"
 msgstr "übernommen"
 
@@ -7898,6 +7925,48 @@ msgstr "mit %(names)s"
 
 #: biwak/templates/activity/_row.html
 #, python-format
+msgid "until %(date)s"
+msgstr "bis %(date)s"
+
+#: biwak/templates/activity/_row.html
+#, python-format
+msgid "added %(added)s to and removed %(removed)s from the people asked"
+msgstr "%(added)s zu den gefragten Personen hinzugefügt und %(removed)s entfernt"
+
+#: biwak/templates/activity/_row.html
+#, python-format
+msgid "added %(added)s to the people asked"
+msgstr "%(added)s zu den gefragten Personen hinzugefügt"
+
+#: biwak/templates/activity/_row.html
+#, python-format
+msgid "removed %(removed)s from the people asked"
+msgstr "%(removed)s aus den gefragten Personen entfernt"
+
+#: biwak/templates/activity/_row.html
+msgid "changed the people asked"
+msgstr "gefragte Personen geändert"
+
+#: biwak/templates/activity/_row.html
+msgid "hidden from clients"
+msgstr "vor Kund:innen verborgen"
+
+#: biwak/templates/activity/_row.html
+#, python-format
+msgid "to %(target)s in %(project)s"
+msgstr "nach %(target)s in %(project)s"
+
+#: biwak/templates/activity/_row.html
+#, python-format
+msgid "to %(target)s"
+msgstr "nach %(target)s"
+
+#: biwak/templates/activity/_row.html
+msgid "to another project"
+msgstr "in ein anderes Projekt"
+
+#: biwak/templates/activity/_row.html
+#, python-format
 msgid "from %(source)s to %(target)s"
 msgstr "von %(source)s nach %(target)s"
 
@@ -7907,16 +7976,17 @@ msgid "from %(source)s"
 msgstr "von %(source)s"
 
 #: biwak/templates/activity/_row.html
-#, python-format
-msgid "to %(target)s"
-msgstr "nach %(target)s"
+msgid "to another group"
+msgstr "in eine andere Gruppe"
+
+#: biwak/templates/activity/_row.html
+msgid "out of its group"
+msgstr "aus der Gruppe genommen"
 
 #: biwak/templates/activity/_row.html
 #, python-format
-msgid "%(counter)s to-do"
-msgid_plural "%(counter)s to-dos"
-msgstr[0] "%(counter)s To-do"
-msgstr[1] "%(counter)s To-dos"
+msgid "into %(target)s"
+msgstr "mit %(target)s zusammengeführt"
 
 #: biwak/templates/activity/feed.html biwak/templates/items/_list_filters.html
 #: biwak/templates/projects/all.html

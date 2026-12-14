@@ -75,7 +75,8 @@ From the events (`biwak/activity/`, `notifications.md`);
 - **The final state, counted by items** (decided 2026-12-14 by the
   user: one to-do moved twice read "Ada moved 2 to-dos" with a row per
   move): a merged entry has a row per item (`Entry.rows`; a project's
-  member, or the project's settings, for events without an item), at the
+  member, a move to another project, or the project itself, for events
+  without an item), at the
   place of its newest event, saying what the item's events did
   together (`feed.final_state()`): a move its last target (its
   source the first move's), assignments, removals and shares everybody
@@ -84,7 +85,24 @@ From the events (`biwak/activity/`, `notifications.md`);
   before the first change to after the last, to-dos added summed up,
   everything else the newest event. The line counts items ("Ada moved
   2 to-dos"), and an entry left with one item is no merged entry: its
-  one line in the final state, "Ada moved Pack to Shared". What the
+  one line in the final state, "Ada moved Pack to Shared". Events
+  without an item (decided 2026-12-14 by the user, verification round
+  30: their rows read "Untitled", bulk moves lost their counts) count
+  what they're about: "Ada added 2 people", "removed 2 people", the rows
+  naming each ("Someone" to readers who may not know them, as the single
+  line); a move's one line for all to-dos moved to another project
+  counts them, "Ada moved 3 to-dos", its rows "2 to-dos – to Inbox in
+  Shop" (the target only where the viewer may open it, else "to another
+  project"); projects merged into this one "merged 2 projects", each
+  row the project they came from. The project's own events (edited,
+  archived, created from a template …) are one row, the project's: no
+  merged entry. The rows say what the single line says beyond the item
+  (`_row.html` follows `_event.html`'s branches, `EveryActionRowTest`
+  renders a merged entry of every action): a visibility change
+  "visible to clients" or "hidden from clients", a check-in's people
+  asked added and removed, a public link's end date, a list merged
+  "into Shared" or "from Internal", a column move "to another group" or
+  "out of its group". What the
   viewer may see is decided per event as before (`attach()`): a target
   they don't see stays unnamed, an earlier one they would see isn't
   shown instead. Moves ending where they started are still hidden

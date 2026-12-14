@@ -5346,3 +5346,13 @@ says "nach", as the single line (5, no change).
 Also built meanwhile (2026-12-14, decided by the user): merged entries
 show a row per item in its final state, counted by items
 (`feed.final_state()`, `specs/feed.md`).
+
+Built (2026-12-14, `fix47-feed`): to fix 7 with decision 2, merged
+entries of events without an item count what they're about ("added 2
+people", "moved 3 to-dos", "merged 2 projects"), the rows naming each
+(the member, "Someone" where the viewer may not know them; a bulk
+move's count and target), the project's own events one row; rows say
+which way a visibility went and, as the single lines, a check-in's
+people asked, a public link's end, a list merge, "to another project",
+"to another group", "out of its group" (`EveryActionRowTest` renders a
+merged entry of every action).

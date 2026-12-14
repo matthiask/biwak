@@ -5,7 +5,8 @@ from zoneinfo import ZoneInfo
 
 import time_machine
 from django.db import connection
-from django.test import TestCase
+from django.template.loader import render_to_string
+from django.test import RequestFactory, TestCase
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from django.utils.html import strip_tags
@@ -19,8 +20,8 @@ from biwak.activity.operations import importing, record
 from biwak.formats import format_date
 from biwak.items import operations as ops
 from biwak.items.models import Item
-from biwak.projects.operations import archive_project
-from biwak.test_utils import person, project
+from biwak.projects.operations import add_member, archive_project, remove_member
+from biwak.test_utils import external, person, project
 
 
 NOW = dt.datetime(2026, 11, 20, 12, 0, tzinfo=dt.UTC)
@@ -167,10 +168,16 @@ class MergeTest(FeedBase):
         )
 
     def test_project_events_merge_per_project(self):
-        for _n in range(2):
-            record(actor=self.ada, action=Action.ADDED, project=self.project, name="X")
+        for user in [self.bob, self.cleo]:
+            record(
+                actor=self.ada,
+                action=Action.ADDED,
+                project=self.project,
+                user=user.pk,
+                name=user.full_name,
+            )
         (entry,) = self.entries()
-        self.assertEqual(entry.what, "2 items")
+        self.assertEqual(entry.what, "2 people")
         self.assertEqual(entry.where, "Website")
 
 
@@ -1777,6 +1784,234 @@ class FinalStateTest(FeedBase):
         (entry,) = self.entries()
         self.assertEqual((entry.count, entry.what), (2, "2 to-dos"))
         self.assertEqual([row.item for row in entry.rows], [self.todo, second])
+
+
+@time_machine.travel(NOW, tick=False)
+class RowsWithoutItemTest(FeedBase):
+    """Merged entries of events without an item say what and how many, the
+    rows name each (decided 2026-12-14 by the user, verification round 30:
+    they read "Untitled")"""
+
+    def setUp(self):
+        super().setUp()
+        # Another agency's: an external of the first doesn't know them
+        # once they're out of the project
+        self.eve = external("Eve", organization_name="Other Agency")
+        self.finn = external("Finn", organization_name="Other Agency")
+        self.pia = external("Pia")
+        self.project.memberships.create(user=self.pia)
+
+    def rows(self, user, url="/feed/"):
+        self.client.force_login(user)
+        html = self.client.get(url).content.decode()
+        if 'class="list-unstyled wb-feed-rows">' not in html:
+            return None
+        rows = html.split('class="list-unstyled wb-feed-rows">', 1)[1].split("</ul>")
+        return [
+            " ".join(re.sub(r"<[^>]+>", " ", row).split())
+            for row in rows[0].split("</li>")[:-1]
+        ]
+
+    def test_people_added(self):
+        add_member(self.project, self.eve, actor=self.ada)
+        add_member(self.project, self.finn, actor=self.ada)
+        self.client.force_login(self.ada)
+        self.assertIn("Ada added 2 people", page_text(self.client.get("/feed/")))
+        self.assertEqual(self.rows(self.ada), ["Finn", "Eve"])
+
+    def test_people_removed_named_where_the_viewer_may_know_them(self):
+        for user in [self.eve, self.finn]:
+            self.project.memberships.create(user=user)
+        remove_member(self.project, self.eve, actor=self.ada)
+        remove_member(self.project, self.finn, actor=self.ada)
+        self.client.force_login(self.ada)
+        self.assertIn("Ada removed 2 people", page_text(self.client.get("/feed/")))
+        self.assertEqual(self.rows(self.ada), ["Finn", "Eve"])
+        # An external doesn't learn about people removed (round 5)
+        self.assertEqual(self.rows(self.pia), ["Someone", "Someone"])
+        self.assertNotRegex(page_text(self.client.get("/feed/")), r"\bEve\b")
+
+    def test_to_dos_moved_to_another_project(self):
+        other = project("Shop", members=[self.ada])
+        inbox = ops.create_list(project=other, title="Inbox", creator=self.ada)
+        todos = self.todos(self.shared, 3)
+        ops.move_todos_to(todos[:2], todolist=inbox, actor=self.ada)
+        ops.move_todos_to(todos[2:], todolist=inbox, actor=self.ada)
+        url = f"/projects/{self.project.pk}/feed/"
+        self.client.force_login(self.ada)
+        self.assertIn("Ada moved 3 to-dos", page_text(self.client.get(url)))
+        self.assertEqual(
+            self.rows(self.ada, url),
+            ["1 to-do to Inbox in Shop", "2 to-dos to Inbox in Shop"],
+        )
+        # The target only where the viewer may open it
+        self.assertEqual(
+            self.rows(self.pia, url),
+            ["1 to-do to another project", "2 to-dos to another project"],
+        )
+
+    def test_visibility_changes_say_which_way(self):
+        plans = ops.create_list(project=self.project, title="Plans", creator=self.ada)
+        drafts = ops.create_list(
+            project=self.project, title="Drafts", creator=self.ada, visible=True
+        )
+        Event.objects.all().delete()
+        ops.set_visibility(plans, visible=True, actor=self.ada)
+        ops.set_visibility(drafts, visible=False, actor=self.ada)
+        self.client.force_login(self.ada)
+        self.assertIn(
+            "Ada changed the visibility of 2 lists",
+            page_text(self.client.get("/feed/")),
+        )
+        self.assertEqual(
+            self.rows(self.ada),
+            ["Drafts hidden from clients", "Plans visible to clients"],
+        )
+
+
+class EveryActionRowTest(FeedBase):
+    """A merged entry of every action: its rows say their item, a person
+    or how many, never "Untitled" (verification round 30: rows copy
+    activity/_event.html's branches, a new action needs its row too)"""
+
+    def entry_html(self, events, user):
+        events = list(Event.objects.filter(pk__in=[e.pk for e in events]))
+        events.sort(key=lambda e: -e.pk)
+        feed.attach(events, user)
+        request = RequestFactory().get("/feed/")
+        request.user = user
+        entry = feed.Entry(events)
+        self.assertTrue(entry.is_merged)
+        html = render_to_string(
+            "activity/_entries.html",
+            {"days": [(NOW.date(), "", [entry])]},
+            request=request,
+        )
+        return " ".join(strip_tags(html).split())
+
+    def test_no_row_is_untitled(self):
+        other = project("Shop", members=[self.ada])
+        inbox = ops.create_list(project=other, title="Inbox", creator=self.ada)
+        second = ops.create_todo(
+            todolist=self.shared, title="Second point", creator=self.ada
+        )
+        Event.objects.all().delete()
+        todos = [self.todo, second]
+        lists = [self.shared, self.internal]
+        data = {
+            Action.ASSIGNED: {"assignees": [self.bob.pk]},
+            Action.UNASSIGNED: {"assignees": [self.bob.pk]},
+            Action.SHARED: {"people": [self.bob.pk]},
+            Action.SHARED_PUBLICLY: {"expires_at": NOW.isoformat()},
+            Action.REACTED: {"content": "+1"},
+            Action.MOVED: {"to": inbox.title, "to_id": inbox.pk},
+            Action.VISIBILITY_CHANGED: {"visible": True},
+            Action.ADDED_TODOS: {"todos": 2},
+        }
+        # What happens to lists, and without any item, as recorded (the
+        # project's own events are one row, no merged entry: ``_row_key()``)
+        on_lists = {Action.MERGED, Action.VISIBILITY_CHANGED, Action.ADDED_TODOS}
+        without_item = {
+            Action.MOVED: {
+                "todos": 2,
+                "to": inbox.title,
+                "to_id": inbox.pk,
+                "to_project": other.name,
+                "to_project_id": other.pk,
+            },
+            Action.MERGED: {
+                "from_project": other.name,
+                "from_project_id": other.pk,
+                "to_project": self.project.name,
+                "to_project_id": self.project.pk,
+            },
+        }
+        # The project's own: no item
+        projects = {
+            Action.EDITED_PROJECT,
+            Action.JOINED,
+            Action.LEFT,
+            Action.ADDED,
+            Action.REMOVED,
+        }
+        cases = []
+        for action in sorted(set(Action) - projects):
+            items = lists if action in on_lists else todos
+            extra = data.get(action, {})
+            if action == Action.MERGED:
+                extra = {
+                    "from_list": self.internal.title,
+                    "from_list_id": self.internal.pk,
+                    "to_list": self.shared.title,
+                    "to_list_id": self.shared.pk,
+                }
+            cases.append((
+                action,
+                [
+                    {"item": item, "data": {"title": item.title, **extra}}
+                    for item in items
+                ],
+            ))
+        for action, extra in without_item.items():
+            cases.append((action, [{"item": None, "data": extra}] * 2))
+        # People added to and removed from the project
+        for action in [Action.ADDED, Action.REMOVED]:
+            cases.append((
+                action,
+                [
+                    {"item": None, "data": {"user": user.pk, "name": user.full_name}}
+                    for user in [self.bob, self.cleo]
+                ],
+            ))
+        cases.extend([
+            # A to-do moved to another project, its trace in the one it left
+            (
+                Action.MOVED,
+                [
+                    {
+                        "item": None,
+                        "data": {
+                            "title": todo.title,
+                            "kind": "todo",
+                            "to_project": other.name,
+                            "to_project_id": other.pk,
+                        },
+                    }
+                    for todo in todos
+                ],
+            ),
+            # A check-in's people asked
+            (
+                Action.EDITED,
+                [
+                    {
+                        "item": todo,
+                        "data": {
+                            "title": todo.title,
+                            "people": [self.bob.pk],
+                            "people_was": [],
+                        },
+                    }
+                    for todo in todos
+                ],
+            ),
+        ])
+        for action, rows in cases:
+            events = [
+                Event.objects.create(
+                    actor=self.ada,
+                    action=action,
+                    project=self.project,
+                    item=row["item"],
+                    data=row["data"],
+                )
+                for row in rows
+            ]
+            with self.subTest(action=action, data=rows[0]["data"]):
+                text = self.entry_html(events, self.ada)
+                self.assertNotIn("Untitled", text)
+                self.assertNotIn("1 item", text)
+                self.assertNotIn("2 items", text)
 
 
 class PageEdgeTest(FeedBase):
