@@ -206,7 +206,8 @@ From the events (`biwak/activity/`, `notifications.md`);
     2026-12-13 by the user, second pass: a face, not a speech bubble
     where the others have the actor's avatar).
   - The body in a fixed order: the project (small, muted, its color's
-    dot; not in a project's activity), the line "Ada completed Pack"
+    dot, linked to the project, quiet until hovered, for every kind of
+    entry: decided 2026-12-14 by the user; not in a project's activity), the line "Ada completed Pack"
     as one unit, then the excerpt, a merged entry's rows or a
     conversation's comments, all at the body's left edge. The line is
     the entry's strongest (decided 2026-12-13 by the user, second pass:

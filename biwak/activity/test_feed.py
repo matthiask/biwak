@@ -17,6 +17,7 @@ from biwak.activity import feed
 from biwak.activity.mails import describe
 from biwak.activity.models import Action, Event
 from biwak.activity.operations import importing, record
+from biwak.bookmarks.operations import add_bookmark
 from biwak.formats import format_date
 from biwak.items import operations as ops
 from biwak.items.models import Item
@@ -901,6 +902,38 @@ class FeedViewsTest(FeedBase):
         self.assertContains(response, "Website")
         self.assertContains(response, "Today")
         self.assertContains(response, "Bob")
+
+    def test_the_project_is_a_link(self):
+        """Above every entry, not in a project's own activity (decided
+        2026-12-14 by the user); a client sees entries, and so the links,
+        only of projects they can open"""
+        other = project("Shop", members=[self.ada])
+        shop = ops.create_list(project=other, title="Inbox", creator=self.ada)
+        ops.create_todo(todolist=shop, title="Elsewhere", creator=self.ada)
+        ops.add_comment(self.todo, author=self.bob, content="One")
+        ops.add_comment(self.todo, author=self.ada, content="Two")
+        ops.complete(self.todo, actor=self.ada)
+
+        def links(user, url):
+            self.client.force_login(user)
+            html = self.client.get(url).content.decode()
+            return [
+                re.search(r'href="([^"]+)"', label)[1]
+                for label in html.split('class="wb-feed-project">')[1:]
+            ]
+
+        website = self.project.get_absolute_url()
+        self.assertEqual(
+            sorted(set(links(self.ada, "/feed/"))),
+            sorted([website, other.get_absolute_url()]),
+        )
+        # Conversations' and single events' alike
+        self.assertEqual(links(self.cleo, "/feed/"), [website, website])
+        # Home's recent updates, from the bookmarked projects
+        add_bookmark(self.cleo, project=self.project)
+        self.assertEqual(links(self.cleo, "/"), [website, website])
+        self.assertEqual(links(self.cleo, f"/people/{self.ada.pk}/"), [website] * 2)
+        self.assertEqual(links(self.ada, f"/projects/{self.project.pk}/feed/"), [])
 
     def test_mentions_in_where_and_to(self):
         """Lists' titles with mentions show them as @Name, not the syntax"""

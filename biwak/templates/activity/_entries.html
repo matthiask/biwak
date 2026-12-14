@@ -39,8 +39,12 @@
                 {% avatar event.actor "md" %}
               {% endif %}
             </div>
+            {# The project, linked (decided 2026-12-14 by the user): the viewer sees its entries, so they may open it #}
             {% if not project %}<div class="wb-feed-project">
-                {% project_dot event.project %}{{ event.project }}
+                <a
+                  class="wb-feed-project-link"
+                  href="{{ event.project.get_absolute_url }}"
+                >{% project_dot event.project %}{{ event.project }}</a>
               </div>{% endif %}
             <div class="wb-feed-body">
               {% if entry.is_conversation %}
