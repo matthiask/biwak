@@ -93,7 +93,10 @@ list's page (list and board).
   project. Completed to-dos can be assigned, as on their page.
 - **One operation per to-do** (`ops.assign_todos()`: per to-do
   `unassign()` with "Instead of", and `assign()`; an event each, the
-  same permission checks). **All or nothing:** what can't be changed is
+  same permission checks; all removals first, then the assignments, so
+  each merges in the feed, "Ada removed people from 3 to-dos" and "Ada
+  took on 3 to-dos", decided 2026-12-14 by the user, verification round
+  31: two lines per to-do before). **All or nothing:** what can't be changed is
   what the person doesn't see (anymore): trashed, made internal, not a
   to-do. Then nothing changes and the modal says "2 of the selected
   to-dos can't be changed by you: they were trashed or you can't see
@@ -225,7 +228,10 @@ across projects, told once about dates, moving telling nobody.
   don't: "moved 23 to-dos to Plans in Website", the list linked, each
   named only to readers who may see it now (`feed.add_target_lists()`,
   `feed.add_projects()`), else "moved 23 to-dos to Website" or "… to
-  another project". Into or out of archived projects and templates is
+  another project". In the feed, to-dos which came back within the hour
+  (their moves hidden, `timeline.moved_back()`) leave the line as their
+  moves: it counts the others or goes (`feed.without_round_trips()`,
+  decided 2026-12-14 by the user, verification round 31). Into or out of archived projects and templates is
   refused, as for lists. The events of more than one to-do share a
   `batch`: the target list's watchers are told once, "Ada moved 23
   to-dos to Launch." (decided 2026-11-28, `notifications.md`, "Watching

@@ -172,6 +172,10 @@ twice shows where it went in the end, a to-do assigned to two people
 names both. People added to a project are one entry too, "Ada added 2
 people", with their names below it; to-dos moved to another project
 are counted, "Ada moved 3 to-dos", each move below it with where to.
+What a person undoes within an hour isn't shown: a to-do completed and
+reopened, moved somewhere and back, a list shown to clients and made
+internal again. A to-do moved to another project and on there says
+both, "Ada moved Open point from Website to Doing".
 
 ## The lantern
 

@@ -1505,8 +1505,9 @@ def assignable_to_all_or_assigned(items, by=None):
 def assign_todos(items, users, *, actor, replace=False):
     """ "Assign…" for several to-dos (specs/handover.md): adds ``users`` to
     each to-do, or with ``replace`` makes them its only assignees (those
-    taken out are recorded, nobody is told). One ``assign()`` and
-    ``unassign()`` per to-do, so an event each; a new assignee is told
+    taken out are recorded, nobody is told). One ``unassign()`` per
+    to-do, all of them first, then one ``assign()`` each, so an event each,
+    which merge in the feed; a new assignee is told
     once for all of them (their events share a ``batch``). All or nothing:
     ``AssignRefused`` when somebody can't be assigned to one of them.
     Returns ``{item: [newly assigned]}``."""
@@ -1547,22 +1548,25 @@ def assign_todos(items, users, *, actor, replace=False):
     batch = uuid.uuid4().hex if len(items) > 1 else None
     done = {}
     keep = {user.pk for user in users}
+    removed = {}
+    # All removals first, then the assignments: each merges in the feed
+    # ("Ada removed people from 3 to-dos", "Ada took on 3 to-dos"; decided
+    # 2026-12-14 by the user, verification round 31)
+    for item in items if replace else ():
+        # Those the actor may not know stay (``unknown_to()``)
+        hidden = set(unknown_to(actor, item.project, item.todo.assignees.all()))
+        removed[item] = unassign(
+            item,
+            [
+                u
+                for u in item.todo.assignees.all()
+                if u.pk not in keep and u not in hidden
+            ],
+            actor=actor,
+        )
     for item in items:
-        removed = []
-        if replace:
-            # Those the actor may not know stay (``unknown_to()``)
-            hidden = set(unknown_to(actor, item.project, item.todo.assignees.all()))
-            removed = unassign(
-                item,
-                [
-                    u
-                    for u in item.todo.assignees.all()
-                    if u.pk not in keep and u not in hidden
-                ],
-                actor=actor,
-            )
         done[item] = assign(item, users, actor=actor, batch=batch)
-        if removed or done[item]:
+        if removed.get(item) or done[item]:
             # Reading by acting, like "Due date…" (specs/lantern.md)
             read_by_acting(actor, item)
     return done

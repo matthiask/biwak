@@ -731,7 +731,11 @@ def _row_key(event):
     """What a merged entry's row is about: the item, a project's member, a
     move to another project (to-dos, or an item: the trace in the one they
     left) or a project merged into this one each a row of its own, the
-    project itself (its settings, archiving it and so on)"""
+    project itself (its settings, archiving it and so on); a list merged
+    into another, each merge (two lists merged into the same one within
+    the hour both, found 2026-12-14, verification round 31)"""
+    if event.action == Action.MERGED and event.item_id is not None:
+        return ("merge", event.pk)
     if event.item_id is not None:
         return ("item", event.item_id)
     if event.action in {Action.ADDED, Action.REMOVED} and event.data.get("user"):
@@ -775,14 +779,15 @@ PEOPLE_KEYS = {
 def final_state(events):
     """One event saying what the ``events`` (of one item in one entry,
     newest first) did together (decided 2026-12-14 by the user): the newest,
-    a move's target the last one's and its source the first one's;
+    a move's target the last one's and its source project the first move
+    to another project's, also one ``moved_back()`` hid (``moved_from``);
     assignments, removals and shares naming everybody once, oldest first;
     a check-in's people asked from before the first change to after the
     last; to-dos added summed up. A copy where it differs from the newest,
     with what ``attach()`` added for the viewer, so it says nothing the
     events wouldn't."""
     latest = events[0]
-    if len(events) == 1:
+    if len(events) == 1 and not getattr(latest, "moved_from", None):
         return latest
     oldest = events[-1]
     row = copy.copy(latest)
@@ -799,9 +804,19 @@ def final_state(events):
         row.assignee_names = list(row.assignee_links.values())
         row.is_self_assigned = is_self_assigned(row)
     elif latest.action == Action.MOVED:
-        row.source_project = getattr(oldest, "source_project", "")
-        if "from_project_id" in oldest.data:
-            row.data["from_project_id"] = oldest.data["from_project_id"]
+        # From the first move to another project, also one ``moved_back()``
+        # hid (``timeline.moved_from()``), the target the last move's
+        # (decided 2026-12-14 by the user, verification round 31: "moved
+        # Open point from Website", the column it went on into lost)
+        across = [
+            move
+            for event in reversed(events)
+            for move in (getattr(event, "moved_from", None), event)
+            if move is not None and "from_project_id" in move.data
+        ]
+        row.source_project = getattr(across[0], "source_project", "") if across else ""
+        if across:
+            row.data["from_project_id"] = across[0].data["from_project_id"]
     elif latest.action == Action.EDITED:
         if all("people_was" in event.data for event in events):
             row.data["people_was"] = oldest.data["people_was"]
@@ -886,6 +901,7 @@ NET_CHANGES = {
     Action.MARKED_OBSOLETE,
     Action.REOPENED,
     Action.MOVED,
+    Action.VISIBILITY_CHANGED,
 }
 
 
@@ -925,9 +941,13 @@ def _edge(events, size):
 
 def _others(events):
     """The toggles and moves of the items of ``events`` between the first
-    and the last of them which aren't in ``events`` (a person's feed leaves
-    out the others'): another person's still breaks up what cancels out,
-    so a person's feed shows that person's events as the whole feed does"""
+    (less ``MERGE_WINDOW``) and the last of them which aren't in
+    ``events`` (a person's feed leaves out the others'): another person's
+    still breaks up what cancels out, so a person's feed shows that
+    person's events as the whole feed does; those out of clients' sight
+    are still part of their person's run (``timeline._runs()``), so a
+    client never sees a move or a switch staff see cancelled out (found
+    2026-12-14, verification round 31)"""
     changes = [e for e in events if e.action in NET_CHANGES and e.item_id]
     if not changes:
         return []
@@ -937,15 +957,108 @@ def _others(events):
         .filter(
             item__in={e.item_id for e in changes},
             action__in=NET_CHANGES,
-            created_at__range=(min(times), max(times)),
+            created_at__range=(min(times) - MERGE_WINDOW, max(times)),
         )
         .exclude(pk__in=[e.pk for e in changes])
-        .only("pk", "item_id", "actor_id", "action", "created_at", "data")
+        .only(
+            "pk",
+            "item_id",
+            "actor_id",
+            "action",
+            "created_at",
+            "data",
+            "is_client_visible",
+        )
     )
 
 
 # An assignment this close after its creation was made with it
 WITH_CREATION = dt.timedelta(minutes=1)
+
+
+def _is_trace(event):
+    """The line a project keeps for the to-dos moved out of it to another
+    project (``items.operations.move_todos_to()``)"""
+    return (
+        event.item_id is None
+        and event.action == Action.MOVED
+        and bool(event.data.get("todos"))
+    )
+
+
+def without_round_trips(events):
+    """``events`` without the projects' lines of to-dos moved to another
+    project whose moves ``timeline.moved_back()`` hides, as theirs
+    (decided 2026-12-14 by the user, verification round 31: "moved 1 to-do
+    to Inbox in Shop" after it came back); one of several back counts the
+    others ("moved 1 to-do", a copy). Each line's own moves are those of
+    its actor, between the same projects into the same list, recorded
+    with it (within ``WITH_CREATION``); the moves of their to-dos are read
+    for the line's days, so a project's own feed, without them, hides its
+    line too. Two queries, only for pages with such lines."""
+    from biwak.activity.timeline import moved_back
+
+    traces = [event for event in events if _is_trace(event)]
+    if not traces:
+        return events
+    near = Q()
+    for trace in traces:
+        near |= Q(
+            actor=trace.actor_id,
+            data__from_project_id=trace.project_id,
+            data__to_project_id=trace.data.get("to_project_id"),
+            data__to_id=trace.data.get("to_id"),
+            created_at__range=(
+                trace.created_at - WITH_CREATION,
+                trace.created_at + WITH_CREATION,
+            ),
+        )
+    fields = ("pk", "item_id", "actor_id", "action", "created_at", "data")
+    own = list(
+        Event.objects.filter(near, action=Action.MOVED, item__isnull=False).only(
+            *fields
+        )
+    )
+    if not own:
+        return events
+    days = [timezone.localtime(trace.created_at) for trace in traces]
+    start = min(days).replace(hour=0, minute=0, second=0, microsecond=0)
+    end = max(days).replace(hour=0, minute=0, second=0, microsecond=0)
+    hidden = moved_back(
+        list(
+            Event.objects.filter(
+                item__in={move.item_id for move in own},
+                action=Action.MOVED,
+                created_at__gte=start,
+                created_at__lt=end + dt.timedelta(days=1),
+            ).only(*fields)
+        ),
+        together=_together,
+    )
+    back = {}  # trace -> how many of its to-dos came back
+    for move in own:
+        if move.pk not in hidden:
+            continue
+        matching = [
+            trace
+            for trace in traces
+            if trace.actor_id == move.actor_id
+            and trace.project_id == move.data.get("from_project_id")
+            and trace.data.get("to_project_id") == move.data.get("to_project_id")
+            and trace.data.get("to_id") == move.data.get("to_id")
+        ]
+        if matching:
+            trace = min(matching, key=lambda t: abs(t.created_at - move.created_at))
+            back[trace] = back.get(trace, 0) + 1
+    result = []
+    for event in events:
+        if event not in back:
+            result.append(event)
+        elif (left := event.data["todos"] - back[event]) > 0:
+            others = copy.copy(event)
+            others.data = {**event.data, "todos": left}
+            result.append(others)
+    return result
 
 
 def _created_with(events):
@@ -1185,13 +1298,18 @@ def merge(events):
     day, become one entry. A person's completing and reopening an item
     back and forth (each within an hour of the one before, on the same
     day) shows as the net change (``timeline.cancelled()``)."""
-    from biwak.activity.timeline import cancelled, moved_back, who
+    from biwak.activity.timeline import cancelled, moved_back, moved_from, who
 
     others = _others(events)
     hidden = cancelled(events, together=_together, others=others) | moved_back(
         events, together=_together, others=others
     )
+    carried = moved_from(events, together=_together, others=others)
+    for event in events:
+        if event.pk in carried:
+            event.moved_from = carried[event.pk]
     events = [event for event in events if event.pk not in hidden]
+    events = without_round_trips(events)
     events = with_assignments(events)
     entries = []
     for event in conversations(events):

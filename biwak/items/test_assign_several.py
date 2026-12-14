@@ -11,7 +11,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from biwak.accounts.models import MailDelivery
-from biwak.activity import lantern
+from biwak.activity import feed, lantern
 from biwak.activity.mails import send_mails
 from biwak.activity.models import Action, Event, Notification
 from biwak.activity.operations import subscribe
@@ -90,6 +90,27 @@ class AssignTodosTest(TestCase):
             Notification.objects.filter(
                 user=self.dan, event__action=Action.UNASSIGNED
             ).exists()
+        )
+
+    def test_replace_records_the_removals_first(self):
+        # So each merges in the feed: two lines, not two per to-do
+        # (decided 2026-12-14 by the user, verification round 31)
+        ops.assign(self.photos, [self.dan], actor=self.ada)
+        Event.objects.all().delete()
+        self.assign([self.copy, self.photos], [self.bob], replace=True)
+        self.assertEqual(
+            list(
+                Event.objects.order_by("created_at", "pk").values_list(
+                    "action", flat=True
+                )
+            ),
+            [Action.UNASSIGNED] * 2 + [Action.ASSIGNED] * 2,
+        )
+        events = list(feed.feed_events(self.ada))
+        feed.attach(events, self.ada)
+        self.assertEqual(
+            [(e.latest.action, e.count) for e in feed.merge(events)],
+            [(Action.ASSIGNED, 2), (Action.UNASSIGNED, 2)],
         )
 
     def test_one_to_do_is_no_batch(self):

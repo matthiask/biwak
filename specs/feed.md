@@ -85,9 +85,18 @@ From the events (`biwak/activity/`, `notifications.md`);
   without an item), at the
   place of its newest event, saying what the item's events did
   together (`feed.final_state()`): a move its last target (its
-  source the first move's), assignments, removals and shares everybody
+  source project the first move to another project's: moved to another
+  project and on into a column or list there within the hour reads "Ada
+  moved Open point from Website to Doing", also when `moved_back()`
+  hides the move to the other project, `timeline.moved_from()`; each
+  named only where the viewer may see it, so a client never reads more
+  than staff; decided 2026-12-14 by the user, verification round 31: it
+  read "from Website", the column lost), assignments, removals and shares everybody
   once, oldest first ("Pack – assigned to Bob, Dan", "taken on" only
-  where its actor alone is assigned), a check-in's people asked from
+  where its actor alone is assigned; merged removals of assignees
+  "Ada removed people from 2 to-dos", decided 2026-12-14 by the user,
+  verification round 31: "removed 2 to-dos" read as if the to-dos
+  went), a check-in's people asked from
   before the first change to after the last, to-dos added summed up,
   everything else the newest event. The line counts items ("Ada moved
   2 to-dos"), and an entry left with one item is no merged entry: its
@@ -99,7 +108,10 @@ From the events (`biwak/activity/`, `notifications.md`);
   line); a move's one line for all to-dos moved to another project
   counts them, "Ada moved 3 to-dos", its rows "2 to-dos – to Inbox in
   Shop" (the target only where the viewer may open it, else "to another
-  project"); projects merged into this one "merged 2 projects", each
+  project"; to-dos moved back within the hour, their moves hidden, are
+  out of it too, the line gone when none is left,
+  `feed.without_round_trips()`, decided 2026-12-14 by the user,
+  verification round 31); projects merged into this one "merged 2 projects", each
   row the project they came from. The project's own events (edited,
   archived, created from a template …) are one row, the project's: no
   merged entry. The rows say what the single line says beyond the item
@@ -107,7 +119,11 @@ From the events (`biwak/activity/`, `notifications.md`);
   renders a merged entry of every action): a visibility change
   "visible to clients" or "hidden from clients", a check-in's people
   asked added and removed, a public link's end date, a list merged
-  "into Shared" or "from Internal", a column move "to another group" or
+  "into Shared" or "from Internal" (each merge a row of its own: two
+  lists merged into the same one within the hour read "Ada merged 2
+  lists", "Shared – from Plans", "Shared – from Drafts"; found
+  2026-12-14, verification round 31: the later merge alone showed), a
+  column move "to another group" or
   "out of its group". What the
   viewer may see is decided per event as before (`attach()`): a target
   they don't see stays unnamed, an earlier one they would see isn't
@@ -355,7 +371,17 @@ Decisions (2026-11-20 unless dated):
   (`timeline.moved_back()`, from the moves' `group_was` and `to_was`; a
   move into another list ends the column moves before it, see
   `timeline.md`; older moves without them show as they are;
-  the feed and the timeline only, not the lantern and mails). Another
+  the feed and the timeline only, not the lantern and mails). Switching
+  the visibility too (decided 2026-12-14 by the user, verification round
+  31): a person's consecutive switches of an item are the last one, or
+  nothing when it's back as it was (visible, internal and visible again;
+  `timeline.NET_TOGGLES`, the lantern and mails too). What a client
+  doesn't see still counts (found 2026-12-14, verification round 31: a
+  to-do moved into an internal list and back showed the client "moved …
+  to Shared", staff nothing): the same person's moves and switches out
+  of clients' sight are part of their run (`timeline._runs()`, read by
+  `feed._others()` from an hour before the page's first one), so a
+  client never sees one staff see cancelled out. Another
   person's completing, reopening or move breaks it up in the activity
   filtered by a person (and their page's entries) too, where that
   person's events are left out (`feed._others()`, 2026-11-22): it shows

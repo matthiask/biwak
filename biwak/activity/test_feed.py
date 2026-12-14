@@ -1702,6 +1702,25 @@ class ToggleNetTest(FeedBase):
         self.assertEqual(text.count("completed Open point"), 1)
         self.assertNotIn("reopened Open point", text)
 
+    def test_visibility_back_and_forth_shows_nothing(self):
+        # Visible, internal and visible again within the hour nets out
+        # like completing and reopening, for clients too, who don't see
+        # the switch to internal (decided 2026-12-14 by the user,
+        # verification round 31)
+        ops.set_visibility(self.shared, visible=False, actor=self.ada)
+        ops.set_visibility(self.shared, visible=True, actor=self.ada)
+        for user in [self.ada, self.cleo]:
+            with self.subTest(user=user):
+                self.client.force_login(user)
+                text = page_text(self.client.get("/feed/"))
+                self.assertNotIn("Shared", text.split(" Filter ", 1)[-1])
+        # Internal in the end: the last switch
+        ops.set_visibility(self.shared, visible=False, actor=self.ada)
+        self.client.force_login(self.ada)
+        text = page_text(self.client.get("/feed/"))
+        self.assertEqual(text.count("Shared"), 1)
+        self.assertIn("Ada hid Shared from clients", text)
+
     def test_other_events_in_between_dont_break_it_up(self):
         ops.complete(self.todo, actor=self.ada)
         ops.add_comment(self.todo, author=self.bob, content="Really?")
@@ -1819,6 +1838,35 @@ class MoveBackTest(FeedBase):
         self.assertEqual(
             self.shown(), [(Action.MOVED, "Plans"), (Action.COMMENTED, None)]
         )
+
+    def test_into_an_internal_list_and_back_shows_clients_nothing_either(self):
+        # The move into the internal list isn't the client's, but it's
+        # still Ada's: staff see nothing, so the client neither (found
+        # 2026-12-14, verification round 31: "moved Open point to Shared")
+        ops.move_todo(self.todo, todolist=self.internal, actor=self.ada)
+        ops.move_todo(self.todo, todolist=self.shared, actor=self.ada)
+        for user in [self.ada, self.cleo]:
+            with self.subTest(user=user):
+                self.client.force_login(user)
+                for url in ["/feed/", f"/feed/?person={self.ada.pk}"]:
+                    text = page_text(self.client.get(url))
+                    self.assertNotIn("moved Open point", text)
+
+    def test_out_of_the_clients_sight_and_on_into_another_list(self):
+        # Through the internal list into another visible one: the last
+        # move, as staff see it
+        plans = ops.create_list(
+            project=self.project, title="Plans", creator=self.ada, visible=True
+        )
+        Event.objects.all().delete()
+        ops.move_todo(self.todo, todolist=self.internal, actor=self.ada)
+        ops.move_todo(self.todo, todolist=plans, actor=self.ada)
+        for user in [self.ada, self.cleo]:
+            with self.subTest(user=user):
+                self.client.force_login(user)
+                text = page_text(self.client.get("/feed/"))
+                self.assertEqual(text.count("moved Open point"), 1)
+                self.assertIn("Ada moved Open point to Plans", text)
 
     def test_someone_else_moving_it_back_shows(self):
         plans = ops.create_list(project=self.project, title="Plans", creator=self.ada)
@@ -2052,6 +2100,37 @@ class FinalStateTest(FeedBase):
             ["Open point assigned to Ada , Bob", "Second point taken on"],
         )
 
+    def test_removals_say_people_were_removed(self):
+        # "Ada removed 2 to-dos in Shared" read as if the to-dos went
+        # (decided 2026-12-14 by the user, verification round 31)
+        second = ops.create_todo(
+            todolist=self.shared, title="Second point", creator=self.ada
+        )
+        for todo in [self.todo, second]:
+            ops.assign(todo, [self.bob], actor=self.ada)
+        Event.objects.all().delete()
+        for todo in [self.todo, second]:
+            ops.unassign(todo, [self.bob], actor=self.ada)
+        self.client.force_login(self.ada)
+        text = page_text(self.client.get("/feed/"))
+        self.assertIn("Ada removed people from 2 to-dos in Shared", text)
+        self.assertEqual(
+            self.rows(self.ada), ["Second point removed Bob", "Open point removed Bob"]
+        )
+
+    def test_two_lists_merged_into_one(self):
+        # A row for each merge, not the later one alone (found 2026-12-14,
+        # verification round 31); the lists merged in are in the trash
+        ops.merge_list(self.plans, into=self.shared, actor=self.ada)
+        ops.merge_list(self.drafts, into=self.shared, actor=self.ada)
+        (entry,) = self.entries()
+        self.assertEqual(entry.what, "2 lists")
+        self.client.force_login(self.ada)
+        self.assertIn("Ada merged 2 lists", page_text(self.client.get("/feed/")))
+        self.assertEqual(
+            self.rows(self.ada), ["Shared from Drafts", "Shared from Plans"]
+        )
+
     def test_edits_of_one_item_count_once(self):
         second = ops.create_todo(
             todolist=self.shared, title="Second point", creator=self.ada
@@ -2063,6 +2142,110 @@ class FinalStateTest(FeedBase):
         (entry,) = self.entries()
         self.assertEqual((entry.count, entry.what), (2, "2 to-dos"))
         self.assertEqual([row.item for row in entry.rows], [self.todo, second])
+
+
+class MovedAcrossThenOnTest(FeedBase):
+    """Moved to another project and then on there within the hour: the
+    line keeps the first move's source project and says the final target
+    (decided 2026-12-14 by the user, verification round 31: it read "moved
+    Open point from Website", the column lost)"""
+
+    def setUp(self):
+        super().setUp()
+        self.shop = project("Shop", members=[self.ada, self.cleo])
+        self.inbox = ops.create_list(
+            project=self.shop, title="Inbox", creator=self.ada, visible=True
+        )
+        self.later = ops.create_list(
+            project=self.shop, title="Later", creator=self.ada, visible=True
+        )
+        self.doing = ops.create_group(todolist=self.inbox.todolist, title="Doing")
+        Event.objects.all().delete()
+
+    def text(self, user, url=None):
+        # Shop's feed: in the whole one the trace left in Website (staff
+        # only) is between the moves, which then don't merge
+        self.client.force_login(user)
+        return page_text(self.client.get(url or f"/projects/{self.shop.pk}/feed/"))
+
+    def test_then_into_a_column(self):
+        ops.move_todos_to([self.todo], todolist=self.inbox, actor=self.ada)
+        ops.move_todo(self.todo, todolist=self.inbox, group=self.doing, actor=self.ada)
+        for user in [self.ada, self.cleo]:
+            with self.subTest(user=user):
+                text = self.text(user)
+                self.assertIn("Ada moved Open point from Website to Doing", text)
+                self.assertEqual(text.count("moved Open point"), 1)
+        # Clients see no trace, so the whole feed merges them too
+        self.assertIn(
+            "Ada moved Open point from Website to Doing", self.text(self.cleo, "/feed/")
+        )
+
+    def test_then_into_another_list(self):
+        # The move to another project is hidden (``moved_back()``: the last
+        # move into another list is the net change), its source isn't
+        ops.move_todos_to([self.todo], todolist=self.inbox, actor=self.ada)
+        ops.move_todo(self.todo, todolist=self.later, actor=self.ada)
+        for user in [self.ada, self.cleo]:
+            with self.subTest(user=user):
+                self.assertIn(
+                    "Ada moved Open point from Website to Later", self.text(user)
+                )
+
+    def test_the_source_only_where_the_viewer_may_open_it(self):
+        # Cleo left Website: the column alone, as staff's line without it
+        ops.move_todos_to([self.todo], todolist=self.inbox, actor=self.ada)
+        ops.move_todo(self.todo, todolist=self.inbox, group=self.doing, actor=self.ada)
+        Membership.objects.filter(project=self.project, user=self.cleo).delete()
+        text = self.text(self.cleo)
+        self.assertIn("Ada moved Open point to Doing", text)
+        self.assertNotIn("Website", text.split("Filter", 1)[-1])
+
+    def test_there_and_back_leaves_no_trace(self):
+        # The to-do's moves are hidden, so are the lines the projects keep
+        # (decided 2026-12-14 by the user, verification round 31: "moved 1
+        # to-do to Inbox in Shop")
+        ops.move_todos_to([self.todo], todolist=self.inbox, actor=self.ada)
+        ops.move_todos_to([self.todo], todolist=self.shared, actor=self.ada)
+        for url in ["/feed/", f"/projects/{self.project.pk}/feed/"]:
+            with self.subTest(url=url):
+                self.assertNotIn(
+                    "moved", self.text(self.ada, url).split(" Filter ")[-1]
+                )
+
+    def test_some_back_count_the_others(self):
+        second = ops.create_todo(
+            todolist=self.shared, title="Second point", creator=self.ada
+        )
+        Event.objects.all().delete()
+        ops.move_todos_to([self.todo, second], todolist=self.inbox, actor=self.ada)
+        ops.move_todos_to([self.todo], todolist=self.shared, actor=self.ada)
+        text = self.text(self.ada, "/feed/").split(" Filter ")[-1]
+        self.assertIn("Ada moved 1 to-do to Inbox in Shop", text)
+        self.assertIn("Ada moved Second point from Website to Shop", text)
+        self.assertEqual(text.count("moved"), 2)
+
+    def test_merged_rows(self):
+        second = ops.create_todo(
+            todolist=self.shared, title="Second point", creator=self.ada
+        )
+        Event.objects.all().delete()
+        ops.move_todos_to([self.todo, second], todolist=self.inbox, actor=self.ada)
+        ops.move_todo(self.todo, todolist=self.inbox, group=self.doing, actor=self.ada)
+        self.client.force_login(self.ada)
+        url = f"/projects/{self.shop.pk}/feed/"
+        html = self.client.get(url).content.decode()
+        rows = html.split('class="list-unstyled wb-feed-rows">', 1)[1].split("</ul>")
+        self.assertEqual(
+            [
+                " ".join(re.sub(r"<[^>]+>", " ", row).split())
+                for row in rows[0].split("</li>")[:-1]
+            ],
+            [
+                "Open point from Website to Doing",
+                "Second point from Website to Shop",
+            ],
+        )
 
 
 @time_machine.travel(NOW, tick=False)

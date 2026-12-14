@@ -68,7 +68,8 @@
   {% endif %}
 {% elif event.action == "unassigned" %}
   {% if what %}
-    {% blocktranslate %}removed {{ what }}{% endblocktranslate %}
+    {# The rows name them (decided 2026-12-14 by the user, verification round 31: "removed 2 to-dos" read as if the to-dos went) #}
+    {% blocktranslate %}removed people from {{ what }}{% endblocktranslate %}
   {% elif names %}
     {% blocktranslate %}removed {{ names }} from {{ subject }}{% endblocktranslate %}
   {% else %}
@@ -149,7 +150,13 @@
   {% elif event.target_project %}
     {% blocktranslate with target=event.target_project %}moved {{ subject }} to {{ target }}{% endblocktranslate %}
   {% elif event.source_project %}
-    {% blocktranslate with source=event.source_project %}moved {{ subject }} from {{ source }}{% endblocktranslate %}
+    {# Moved on there within the hour (feed.final_state()): the column or list it ended up in, where the viewer sees it #}
+    {% capture as target %}{% include "activity/_move_on_target.html" %}{% endcapture %}
+    {% if target %}
+      {% blocktranslate with source=event.source_project %}moved {{ subject }} from {{ source }} to {{ target }}{% endblocktranslate %}
+    {% else %}
+      {% blocktranslate with source=event.source_project %}moved {{ subject }} from {{ source }}{% endblocktranslate %}
+    {% endif %}
   {% elif event.data.to_project %}
     {% blocktranslate %}moved {{ subject }} to another project{% endblocktranslate %}
   {% elif event.data.group and event.target_group %}
