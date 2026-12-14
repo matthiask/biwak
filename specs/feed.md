@@ -47,7 +47,14 @@ From the events (`biwak/activity/`, `notifications.md`);
   reads "Ada created Pack". Merged, it's one of the
   created ones ("Ada created 5 to-dos"). The person filter and the
   action filter work on the events as before: filtered by "assigned",
-  the assignment shows alone. The project page's latest events do the
+  the assignment shows alone, and alone (there and on Home) it doesn't
+  name those taken off again within the minute either ("Ada assigned Dan
+  to Asked", `feed.assigned_ids()`, also for "took on"; decided
+  2026-12-14 by the user, verification round 32: "Ada assigned Bob, Dan
+  to Asked"). Everybody taken off, shown for a mention, it reads as the
+  creation, "Ada created Asked", which the mention would have been on
+  without the assignment (chosen 2026-12-14 while building it, to be
+  confirmed: "assigned someone" was wrong). The project page's latest events do the
   same (decided 2026-12-13 by the user, UI review: "Ada assigned Ada to
   …" under "Ada created …"), its 8 lines cut after joining: it reads on
   until 8 are left and down to the minute below the last, so no

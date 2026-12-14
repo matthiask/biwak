@@ -71,7 +71,9 @@ above it, the later days keep theirs.
    and not those taking me off again within the creation's minute
    (`taken_off`), which the lantern, mails and pushes drop too; a
    mention still shows them (decided 2026-12-14 by the user, verification
-   round 31).
+   round 31). Shown alone, an assignment doesn't name those taken off
+   ("Ada assigned Dan to Asked" on everybody's Home, `feed.md`; decided
+   2026-12-14 by the user, verification round 32).
    My own actions show too (context I contributed to). Clients
    by the feed's rules. Taken from the newest 50 lines after joining
    to-dos created and assigned, read like the project page's

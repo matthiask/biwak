@@ -366,6 +366,56 @@ class UpdatesTest(HomeTestCase):
         self.assertNotIn("Gone", found)
         self.assertIn("Asked", found)
 
+    def test_an_assignment_alone_leaves_out_those_taken_off(self):
+        """An assignment without its creation (Home, the activity filtered)
+        doesn't name those taken off again within the creation's minute;
+        the mention still brings it to them (decided 2026-12-14 by the
+        user, verification round 32: "Ada assigned Bob, Dan to Asked")"""
+        dan = person("Dan")
+        other = project("Other", members=[self.ada, self.bob, dan])
+        other_list = ops.create_list(project=other, title="L", creator=self.ada)
+        asked = ops.create_todo(
+            todolist=other_list,
+            title="Asked",
+            notes=f"Ask {mentions.syntax(self.bob)}",
+            creator=self.ada,
+            assignees=[self.bob, dan],
+        )
+        ops.unassign(asked, [self.bob], actor=self.ada)
+
+        def text(html):
+            return " ".join(re.sub(r"<[^>]+>", " ", html).split())
+
+        for user in [dan, self.bob]:
+            with self.subTest(user=user):
+                updates = text(self.section(user, "updates"))
+                self.assertIn("Ada assigned Dan to Asked", updates)
+                self.assertNotIn("Bob", updates)
+        filtered = text(
+            self.get(self.ada, "/feed/", action="assigned").content.decode()
+        )
+        self.assertIn("Ada assigned Dan to Asked", filtered)
+        self.assertNotIn("Bob, Dan", filtered)
+
+    def test_an_assignment_alone_of_nobody_left(self):
+        """Everybody taken off again: the line of the creation it was made
+        with, which the mention would have been on"""
+        other = project("Other", members=[self.ada, self.bob])
+        other_list = ops.create_list(project=other, title="L", creator=self.ada)
+        asked = ops.create_todo(
+            todolist=other_list,
+            title="Asked",
+            notes=f"Ask {mentions.syntax(self.bob)}",
+            creator=self.ada,
+            assignees=[self.bob],
+        )
+        ops.unassign(asked, [self.bob], actor=self.ada)
+        updates = " ".join(
+            re.sub(r"<[^>]+>", " ", self.section(self.bob, "updates")).split()
+        )
+        self.assertIn("Ada created Asked", updates)
+        self.assertNotIn("assigned", updates)
+
     def test_only_the_last_week(self):
         self.todo("Old job", assignees=[self.bob])
         Event.objects.update(created_at=timezone.now() - dt.timedelta(days=8))

@@ -38,7 +38,9 @@
     {% endif %}
   {% endif %}
 {% elif event.action == "assigned" %}
-  {% if event.is_self_assigned %}
+  {% if event.nobody_left %}
+    {# Everybody taken off again (feed.assigned_ids()): nothing beyond the title #}
+  {% elif event.is_self_assigned %}
     {% if not entry.took_on %}{% translate "taken on" %}{% endif %}
   {% elif names %}
     {% blocktranslate with assigned=names %}assigned to {{ assigned }}{% endblocktranslate %}

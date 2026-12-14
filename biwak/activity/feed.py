@@ -287,7 +287,9 @@ def _people_of(event):
     """The people an event is about: those assigned, those it was shared
     with"""
     match event.action:
-        case Action.ASSIGNED | Action.UNASSIGNED:
+        case Action.ASSIGNED:
+            return assigned_ids(event)
+        case Action.UNASSIGNED:
             return event.data.get("assignees", [])
         case Action.SHARED:
             return event.data.get("people", [])
@@ -296,6 +298,16 @@ def _people_of(event):
             added, removed = _people_changed(event)
             return sorted(added | removed)
     return []
+
+
+def assigned_ids(event):
+    """The IDs an assignment assigned, without those taken off again within
+    its creation's minute (``taken_off``, ``notify.forget_taken_off()``):
+    alone (Home, the activity filtered) it names them no more than joined
+    to its creation (decided 2026-12-14 by the user, verification round
+    32: "Ada assigned Bob, Dan to Asked")"""
+    taken_off = set(event.data.get("taken_off", ()))
+    return [pk for pk in event.data.get("assignees", ()) if pk not in taken_off]
 
 
 def _people_changed(event):
@@ -347,6 +359,13 @@ def attach(events, user):
         }
         # "took it on" (decided 2026-12-13 by the user, UI review)
         event.is_self_assigned = is_self_assigned(event)
+        # Everybody taken off again: the creation's line, which a mention
+        # would have been on without the assignment
+        event.nobody_left = (
+            event.action == Action.ASSIGNED
+            and bool(event.data.get("taken_off"))
+            and not assigned_ids(event)
+        )
         if event.action == Action.EDITED and "people_was" in event.data:
             added, removed = _people_changed(event)
             event.people_added = [
@@ -362,11 +381,12 @@ def attach(events, user):
 
 def is_self_assigned(event):
     """An assignment of its actor alone: "Ada took it on", not "Ada assigned
-    Ada to …" (decided 2026-12-13 by the user, UI review)"""
+    Ada to …" (decided 2026-12-13 by the user, UI review); those taken off
+    again within the creation's minute left out (``assigned_ids()``)"""
     return (
         event.action == Action.ASSIGNED
         and event.actor_id is not None
-        and event.data.get("assignees") == [event.actor_id]
+        and assigned_ids(event) == [event.actor_id]
     )
 
 
@@ -795,9 +815,18 @@ def final_state(events):
     if key := PEOPLE_KEYS.get(latest.action):
         row.data[key] = list(
             dict.fromkeys(
-                pk for event in reversed(events) for pk in event.data.get(key, ())
+                pk
+                for event in reversed(events)
+                for pk in (
+                    assigned_ids(event)
+                    if event.action == Action.ASSIGNED
+                    else event.data.get(key, ())
+                )
             )
         )
+        # Those taken off again are out of it already (``assigned_ids()``)
+        row.data.pop("taken_off", None)
+        row.nobody_left = latest.action == Action.ASSIGNED and not row.data[key]
         row.assignee_links = {}
         for event in reversed(events):
             row.assignee_links |= getattr(event, "assignee_links", {})

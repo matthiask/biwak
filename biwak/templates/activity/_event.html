@@ -59,6 +59,9 @@
     {% blocktranslate %}took on {{ what }}{% endblocktranslate %}
   {% elif what %}
     {% blocktranslate %}assigned {{ what }}{% endblocktranslate %}
+  {% elif event.nobody_left %}
+    {# Everybody taken off again within the creation's minute, the line alone because of a mention: the creation's (feed.assigned_ids(), verification round 32) #}
+    {% blocktranslate %}created {{ subject }}{% endblocktranslate %}
   {% elif event.is_self_assigned %}
     {% blocktranslate %}took on {{ subject }}{% endblocktranslate %}
   {% elif names %}
