@@ -212,6 +212,12 @@ read as a verb, binning the project).
   a row saving itself (the people page's notification choice,
   decided 2026-11-22, `organizations.md`). Filter buttons sit at the
   height of the fields (`wb-filters`, `_filter_buttons.html`).
+- **One line on wide screens** (decided 2026-12-14 by the user: a long
+  project title, a long name or "Visible to clients" made a select as
+  wide as its longest choice and wrapped the row): from 992px the fields
+  of a filter row share its width, a long choice or label is cut;
+  checkboxes and buttons keep their width. Narrower screens wrap as
+  before; a list's filter menu stacks its fields.
 - **On phones** (2026-11-22: the feed's filters took five rows before
   the first entry) a filter form with several fields sits behind a
   "Filters" button saying how many are set (`.wb-filter-disclosure`,

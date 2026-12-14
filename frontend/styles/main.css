@@ -3778,6 +3778,42 @@ main:has([data-hide-title]) [data-edit-open] {
   margin: 0;
 }
 
+/* One line on wide screens (decided 2026-12-14 by the user: a long project
+   title, a long name or "Visible to clients" made the selects as wide as
+   their longest choice and the row wrap): the fields share the width, a
+   long choice or label is cut; checkboxes and buttons keep theirs. Not in
+   a list's filter menu, which stacks them */
+@media (min-width: 992px) {
+  .wb-filters:not(.dropdown-menu *) {
+    flex-wrap: nowrap;
+  }
+
+  .wb-filters:not(.dropdown-menu *) > div {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .wb-filters:not(.dropdown-menu *) > div:has(> .form-check) {
+    flex: 0 0 auto;
+  }
+
+  .wb-filters:not(.dropdown-menu *) > div > .form-label {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .wb-filters:not(.dropdown-menu *) .form-select {
+    width: 100%;
+    text-overflow: ellipsis;
+  }
+
+  .wb-filters:not(.dropdown-menu *) > .btn {
+    flex: none;
+  }
+}
+
 /* A list's filters (specs/todos.md, "Filters on a list"): a menu in the
    header, and the line saying what is set */
 .wb-list-filters > .dropdown-menu {
