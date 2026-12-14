@@ -38,7 +38,11 @@
   {% blocktranslate %}with {{ names }}{% endblocktranslate %}
 {% elif event.action == "moved" %}
   {# The target only where the viewer may see it, as in activity/_event.html #}
-  {% if event.target_project %}
+  {% if event.source_project and event.target_project %}
+    {% blocktranslate with source=event.source_project target=event.target_project %}from {{ source }} to {{ target }}{% endblocktranslate %}
+  {% elif event.source_project %}
+    {% blocktranslate with source=event.source_project %}from {{ source }}{% endblocktranslate %}
+  {% elif event.target_project %}
     {% blocktranslate with target=event.target_project %}to {{ target }}{% endblocktranslate %}
   {% elif event.data.group and event.target_group %}
     {% blocktranslate with target=event.target_group|title_text %}to {{ target }}{% endblocktranslate %}
