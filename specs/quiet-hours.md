@@ -105,6 +105,9 @@ own time zone per question goes (`checkins.md`, decided 2026-11-22).
   of staff they may not know on every feed entry). The title's name
   stays the full name: who acts is named (`access.md`), a comment's
   header too.
+  The live editor's presence carries no away note at all: one message
+  goes to everybody in the doc, clients too (decided 2026-12-14 by the
+  user, verification round 30).
 
 ## How it's built (2026-11-22, confirmed by the user the same day)
 

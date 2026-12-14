@@ -204,8 +204,16 @@ class DocConsumer(AsyncWebsocketConsumer):
         self.user_state = {
             "name": self.user.get_short_name(),
             "color": COLORS[self.user.pk % len(COLORS)],
-            # The short name, as in "name": the others in a doc see that
-            "avatar": self.user.avatar_data | {"name": self.user.get_short_name()},
+            # The short name, as in "name": the others in a doc see that.
+            # No away note: one message for everybody in the doc, clients
+            # too, who may not know the person (specs/quiet-hours.md; found
+            # 2026-12-14 in verification round 30, decided by the user)
+            "avatar": {
+                key: value
+                for key, value in self.user.avatar_data.items()
+                if key != "away"
+            }
+            | {"name": self.user.get_short_name()},
         }
         for group in [
             live.doc_group(self.pk),

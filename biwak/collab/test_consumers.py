@@ -900,6 +900,21 @@ class AwarenessTest(ConsumerBase):
         await cleo.drain()
         self.assertEqual(cleo.awareness[-1], [(bobs, 2, "null")])
 
+    async def test_no_away_note_in_the_presence(self):
+        """The presence goes to everybody in the doc as one message, so it
+        carries no away note: a client may not know the staff member
+        (specs/quiet-hours.md; found 2026-12-14 in verification round 30)"""
+        self.bob.away_until = timezone.localdate() + dt.timedelta(days=3)
+        self.bob.away_note = "Surgery at the clinic"
+        await database_sync_to_async(self.bob.save)()
+        cleo = await self.connect(self.cleo, self.shared)
+        bob = await self.connect(self.bob, self.shared)
+        await self.announce(bob)
+        await cleo.drain()
+        (((_client, _clock, state),),) = cleo.awareness
+        self.assertEqual(json.loads(state)["user"]["avatar"]["name"], "Bob")
+        self.assertNotIn("away", json.loads(state)["user"]["avatar"])
+
     async def test_nobody_takes_over_somebody_elses_presence(self):
         """Every editor's state goes out under an ID the server gave it,
         with only the cursor and the server's name: nobody removes or

@@ -5380,7 +5380,6 @@ the feed and on the project page; the project's name now. To fix 8,
 know the person (`_known_people()`, as the image); the title keeps the
 full name, as a comment's header shows it to the same readers.
 
-**Left open after building:** the live editor's presence sends the
-person's `avatar_data` with the away note to everybody in the doc, one
-message for all (`collab/consumers.py`), so a client there may read the
-note of staff they may not know.
+**Decided** (2026-12-14, the user): the live editor's presence, one
+message for everybody in the doc, carries no away note (built the same
+day, `collab/consumers.py`).
