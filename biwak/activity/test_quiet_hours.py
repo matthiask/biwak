@@ -464,6 +464,26 @@ class AwayTest(QuietBase):
         (message,) = self.to_bob()
         self.assertTrue(message.subject.startswith("[Biwak] What happened"))
 
+    def test_back_early_newer_changes_wait(self):
+        """ "I'm back" releases only what is ``MERGE_AFTER`` old, the rest
+        waits as usual (found 2026-12-14 in verification round 32: a
+        change of the last minute went at once, within a to-do's minute)"""
+        self.comment(f"{MONDAY} 09:00", content="One")
+        self.send(f"{MONDAY} 10:00")
+        self.comment(f"{MONDAY} 10:05", self.other, content="Meanwhile")
+        self.send(f"{MONDAY} 10:06")
+        self.bob.away_until = None
+        self.bob.save()
+        self.send(f"{MONDAY} 10:07")
+        (message,) = self.to_bob()
+        self.assertEqual(message.subject, "[Website] Order the tent")
+        self.assertNotIn("Meanwhile", message.body)
+        self.send(f"{MONDAY} 10:14")
+        self.assertEqual(self.to_bob(), [])
+        self.send(f"{MONDAY} 10:15")
+        (message,) = self.to_bob()
+        self.assertEqual(message.subject, "[Website] Pack")
+
     def test_back_early_with_digests(self):
         """ "I'm back": what waited for digest people goes with the next
         07:00 digest (decided 2026-11-29 by the user, verification round
