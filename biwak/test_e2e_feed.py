@@ -71,12 +71,27 @@ class FeedScrollTest(E2ETestCase):
         self.assertEqual(self.errors, [])
 
     def test_the_filter_stays(self):
+        # Cleo's own, an hour and a minute apart (nothing merges): two
+        # pages and some of hers alone, over several days
+        Event.objects.all().delete()
+        todo = Item.objects.get(title="Plan")
+        start = timezone.now() - dt.timedelta(hours=2)
+        for n in range(EVENTS):
+            event = record(
+                actor=self.cleo, action=Action.EDITED, project=self.project, item=todo
+            )
+            Event.objects.filter(pk=event.pk).update(
+                created_at=start - dt.timedelta(minutes=61 * n)
+            )
         page = self.page
         self.goto(page, f"/feed/?person={self.cleo.pk}")
         entries = page.locator(".wb-feed-entry")
+        expect(page.locator("[data-feed-older]")).to_have_count(1)
         self.scroll_to_the_end(page)
-        # Cleo's only, all of them (her edits merge into entries)
+        # Cleo's only, all of hers, each day once
         expect(entries.filter(has_text="Ada")).to_have_count(0)
-        expect(page.locator("[data-feed-day]")).to_have_count(1)
+        expect(entries.filter(has_text="Cleo")).to_have_count(EVENTS)
+        days = page.locator(".wb-feed-day-heading").all_inner_texts()
+        self.assertEqual(len(days), len(set(days)))
         expect(page).to_have_url(re.compile(rf"/feed/\?person={self.cleo.pk}&before="))
         self.assertEqual(self.errors, [])
