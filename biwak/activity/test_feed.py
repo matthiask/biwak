@@ -484,16 +484,20 @@ class ConversationTest(FeedBase):
             faces = faces[1:] + faces[:1]
         return faces, headline
 
-    def test_the_mark_and_headline_leave_out_the_viewer(self):
+    def test_the_mark_leaves_out_the_viewer(self):
         """The first other person to comment, a second one behind as a
-        crescent; the headline names them (decided 2026-12-14 by the user,
-        comparing with Basecamp)"""
+        crescent (decided 2026-12-14 by the user, comparing with Basecamp);
+        the headline names nobody (decided 2026-12-14 by the user)"""
         self.comment(self.bob, 30, text="First")
         self.comment(self.ada, 10, text="Second")
         # Ada wrote last: Bob's face, not her own
-        self.assertEqual(self.mark(self.ada), (["Bob Example"], "Bob on Open point"))
+        self.assertEqual(
+            self.mark(self.ada), (["Bob Example"], "Conversation on Open point")
+        )
         # Bob sees Ada
-        self.assertEqual(self.mark(self.bob), (["Ada Example"], "Ada on Open point"))
+        self.assertEqual(
+            self.mark(self.bob), (["Ada Example"], "Conversation on Open point")
+        )
         # The comment icon stays in the gutter
         html = self.client.get("/feed/").content.decode()
         gutter = html.split('class="wb-feed-kind">', 1)[1].split("</span>")[0]
@@ -508,14 +512,14 @@ class ConversationTest(FeedBase):
         self.comment(self.ada, 10, text="Four")
         self.assertEqual(
             self.mark(self.ada),
-            (["Bob Example", "Dan Example"], "Bob and Dan on Open point"),
+            (["Bob Example", "Dan Example"], "Conversation on Open point"),
         )
         # Somebody who didn't comment sees both
         eve = person("Eve")
         Membership.objects.create(project=self.project, user=eve)
         self.assertEqual(
             self.mark(eve),
-            (["Bob Example", "Dan Example"], "Bob, Dan and Ada on Open point"),
+            (["Bob Example", "Dan Example"], "Conversation on Open point"),
         )
 
     def test_three_and_more_others(self):
@@ -529,15 +533,19 @@ class ConversationTest(FeedBase):
         self.comment(finn, 10)
         self.assertEqual(
             self.mark(self.ada),
-            (["Dan Example", "Eve Example"], "Dan, Eve and 2 others on Open point"),
+            (["Dan Example", "Eve Example"], "Conversation on Open point"),
         )
 
     def test_the_viewer_alone(self):
         self.comment(self.ada, 30, text="Note to self")
         self.comment(self.ada, 10, text="Another")
-        self.assertEqual(self.mark(self.ada), (["Ada Example"], "Ada on Open point"))
+        self.assertEqual(
+            self.mark(self.ada), (["Ada Example"], "Conversation on Open point")
+        )
         # Others see the same
-        self.assertEqual(self.mark(self.bob), (["Ada Example"], "Ada on Open point"))
+        self.assertEqual(
+            self.mark(self.bob), (["Ada Example"], "Conversation on Open point")
+        )
 
     def test_people_without_a_viewer(self):
         """Rendered outside a request nobody is left out"""
@@ -549,17 +557,19 @@ class ConversationTest(FeedBase):
 
     def test_clients_arent_told_of_internal_commenters(self):
         """A client's conversation has the comments they may see: a person
-        whose comments were all internal isn't named, nor their face"""
+        whose comments were all internal shows no face"""
         dan = person("Dan")
         Membership.objects.create(project=self.project, user=dan)
         self.comment(dan, 50, self.secret, text="Internal")
         ops.set_visibility(self.internal, visible=True, actor=self.ada)
         self.comment(self.ada, 30, self.secret, text="Now visible")
         self.comment(self.cleo, 20, self.secret, text="Thanks")
-        self.assertEqual(self.mark(self.cleo), (["Ada Example"], "Ada on Secret"))
+        self.assertEqual(
+            self.mark(self.cleo), (["Ada Example"], "Conversation on Secret")
+        )
         self.assertEqual(
             self.mark(self.bob),
-            (["Dan Example", "Ada Example"], "Dan, Ada and Cleo on Secret"),
+            (["Dan Example", "Ada Example"], "Conversation on Secret"),
         )
 
     def test_other_events_in_between_dont_break_it_up(self):
@@ -601,7 +611,7 @@ class ConversationTest(FeedBase):
         self.comment(self.bob, 20, text="Monday works")
         self.client.force_login(self.ada)
         response = self.client.get("/feed/")
-        self.assertIn("Bob on Open point", page_text(response))
+        self.assertIn("Conversation on Open point", page_text(response))
         self.assertContains(response, "Can we do Monday?")
         self.assertContains(response, "Monday works")
         self.assertNotContains(response, "commented on")
@@ -621,7 +631,7 @@ class ConversationTest(FeedBase):
         self.comment(self.ada, 10, self.secret, text="Welcome")
         self.client.force_login(self.cleo)
         response = self.client.get("/feed/")
-        self.assertIn("Ada on Secret", page_text(response))
+        self.assertIn("Conversation on Secret", page_text(response))
         self.assertNotContains(response, "Internal one")
         self.assertNotContains(response, "Internal two")
         for text in ["Now visible", "Thanks", "Welcome"]:

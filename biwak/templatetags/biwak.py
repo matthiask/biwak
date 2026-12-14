@@ -454,7 +454,7 @@ def _viewer(context):
 @register.simple_tag(takes_context=True)
 def conversation_people(context, entry):
     """Who took part in a conversation of the feed besides the viewer
-    (``Conversation.people()``): the mark's faces and the headline's names"""
+    (``Conversation.people()``): the mark's faces"""
     return entry.people(_viewer(context))
 
 

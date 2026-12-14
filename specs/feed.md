@@ -195,13 +195,12 @@ From the events (`biwak/activity/`, `notifications.md`);
     person to comment, a second other one's avatar peeking out behind
     it as a crescent (offset to the left, the front one ringed in the
     page's background), two faces at most; the viewer's own only when
-    nobody else commented. The headline names the others in the order
-    they first commented, linked as every name, then the item: "Bob on
-    …", "Bob and Cleo on …", "Bob, Cleo and Dan on …", from four "Bob,
-    Cleo and 2 others on …" (three named, not "and 1 other", 2026-12-14; instead of
-    "Conversation on …"), the viewer alone by their name.
-    `feed.Conversation.people()`, from the comments the viewer may see:
-    nobody whose comments are all hidden from a client is named to
+    nobody else commented. The headline is "Conversation on …" again
+    (decided 2026-12-14 by the user: naming the others left the viewer
+    out, which didn't make sense, and the faces show who took part;
+    named for a few hours that day). `feed.Conversation.people()`, from
+    the comments the viewer may see: nobody whose comments are all
+    hidden from a client is shown to
     them; outside a request nobody is left out. The time stays the
     latest comment's, the comment icon in its gutter (decided
     2026-12-13 by the user, second pass: a face, not a speech bubble
