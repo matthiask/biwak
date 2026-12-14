@@ -74,7 +74,15 @@ def recent_events(user):
         | Q(data__mentioned__contains=me)
         # Assigned by somebody else: assigning oneself is no news (decided
         # 2026-12-13 by the user, UI review)
-        | (Q(action=Action.ASSIGNED, data__assignees__contains=me) & ~Q(actor=user))
+        # Taken off again within the creation's minute: no news either, as
+        # in the lantern, mails and pushes (``notify.forget_taken_off()``,
+        # decided 2026-12-14 by the user, verification round 31)
+        | (
+            Q(action=Action.ASSIGNED, data__assignees__contains=me)
+            & ~Q(actor=user)
+            # (with the key: without it, the containment is null)
+            & ~Q(data__has_key="taken_off", data__taken_off__contains=me)
+        )
     )
     found = feed.latest(events, UPDATES_LINES)
     feed.attach(found, user)

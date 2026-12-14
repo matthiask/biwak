@@ -67,7 +67,11 @@ above it, the later days keep theirs.
    days from two sources (decided 2026-11-21): everything in my
    bookmarked projects, and events that mention or assign me in any
    project, assigned by somebody else (decided 2026-12-13 by the user, UI
-   review: "Ada assigned 4 to-dos" of my own taking them on was noise).
+   review: "Ada assigned 4 to-dos" of my own taking them on was noise),
+   and not those taking me off again within the creation's minute
+   (`taken_off`), which the lantern, mails and pushes drop too; a
+   mention still shows them (decided 2026-12-14 by the user, verification
+   round 31).
    My own actions show too (context I contributed to). Clients
    by the feed's rules. Taken from the newest 50 lines after joining
    to-dos created and assigned, read like the project page's

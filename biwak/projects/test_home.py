@@ -344,6 +344,28 @@ class UpdatesTest(HomeTestCase):
         self.assertIn("Given", found)
         self.assertNotIn("assigned Ada", self.section(self.ada, "updates"))
 
+    def test_not_assigned_and_taken_off_within_the_minute(self):
+        """Taken off again within the creation's minute: no news, as in the
+        lantern, mails and pushes; a mention still is (decided 2026-12-14
+        by the user, verification round 31)"""
+        other = project("Other", members=[self.ada, self.bob])
+        other_list = ops.create_list(project=other, title="L", creator=self.ada)
+        gone = ops.create_todo(
+            todolist=other_list, title="Gone", creator=self.ada, assignees=[self.bob]
+        )
+        ops.unassign(gone, [self.bob], actor=self.ada)
+        asked = ops.create_todo(
+            todolist=other_list,
+            title="Asked",
+            notes=f"Ask {mentions.syntax(self.bob)}",
+            creator=self.ada,
+            assignees=[self.bob],
+        )
+        ops.unassign(asked, [self.bob], actor=self.ada)
+        found = self.titles(self.bob)
+        self.assertNotIn("Gone", found)
+        self.assertIn("Asked", found)
+
     def test_only_the_last_week(self):
         self.todo("Old job", assignees=[self.bob])
         Event.objects.update(created_at=timezone.now() - dt.timedelta(days=8))
