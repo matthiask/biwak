@@ -340,7 +340,12 @@ class ListFilter:
             }
             todos = todos.none()
         self.todos = todos
-        self.keep = ({"view": query["view"]} if "view" in query else {}) | self.filters
+        view = {"view": query["view"]} if "view" in query else {}
+        self.keep = view | self.filters
+        # "Reset filters", the menu's and the line's: the view stays
+        self.reset_url = item.get_absolute_url() + (
+            f"?{urlencode(view)}" if view else ""
+        )
         # One group shown (or those outside groups): the others' cards go
         self.group = self.filters.get("group") if self.valid else None
         self.back = (
@@ -353,6 +358,7 @@ class ListFilter:
             "filtered": len(self.filters),
             "chosen_filters": self.form.chosen() if self.valid else [],
             "filters_query": urlencode(self.filters),
+            "reset_url": self.reset_url,
             "back": self.back,
         }
 

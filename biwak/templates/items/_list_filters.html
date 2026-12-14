@@ -2,7 +2,7 @@
 {% comment %}
   A list's and its board's filters (specs/todos.md, "Filters on a list"): a
   menu in the header, applying itself; the line below the header says what
-  is set. The view stays as it is.
+  is set. The view stays as it is, also when resetting (``reset_url``).
 {% endcomment %}
 <details class="dropdown wb-menu wb-list-filters" data-hover-open>
   <summary class="btn btn-sm btn-quiet" title="{% translate 'Filters' %}">
@@ -18,7 +18,7 @@
           {{ field }}
         </div>
       {% endfor %}
-      {% include "_filter_buttons.html" with reset_url=request.path %}
+      {% include "_filter_buttons.html" with reset_url=reset_url %}
     </form>
   </div>
 </details>

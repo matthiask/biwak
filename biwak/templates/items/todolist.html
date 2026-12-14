@@ -36,7 +36,7 @@
             class="text-danger"
           >{{ error }}</span>{% endfor %}{% endfor %}
       <a
-        href="{{ request.path }}{% if 'view' in request.GET %}?view={{ request.GET.view|urlencode }}{% endif %}"
+        href="{{ reset_url }}"
         data-reset-filters
       >{% translate "Reset filters" %}</a>
     </p>
