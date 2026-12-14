@@ -8,7 +8,7 @@ decided 2026-11-28 by the user).
 **Status:** spec written (2026-11-28); rounds 1, 2 and 3 run on
 2026-11-28; round 2's questions were answered and built the same day,
 round 3's too; rounds 4 and 5 and a second check of the risks run,
-decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run, decided and built on 2026-12-03, its risks checked, decided and built the same day; round 15 run, decided and built on 2026-12-04; rounds 16 and 17 and their risks run, decided and built the same day; round 18 run, decided and built on 2026-12-05; round 19 run, decided and built on 2026-12-07; round 20 run, decided and built on 2026-12-08; round 21 run, decided and built on 2026-12-08; round 22 run, decided and built on 2026-12-09; round 23 run, decided and built on 2026-12-09, its risks checked the same day, decided and built on 2026-12-10; round 24 run, decided and built on 2026-12-10; round 25 run, decided and built on 2026-12-11; round 26 run, decided and built on 2026-12-11; round 27 run, decided and built on 2026-12-13; round 28 run, decided and built on 2026-12-13; round 29 run, decided and built on 2026-12-13; round 30 run, decided and built on 2026-12-14; round 31 run, decided and built on 2026-12-14; round 32 run on 2026-12-14, its questions open. What's open now is under "Open now";
+decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run, decided and built on 2026-12-03, its risks checked, decided and built the same day; round 15 run, decided and built on 2026-12-04; rounds 16 and 17 and their risks run, decided and built the same day; round 18 run, decided and built on 2026-12-05; round 19 run, decided and built on 2026-12-07; round 20 run, decided and built on 2026-12-08; round 21 run, decided and built on 2026-12-08; round 22 run, decided and built on 2026-12-09; round 23 run, decided and built on 2026-12-09, its risks checked the same day, decided and built on 2026-12-10; round 24 run, decided and built on 2026-12-10; round 25 run, decided and built on 2026-12-11; round 26 run, decided and built on 2026-12-11; round 27 run, decided and built on 2026-12-13; round 28 run, decided and built on 2026-12-13; round 29 run, decided and built on 2026-12-13; round 30 run, decided and built on 2026-12-14; round 31 run, decided and built on 2026-12-14; round 32 run and decided on 2026-12-14. What's open now is under "Open now";
 the rounds below are the history (each open list says where it was
 settled).
 
@@ -5774,3 +5774,21 @@ showing nothing without a reset.
 12. The not-listed line names a merged source by its own name, the
     archived line by the merge's target: both the target? Recommended:
     yes.
+
+**Decided** (2026-12-14, the user): all as recommended: a project's
+line stays unless the to-do comes back to that project, out and back
+into another list of the same project reads as the move within it, the
+intermediate project's line hidden too (1); a client's "made it visible
+to clients" left out after the same person's switch to internal within
+the hour (2); a list merged and restored within the hour one row per
+pair (3); the feed's "gave up" for removing oneself (4); the change
+taking someone off within the creation's minute, and the assignment
+replacing them in it or in "Assign…", don't tell them (5); a read or
+marked unread notification stays when taken off, nothing told in its
+place, in either order (6); a lone assignment leaves out those in its
+`taken_off`, the mention still bringing it to them (7); archiving one
+archived already says nothing, no Undo, the CLI "Website is archived
+already." (8); `--imported` names mappings marked deleted (9); the
+viewer's face always among the faces, behind (10); "+N" marks people
+who left "(inactive)" (11); the not-listed line names the merge's
+target (12).
