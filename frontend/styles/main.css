@@ -2125,6 +2125,26 @@ button.wb-signal:hover {
   grid-area: mark;
 }
 
+/* A conversation's faces (decided 2026-12-14 by the user, comparing with
+   Basecamp): a second person peeks out behind the first as a crescent,
+   the front one ringed in the page's color to separate them */
+.wb-feed-faces {
+  position: relative;
+  display: inline-flex;
+}
+
+.wb-feed-faces > .wb-avatar {
+  position: relative;
+  box-shadow: 0 0 0 2px var(--bs-body-bg);
+}
+
+.wb-feed-face-behind {
+  position: absolute;
+  top: 0;
+  left: -0.5rem;
+  display: inline-flex;
+}
+
 .wb-feed-project {
   grid-area: project;
   color: var(--bs-secondary-color);

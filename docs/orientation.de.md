@@ -184,8 +184,9 @@ getan haben) oder eine Aktion ein (auf dem Handy hinter „Filter“). Alle Komm
 ein Gespräch gezeigt, an der Stelle des neusten, vollständig, auch wenn
 es weiter unten angefangen hat. Jeder Eintrag zeigt links seine Zeit
 und ein kleines Symbol dafür, was passiert ist, dann wer es getan hat,
-das Projekt, die Zeile und einen Auszug; ein Gespräch zeigt, wer zuletzt
-kommentiert hat, und seine Kommentare sind je eine oder zwei Zeilen, wer
+das Projekt, die Zeile und einen Auszug; ein Gespräch zeigt, wer sonst
+mitgeredet hat, „Bob und Cleo zu Zelt bestellen“ (dich selbst nur, wenn
+du allein warst), und seine Kommentare sind je eine oder zwei Zeilen, wer
 und was (auf dem Handy steht die Zeit auf der Zeile des Projekts).
 Was eine Person innerhalb einer Stunde mit mehreren Einträgen einer Liste
 tut, ist ein Eintrag, „Ada hat 3 To-dos erledigt“, mit ihren Titeln
