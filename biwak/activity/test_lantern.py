@@ -1934,6 +1934,111 @@ class CreatedAndAssignedTest(LanternTestCase):
             "Ada Example assigned you (and mentioned you).", self.lines(self.bob)
         )
 
+    def created_told(self, todo):
+        """Whether Bob is told of the to-do's creation"""
+        return Notification.objects.filter(
+            user=self.bob, event__item=todo, event__action=Action.CREATED
+        ).exists()
+
+    def test_watching_mention_edited_out(self):
+        """Watching the list, assigned and mentioned at the creation, the
+        mention edited out and taken off within the minute (either order):
+        told of the creation as without the assignment (found 2026-12-14 in
+        verification round 31: the assignment had taken the creation's
+        mention over, nothing was left)"""
+        subscribe(self.bob, self.shared)
+        for before in [True, False]:
+            with self.subTest(before=before):
+                self.assertEqual(
+                    [n.event.action for n in self.mention_edited_out(before=before)],
+                    [Action.CREATED],
+                )
+                Notification.objects.filter(user=self.bob).delete()
+
+    def assigning_edit_mention_edited_out(self, *, before):
+        """Created without Bob, an edit assigning and mentioning him, the
+        mention edited out and Bob taken off within the minute"""
+        todo = self.act(
+            lambda: ops.create_todo(todolist=self.shared, title="New", creator=self.ada)
+        )
+        self.act(
+            lambda: ops.update_todo(
+                todo,
+                actor=self.ada,
+                notes=f"Ask {mentions.syntax(self.bob)}",
+                assignees=[self.bob],
+            )
+        )
+        steps = [
+            lambda: ops.update_todo(todo, actor=self.ada, notes="Ask"),
+            lambda: ops.unassign(todo, [self.bob], actor=self.ada),
+        ]
+        for step in steps if before else steps[::-1]:
+            self.act(step)
+        return todo
+
+    def test_assigning_edit_mention_edited_out(self):
+        """An edit assigning and mentioning Bob, the mention edited out and
+        Bob taken off within the minute (either order): the edit tells him
+        through the subscription kept, as one assigning only (decided
+        2026-12-14 by the user, verification round 30; found in round 31:
+        the assignment had taken the edit's mention over)"""
+        for before in [True, False]:
+            with self.subTest(before=before):
+                todo = self.assigning_edit_mention_edited_out(before=before)
+                self.assertEqual(
+                    list(
+                        Notification.objects.filter(
+                            user=self.bob, event__item=todo
+                        ).values_list("event__action", flat=True)
+                    ),
+                    [Action.EDITED],
+                )
+                self.assertIn("Ada Example changed it.", self.lines(self.bob))
+
+    def test_subscribed_before_the_assignment(self):
+        """The next to-do of a repeating one, its subscribers copied before
+        Bob is assigned again: taken off within the minute, still told of
+        it (decided 2026-12-14 by the user, verification round 31: a
+        subscription older than the assignment counts)"""
+        todo = self.act(
+            lambda: ops.create_todo(
+                todolist=self.shared,
+                title="Weekly",
+                creator=self.ada,
+                assignees=[self.bob],
+                due_on=dt.date(2026, 12, 14),
+                recurrence="RRULE:FREQ=WEEKLY",
+            )
+        )
+        self.act(lambda: ops.complete(todo, actor=self.ada))
+        following = (
+            Notification.objects
+            .filter(user=self.bob, event__action=Action.CREATED)
+            .exclude(event__item=todo)
+            .get()
+            .event.item
+        )
+        self.act(lambda: ops.unassign(following, [self.bob], actor=self.ada))
+        self.assertTrue(self.created_told(following))
+
+    def test_stopped_watching_within_the_minute(self):
+        """Watching the list at the creation: told of it, though no longer
+        watching when taken off (the to-do's subscription decides, decided
+        2026-12-14 by the user, verification round 31)"""
+        subscribe(self.bob, self.shared)
+        todo = self.act(
+            lambda: ops.create_todo(
+                todolist=self.shared,
+                title="New",
+                creator=self.ada,
+                assignees=[self.bob],
+            )
+        )
+        set_level_override(self.bob, NotificationLevel.CONCERNS_ME, item=self.shared)
+        self.act(lambda: ops.unassign(todo, [self.bob], actor=self.ada))
+        self.assertTrue(self.created_told(todo))
+
     def test_all_assignments_of_the_minute_join(self):
         """Every assignment by the creator within the minute joins the one
         line (decided 2026-12-13 by the user, verification round 27: two

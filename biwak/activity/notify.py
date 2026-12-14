@@ -6,6 +6,7 @@ mails, merged per item or as a daily digest.
 """
 
 import datetime as dt
+from functools import partial
 
 from django.db import models, transaction
 from django.db.models import Case, F, Q, When
@@ -746,10 +747,15 @@ def forget_mentions(item, removed, *, comment=None, events=(), only=None):
         .order_by("pk")
         .values_list("pk", flat=True)
     )
-    for stored in (
-        Event.objects.filter(pk__in=locked).select_related("item").order_by("pk")
-    ):
-        event = own.get(stored.pk, stored)
+    # Read once: ``_tell_instead()`` changes those still to come in place
+    telling = [
+        own.setdefault(stored.pk, stored)
+        for stored in Event.objects
+        .filter(pk__in=locked)
+        .select_related("item")
+        .order_by("pk")
+    ]
+    for event in telling:
         ids = set(event.data.get("mentioned", ())) & set(removed)
         if event.action == Action.ASSIGNED:
             # Only those taken off again within the creation's minute: for
@@ -806,6 +812,8 @@ def forget_mentions(item, removed, *, comment=None, events=(), only=None):
         )
         deleted = set(unmailed.values_list("user", flat=True))
         unmailed.delete()
+        if event.action == Action.ASSIGNED:
+            _assignment_forgotten(event, deleted - mailed_before, own)
         mentioned = sorted(set(event.data["mentioned"]) - (ids - seen))
         if mentioned:
             event.data["mentioned"] = mentioned
@@ -819,6 +827,14 @@ def forget_mentions(item, removed, *, comment=None, events=(), only=None):
         live.lantern_changed(deleted, item=item, visible=event.is_client_visible)
 
 
+def _assignment_forgotten(event, people, own):
+    """The notifications of an assignment went for ``people`` (IDs), taken
+    off within the creation's minute (``forget_mentions()``): told of what
+    it told them of in place of its change's event, as without it"""
+    if people and (creation := _creation_within_the_minute(event.item)):
+        _tell_instead(event.item, creation, people, own)
+
+
 def forget_taken_off(item, removed):
     """``removed`` (IDs) were taken off the to-do within the minute of its
     creation (``feed.WITH_CREATION``): the assignments made with the
@@ -826,20 +842,17 @@ def forget_taken_off(item, removed):
     (``taken_off``), and they're told of those only where they mention
     them, "Ada added it (and mentioned you)." (``mails._assignment()``);
     else their unmailed notifications of them go, and of the creation too
-    when only the assignment's subscription told them of it (not its
-    list's watchers, ``watchers()``, not mentioned; decided 2026-12-13 by the user,
-    verification round 29: no mail, no lantern entry, no push). The
-    subscription stays, as a removed mention's (``forget_mentions()``). A
-    query after a creation's minute, a few within it."""
+    when only the assignment's subscription told them of it (not told of
+    it otherwise, ``_told_of_creation()``; decided 2026-12-13 by the user,
+    verification round 29: no mail, no lantern entry, no push), and what
+    the assignment told them of in place of its change's event tells them
+    as without it (``_tell_instead()``). The subscription stays, as a
+    removed mention's (``forget_mentions()``). A query after a creation's
+    minute, a few within it."""
     from biwak.activity import feed
 
-    creation = (
-        Event.objects
-        .filter(item=item, action=Action.CREATED)
-        .order_by("created_at", "pk")
-        .first()
-    )
-    if creation is None or timezone.now() - creation.created_at > feed.WITH_CREATION:
+    creation = _creation_within_the_minute(item)
+    if creation is None:
         return
     assignments = Event.objects.filter(
         item=item,
@@ -881,14 +894,8 @@ def forget_taken_off(item, removed):
         gone[event] = people - mentioned
     untold = set().union(*gone.values()) if gone else set()
     if untold:
-        # Told of the creation otherwise: mentioned, or watching its list
-        # (``wanting()``: its subscribers on "everything", not those on
-        # "only what concerns me"; found 2026-12-14 in verification round
-        # 30)
-        untold -= set(creation.data.get("mentioned", ()))
-        if untold and (todolist := _created_in(item, creation)):
-            untold -= {user.pk for user in watchers(todolist)}
-        gone[creation] = untold
+        gone[creation] = untold - _told_of_creation(item, creation, untold)
+    forgotten = set()
     for event, people in gone.items():
         if not people:
             continue
@@ -902,27 +909,88 @@ def forget_taken_off(item, removed):
         deleted = set(unmailed.values_list("user", flat=True))
         unmailed.delete()
         live.lantern_changed(deleted, item=item, visible=event.is_client_visible)
+        if event is not creation:
+            forgotten |= deleted
+    _tell_instead(item, creation, forgotten)
 
 
-def _created_in(item, creation):
-    """The list the to-do was created in, whose watchers its creation told:
-    where its first move since took it from (``to_was``, kept by merged
-    moves), else where it is (found 2026-12-14 in verification round 30:
-    moved within the minute, the list it's in now was read)"""
-    was = (
+def _creation_within_the_minute(item):
+    """The to-do's creation event, if it was within the minute
+    (``feed.WITH_CREATION``), else None"""
+    from biwak.activity import feed
+
+    creation = (
         Event.objects
-        .filter(item=item, action=Action.MOVED, data__has_key="to_was")
-        .filter(
-            Q(created_at__gt=creation.created_at)
-            | Q(created_at=creation.created_at, pk__gt=creation.pk)
-        )
+        .filter(item=item, action=Action.CREATED)
         .order_by("created_at", "pk")
-        .values_list("data__to_was", flat=True)
         .first()
     )
-    if was is None:
-        return item.parent
-    return Item.objects.filter(pk=was).first()
+    if creation is None or timezone.now() - creation.created_at > feed.WITH_CREATION:
+        return None
+    return creation
+
+
+def _told_of_creation(item, creation, people):
+    """Those of ``people`` (IDs) the to-do's creation tells without the
+    assignments made with it: mentioned by it, or subscribed to the to-do
+    no later than its creation, as its list's watchers
+    (``items.operations.subscribe_watchers()``, before the event) and the
+    subscribers a repeating one's next to-do copies; not those the
+    assignment or a mention subscribed. A subscription older than the
+    assignment counts, its ``created_at`` deciding as in ``told_anyway()``,
+    whatever the person watches now (decided 2026-12-14 by the user,
+    verification round 31: the next to-do of a repeating one lost its
+    creation; only its list's watchers counted, read when taken off)"""
+    told = set(creation.data.get("mentioned", ())) & set(people)
+    told |= set(
+        Subscription.objects.filter(
+            item=item,
+            user__in=set(people) - told,
+            created_at__lte=creation.created_at,
+        ).values_list("user", flat=True)
+    )
+    return told
+
+
+def _tell_instead(item, creation, people, own=None):
+    """``people`` (IDs), taken off within the creation's minute, lost the
+    notification of an assignment made with it. Assigned and mentioned by
+    the same change, the assignment had told them in place of the change's
+    event (``assigned``, ``items.operations.assign()``): that event tells
+    them now as without the assignment, the creation those it tells
+    otherwise (``_told_of_creation()``), an edit through the subscription
+    kept (decided 2026-12-14 by the user, verification round 30; found in
+    round 31: a list's watcher assigned and mentioned at the creation was
+    told nothing). After the commit, as ``record()``. ``own``: the
+    instances of the change saving, changed in place."""
+    if not people:
+        return
+    own = own or {}
+    told = _told_of_creation(item, creation, people)
+    assigned = Q(pk__in=[])
+    for pk in people:
+        assigned |= Q(data__assigned__contains=[pk])
+    locked = list(
+        Event.objects
+        .filter(assigned, item=item)
+        .select_for_update()
+        .order_by("pk")
+        .values_list("pk", flat=True)
+    )
+    for stored in Event.objects.filter(pk__in=locked).order_by("pk"):
+        event = own.get(stored.pk, stored)
+        ids = set(event.data.get("assigned", ())) & set(people)
+        if event.pk == creation.pk:
+            ids &= told
+        if not ids:
+            continue
+        rest = sorted(set(event.data["assigned"]) - ids)
+        if rest:
+            event.data["assigned"] = rest
+        else:
+            del event.data["assigned"]
+        event.save(update_fields=["data"])
+        transaction.on_commit(partial(notify, event.pk, only=ids), robust=True)
 
 
 def _telling(item, comment, only):

@@ -602,8 +602,11 @@ def create_todo(
         **_recurrence_fields(recurrence, recurrence_ends_on, recurrence_count),
         recurrence_anchor=due_on if recurrence else None,
     )
-    event = created(item, creator)
+    # Its list's watchers before the creation's event, as a repeating
+    # to-do's copied subscribers: subscribed no later than the creation,
+    # told of it without an assignment (``notify.forget_taken_off()``)
     subscribe_watchers(todolist, [item])
+    event = created(item, creator)
     mentioned = mentions.update(
         item, mentions.titled(title, notes), actor=creator, event=event
     )

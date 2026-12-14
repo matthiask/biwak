@@ -785,7 +785,22 @@ large).
   the assignment, nor about the creation when only the assignment's
   subscription told them; mentioned by the to-do, "Ada added it (and
   mentioned you)." (`notify.forget_taken_off()`, decided 2026-12-13 by
-  the user, verification round 29, `lantern.md`). Clients aren't told where an item
+  the user, verification round 29, `lantern.md`). Told of the creation
+  otherwise: mentioned by it, or subscribed to the to-do no later than
+  its creation (its list's watchers are subscribed before its event, a
+  repeating one's next to-do copies the subscribers before assigning),
+  not by the assignment or a mention (`_told_of_creation()`; decided
+  2026-12-14 by the user, verification round 31: a subscription older
+  than the assignment counts, its `created_at` deciding, which settles
+  watchers changing within the minute too). Assigned and mentioned by
+  the same change, the assignment tells them in its place (`assigned`
+  on the change's event); taken off within the minute and told of the
+  assignment no more, the change's event tells them as without it
+  (`_tell_instead()`, after the commit): the creation those it tells
+  otherwise, an edit through the subscription kept (round 30's
+  decision; found 2026-12-14 in verification round 31: a watcher
+  assigned and mentioned, the mention edited out and taken off, was
+  told nothing). Clients aren't told where an item
   moved (notifications of moves from before moving became silent): the
   name may be internal.
 - **Headers:** `From: "Ada Lovelace (Biwak)" <DEFAULT_FROM_EMAIL>`;

@@ -83,14 +83,21 @@ verification round 2).
   2026-12-13 by the user, verification round 28). Somebody taken off
   again within the minute isn't told of the assignment at all: the
   assignment's and, when only the assignment's subscription told them of
-  it (not watching the list it was created in, "everything", not
-  mentioned; moved within the minute, the list it's in now was read
-  until found 2026-12-14 in verification round 30; any
+  it (not mentioned by it, not subscribed to the to-do no later than its
+  creation: its list's watchers then, a repeating one's subscribers
+  copied to the next to-do; decided 2026-12-14 by the user, verification
+  round 31: a subscription older than the assignment counts, its
+  `created_at` deciding, whatever they watch now; any
   subscriber of the list counted until found 2026-12-14 in verification
   round 30: one on "only what concerns me" kept "Dan added it."), the
   creation's notification go as they're taken off
   (`notify.forget_taken_off()`; the
-  subscription stays, as a removed mention's); mentioned by the to-do,
+  subscription stays, as a removed mention's). Assigned and mentioned
+  by the same change, the assignment had told them in its place: told
+  of the assignment no more, that change tells them as without it, the
+  creation those it tells otherwise ("Dan added it." for a watcher), an
+  edit through the subscription kept ("Dan changed it."; found
+  2026-12-14 in verification round 31: nothing was left); mentioned by the to-do,
   the assignment's notification stays and says "Dan added it (and
   mentioned you)." until the mention is edited out (found 2026-12-14
   in verification round 30, `notifications.md`; decided 2026-12-13 by
