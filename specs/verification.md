@@ -5351,9 +5351,9 @@ Built (2026-12-14, `fix47-notify`): to fix 1, `forget_taken_off()`
 keeps the creation's notification only for the list's watchers
 (`watchers()`), not every subscriber; 3, of the list it was created
 in (`_created_in()`: where its first move since took it from); 2,
-`forget_mentions()` forgets assignments' mentions too, an assignment
-telling those still assigned anyway (`told_anyway()`), so a mention
-edited out within the minute goes with the taking off in either order,
-and an assignment still standing no longer says "(and mentioned you)";
+a mention edited out within the minute goes with the taking off in
+either order (`forget_mentions()` forgets the mentions of those taken
+off, `forget_taken_off()` asks the texts), an assignment still standing
+keeping "(and mentioned you)" (decided 2026-12-14 by the user);
 decision 3, `feed.latest()` reads at most 100 events
 (`feed.LATEST_AT_MOST`), in the same queries.

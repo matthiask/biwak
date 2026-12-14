@@ -714,8 +714,8 @@ def forget_mentions(item, removed, *, comment=None, events=(), only=None):
     ``mentions.update()``) from the item's texts or from ``comment``: what
     waits to tell them about it goes, nothing is mailed (decided
     2026-12-02 by the user). The events telling of them (the comment's
-    ``commented``; else the item's events but comments, assignments too,
-    which tell those still assigned anyway): unless their notification has been seen
+    ``commented``; else the item's events but comments, assignments only
+    for those taken off again within the minute): unless their notification has been seen
     since the mention (mailed, pushed, read or marked unread in the
     lantern: it stays, and so does "mentioned"; decided 2026-12-02 by the
     user, verification round 12), they're no longer "mentioned", and their
@@ -751,6 +751,13 @@ def forget_mentions(item, removed, *, comment=None, events=(), only=None):
     ):
         event = own.get(stored.pk, stored)
         ids = set(event.data.get("mentioned", ())) & set(removed)
+        if event.action == Action.ASSIGNED:
+            # Only those taken off again within the creation's minute: for
+            # those still assigned the notification stays as it was, "(and
+            # mentioned you)" too (decided 2026-12-14 by the user,
+            # verification round 30); taken off later, ``forget_taken_off()``
+            # asks whether the texts still mention them
+            ids &= set(event.data.get("taken_off", ()))
         if ids and event.item_id != item.pk:
             # Still mentioned by another to-do of the adding they see:
             # still told
@@ -848,14 +855,30 @@ def forget_taken_off(item, removed):
         list(assignments.order_by("pk")),
         feed.removals([creation]).get(item.pk, ()),
     )
+    still_in_texts = set(
+        Mention.objects.filter(item=item, comment=None, user__in=removed).values_list(
+            "user", flat=True
+        )
+    )
     gone = {}
     for event in joined:
         people = set(event.data.get("assignees", ())) & set(removed)
         if not people:
             continue
         event.data["taken_off"] = sorted(set(event.data.get("taken_off", ())) | people)
+        # Told only of a mention the texts still have: one edited out while
+        # they were assigned is gone (found 2026-12-14 in verification
+        # round 30), from the event too
+        mentioned = set(event.data.get("mentioned", ()))
+        edited_out = (mentioned & people) - still_in_texts
+        if edited_out:
+            mentioned -= edited_out
+            if mentioned:
+                event.data["mentioned"] = sorted(mentioned)
+            else:
+                del event.data["mentioned"]
         event.save(update_fields=["data"])
-        gone[event] = people - set(event.data.get("mentioned", ()))
+        gone[event] = people - mentioned
     untold = set().union(*gone.values()) if gone else set()
     if untold:
         # Told of the creation otherwise: mentioned, or watching its list
@@ -909,10 +932,10 @@ def _telling(item, comment, only):
     found = Event.objects.filter(item=item, data__has_key="mentioned")
     if comment is not None:
         return found.filter(action=Action.COMMENTED, data__comment=comment.pk)
-    # Assignments too: those taken off again within the creation's minute
-    # are told by the mention alone (``forget_taken_off()``), those still
-    # assigned no longer "and mentioned" (found 2026-12-14 in verification
-    # round 30: skipped, "Ada added it (and mentioned you)." stayed). Nor a
+    # Assignments too, for those taken off again within the creation's
+    # minute, told by the mention alone (``forget_taken_off()``; found
+    # 2026-12-14 in verification round 30: skipped, "Ada added it (and
+    # mentioned you)." stayed). Nor a
     # list's ``added_todos``: it tells of its to-dos' mentions, not
     # of the description's (found 2026-12-11, verification round 25: the
     # description's mention removed forgot the adding's, a to-do still

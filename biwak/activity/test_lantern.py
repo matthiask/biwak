@@ -1917,7 +1917,9 @@ class CreatedAndAssignedTest(LanternTestCase):
         self.assertFalse(self.mention_edited_out(before=False).exists())
 
     def test_mention_edited_out_still_assigned(self):
-        """Still assigned, the assignment tells, without the mention"""
+        """Still assigned, the assignment's notification stays as it was,
+        "(and mentioned you)" too (decided 2026-12-14 by the user,
+        verification round 30)"""
         todo = self.act(
             lambda: ops.create_todo(
                 todolist=self.shared,
@@ -1928,9 +1930,9 @@ class CreatedAndAssignedTest(LanternTestCase):
             )
         )
         self.act(lambda: ops.update_todo(todo, actor=self.ada, notes="Ask"))
-        page = self.lines(self.bob)
-        self.assertIn("Ada Example assigned you.", page)
-        self.assertNotIn("mentioned you", page)
+        self.assertIn(
+            "Ada Example assigned you (and mentioned you).", self.lines(self.bob)
+        )
 
     def test_all_assignments_of_the_minute_join(self):
         """Every assignment by the creator within the minute joins the one
