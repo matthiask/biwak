@@ -165,7 +165,9 @@ an excerpt; a conversation shows who commented last, and its comments
 are one or two lines each, who and what they said (on a phone the time
 is on the project's line). What a person does to several items of a list
 within an hour is one entry, "Ada completed 3 to-dos", with their
-titles below it.
+titles below it. Each item is there once, as it ended up: a to-do moved
+twice shows where it went in the end, a to-do assigned to two people
+names both.
 
 ## The lantern
 

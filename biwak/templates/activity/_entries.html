@@ -53,8 +53,8 @@
                 </div>
                 {% include "activity/_excerpt.html" with what=entry.what %}
                 <ul class="list-unstyled wb-feed-rows">
-                  {# The entry's rows (activity/_row.html), their time only where it differs from the entry's #}
-                  {% for event in entry.events %}
+                  {# The entry's rows (activity/_row.html), an item's final state once, their time only where it differs from the entry's #}
+                  {% for event in entry.rows %}
                     <li>
                       {% include "activity/_row.html" %}
                       {% if event.created_at|dateformat:"TIME_FORMAT" != entry.latest.created_at|dateformat:"TIME_FORMAT" %}<span
@@ -65,10 +65,13 @@
                   {% endfor %}
                 </ul>
               {% else %}
-                <div class="wb-feed-headline">
-                  {% include "activity/_event.html" with own_excerpt=True %}
-                </div>
-                {% include "activity/_excerpt.html" %}
+                {# One item, in its final state (feed.final_state()) #}
+                {% with event=entry.rows.0 %}
+                  <div class="wb-feed-headline">
+                    {% include "activity/_event.html" with own_excerpt=True contents=entry.contents %}
+                  </div>
+                  {% include "activity/_excerpt.html" %}
+                {% endwith %}
               {% endif %}
             </div>
           </li>
