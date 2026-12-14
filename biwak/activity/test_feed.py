@@ -48,7 +48,11 @@ def squash(response):
 
 def page_text(response):
     """The text of the page's main part, without tags"""
-    html = response.content.decode().split("<main", 1)[1].split("</main>")[0]
+    return page_text_of(response.content.decode())
+
+
+def page_text_of(html):
+    html = html.split("<main", 1)[1].split("</main>")[0]
     return " ".join(re.sub(r"<[^>]+>", " ", html).split())
 
 
@@ -288,8 +292,8 @@ class CreatedAndAssignedTest(FeedBase):
         self.client.force_login(self.cleo)
         text = page_text(self.client.get("/feed/"))
         self.assertNotIn("and took it on", text)
-        self.assertLess(text.index("took on Pack"), text.index("removed Ada from"))
-        self.assertLess(text.index("removed Ada from"), text.index("created Pack"))
+        self.assertLess(text.index("took on Pack"), text.index("gave up Pack"))
+        self.assertLess(text.index("gave up Pack"), text.index("created Pack"))
 
     def test_taken_off_again_left_out(self):
         """Someone taken off again within the minute isn't named in the
@@ -378,6 +382,57 @@ class TakingItOnTest(FeedBase):
         self.client.force_login(self.bob)
         self.assertIn(
             "Ada assigned Bob to Open point", page_text(self.client.get("/feed/"))
+        )
+
+    def test_giving_up_alone_and_merged(self):
+        # "gave up" as the timeline's "Ada gave this up", not "Ada removed
+        # Ada from …" (decided 2026-12-14 by the user, verification round 32)
+        todos = self.todos(self.shared, 3)
+        for todo in todos:
+            ops.assign(todo, [self.ada, self.bob], actor=self.ada)
+        Event.objects.all().delete()
+        ops.unassign(todos[0], [self.ada], actor=self.ada)
+        self.client.force_login(self.cleo)
+        text = page_text(self.client.get("/feed/"))
+        self.assertIn("Ada gave up Todo 0", text)
+        self.assertNotIn("removed Ada", text)
+        for todo in todos[1:]:
+            ops.unassign(todo, [self.ada], actor=self.ada)
+        for user in [self.ada, self.cleo]:
+            with self.subTest(user=user):
+                self.client.force_login(user)
+                text = page_text(self.client.get("/feed/")).split(" Filter ")[-1]
+                self.assertIn("Ada gave up 3 to-dos in Shared", text)
+                self.assertNotIn("removed", text)
+                self.assertNotIn("given up", text)
+        self.ada.language = "de"
+        self.ada.save()
+        self.client.force_login(self.ada)
+        self.assertIn(
+            "Ada hat 3 To-dos abgegeben", page_text(self.client.get("/feed/"))
+        )
+        ops.assign(todos[0], [self.ada], actor=self.ada)
+        Event.objects.all().delete()
+        ops.unassign(todos[0], [self.ada], actor=self.ada)
+        self.assertIn("Ada hat Todo 0 abgegeben", page_text(self.client.get("/feed/")))
+
+    def test_giving_up_among_removals(self):
+        todos = self.todos(self.shared, 2)
+        for todo in todos:
+            ops.assign(todo, [self.ada, self.bob], actor=self.ada)
+        Event.objects.all().delete()
+        ops.unassign(todos[0], [self.ada], actor=self.ada)
+        ops.unassign(todos[1], [self.bob], actor=self.ada)
+        self.client.force_login(self.ada)
+        html = self.client.get("/feed/").content.decode()
+        self.assertIn("Ada removed people from 2 to-dos", page_text_of(html))
+        rows = html.split('class="list-unstyled wb-feed-rows">', 1)[1].split("</ul>")[0]
+        self.assertEqual(
+            [
+                " ".join(re.sub(r"<[^>]+>", " ", row).split())
+                for row in rows.split("</li>")[:-1]
+            ],
+            ["Todo 1 removed Bob", "Todo 0 given up"],
         )
 
     def test_the_project_page(self):
@@ -2144,6 +2199,20 @@ class FinalStateTest(FeedBase):
             self.rows(self.ada), ["Shared from Drafts", "Shared from Plans"]
         )
 
+    def test_a_list_merged_and_restored_is_one_line(self):
+        # Both lists' events, one row per pair of lists (decided 2026-12-14
+        # by the user, verification round 32: "merged 2 lists")
+        ops.merge_list(self.plans, into=self.shared, actor=self.ada)
+        ops.restore(Item.objects.get(pk=self.plans.pk), actor=self.ada)
+        merges = [
+            entry for entry in self.entries() if entry.latest.action == Action.MERGED
+        ]
+        self.assertEqual([entry.count for entry in merges], [1])
+        self.client.force_login(self.ada)
+        text = page_text(self.client.get("/feed/"))
+        self.assertIn("Ada merged Plans into Shared", text)
+        self.assertNotIn("2 lists", text)
+
     def test_edits_of_one_item_count_once(self):
         second = ops.create_todo(
             todolist=self.shared, title="Second point", creator=self.ada
@@ -2225,6 +2294,62 @@ class MovedAcrossThenOnTest(FeedBase):
                 self.assertNotIn(
                     "moved", self.text(self.ada, url).split(" Filter ")[-1]
                 )
+
+    def test_then_into_another_list_keeps_the_first_projects_line(self):
+        # Not back in Website: its line stays (decided 2026-12-14 by the
+        # user, verification round 32: ``moved_back()`` hiding the move to
+        # Shop counted it as come back)
+        ops.move_todos_to([self.todo], todolist=self.inbox, actor=self.ada)
+        ops.move_todo(self.todo, todolist=self.later, actor=self.ada)
+        text = self.text(self.ada, f"/projects/{self.project.pk}/feed/")
+        self.assertIn("Ada moved 1 to-do to Inbox in Shop", text)
+
+    def test_on_to_a_third_project(self):
+        # Website keeps its line, Shop's for a to-do only there for a moment
+        # is hidden (decided 2026-12-14 by the user, verification round 32)
+        third = project("Third", members=[self.ada])
+        backlog = ops.create_list(project=third, title="Backlog", creator=self.ada)
+        Event.objects.all().delete()
+        ops.move_todos_to([self.todo], todolist=self.inbox, actor=self.ada)
+        ops.move_todos_to([self.todo], todolist=backlog, actor=self.ada)
+        text = self.text(self.ada, "/feed/").split(" Filter ")[-1]
+        self.assertIn("Ada moved 1 to-do to Inbox in Shop", text)
+        self.assertNotIn("to Backlog in Third", text)
+        self.assertIn("Ada moved Open point from Website to Third", text)
+        shop = self.text(self.ada).split(" Filter ")[-1]
+        self.assertNotIn("moved", shop)
+
+    def test_back_into_another_list_of_the_first(self):
+        # Back in Website: neither project's line (decided 2026-12-14 by the
+        # user, verification round 32)
+        plans = ops.create_list(project=self.project, title="Plans", creator=self.ada)
+        Event.objects.all().delete()
+        ops.move_todos_to([self.todo], todolist=self.inbox, actor=self.ada)
+        ops.move_todos_to([self.todo], todolist=plans, actor=self.ada)
+        text = self.text(self.ada, "/feed/").split(" Filter ")[-1]
+        self.assertNotIn("1 to-do", text)
+        self.assertEqual(text.count("moved"), 1)
+
+    def test_back_into_another_list_reads_as_the_move_within(self):
+        # Not "from Website to Website" (decided 2026-12-14 by the user,
+        # verification round 32)
+        plans = ops.create_list(
+            project=self.project, title="Plans", creator=self.ada, visible=True
+        )
+        doing = ops.create_group(todolist=plans.todolist, title="Doing")
+        Event.objects.all().delete()
+        ops.move_todos_to([self.todo], todolist=self.inbox, actor=self.ada)
+        ops.move_todos_to([self.todo], todolist=plans, actor=self.ada)
+        for user in [self.ada, self.cleo]:
+            with self.subTest(user=user):
+                text = self.text(user, "/feed/").split(" Filter ")[-1]
+                self.assertIn("Ada moved Open point to Plans", text)
+                self.assertNotIn("from Website", text)
+        # And on into a column there
+        ops.move_todo(self.todo, todolist=plans, group=doing, actor=self.ada)
+        text = self.text(self.ada, "/feed/").split(" Filter ")[-1]
+        self.assertIn("Ada moved Open point to Doing", text)
+        self.assertNotIn("from Website", text)
 
     def test_some_back_count_the_others(self):
         second = ops.create_todo(
@@ -2367,6 +2492,7 @@ class EveryActionRowTest(FeedBase):
     def test_no_row_is_untitled(self):
         other = project("Shop", members=[self.ada])
         inbox = ops.create_list(project=other, title="Inbox", creator=self.ada)
+        drafts = ops.create_list(project=self.project, title="Drafts", creator=self.ada)
         second = ops.create_todo(
             todolist=self.shared, title="Second point", creator=self.ada
         )
@@ -2413,17 +2539,30 @@ class EveryActionRowTest(FeedBase):
         for action in sorted(set(Action) - projects):
             items = lists if action in on_lists else todos
             extra = data.get(action, {})
+            merges = {}
             if action == Action.MERGED:
-                extra = {
-                    "from_list": self.internal.title,
-                    "from_list_id": self.internal.pk,
-                    "to_list": self.shared.title,
-                    "to_list_id": self.shared.pk,
+                # Two merges into Shared, each a row of its own: the events
+                # of one pair of lists are one (``_row_key()``)
+                merges = {
+                    item.pk: {
+                        "from_list": source.title,
+                        "from_list_id": source.pk,
+                        "to_list": self.shared.title,
+                        "to_list_id": self.shared.pk,
+                    }
+                    for item, source in zip(items, [self.internal, drafts], strict=True)
                 }
             cases.append((
                 action,
                 [
-                    {"item": item, "data": {"title": item.title, **extra}}
+                    {
+                        "item": item,
+                        "data": {
+                            "title": item.title,
+                            **extra,
+                            **merges.get(item.pk, {}),
+                        },
+                    }
                     for item in items
                 ],
             ))
@@ -2523,6 +2662,53 @@ class PageEdgeTest(FeedBase):
         first = self.client.get("/feed/")
         self.assertNotIn("Ada reopened", page_text(first))
         self.assertIsNone(first.context["older"])
+
+
+@time_machine.travel(NOW, tick=False)
+class UnseenAtThePagesEdgeTest(FeedBase):
+    """A client's moves through an internal list and back, split by a page's
+    edge: the client sees none of them, as staff (found 2026-12-14,
+    verification round 32: "moved Open point to Shared" on one page, "to
+    Plans" on the next, staff nothing)"""
+
+    def setUp(self):
+        super().setUp()
+        self.plans = ops.create_list(
+            project=self.project, title="Plans", creator=self.ada, visible=True
+        )
+        fillers = self.todos(self.shared, 4)
+        start = NOW - dt.timedelta(hours=3)
+        moves = [
+            (self.plans, start),
+            (self.internal, start + dt.timedelta(minutes=50)),
+            (self.shared, start + dt.timedelta(minutes=100)),
+        ]
+        for todolist, when in moves:
+            ops.move_todo(self.todo, todolist=todolist, actor=self.ada)
+            Event.objects.filter(action=Action.MOVED).filter(
+                created_at__gt=when
+            ).update(created_at=when)
+        # Between the move into the internal list and back, which a client
+        # doesn't get: a page of Bob's, none merging with the next
+        for n, todo in enumerate(fillers):
+            action = Action.EDITED if n % 2 else Action.COMPLETED
+            event_at(self.bob, action, todo, start + dt.timedelta(minutes=99 - n))
+
+    def pages(self, user):
+        self.client.force_login(user)
+        texts, url = [], "/feed/"
+        while url:
+            response = self.client.get(url)
+            texts.append(page_text(response).split(" Filter ")[-1])
+            url = response.context["older"]
+        return texts
+
+    @mock.patch.object(feed, "PAGE_SIZE", 5)
+    def test_neither_half_shows(self):
+        for user in [self.ada, self.cleo]:
+            with self.subTest(user=user):
+                pages = self.pages(user)
+                self.assertNotIn("moved Open point", " ".join(pages))
 
 
 class GoneAssigneesTest(TestCase):
