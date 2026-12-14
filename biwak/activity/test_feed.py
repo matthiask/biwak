@@ -222,10 +222,12 @@ class CreatedAndAssignedTest(FeedBase):
         )
         self.client.force_login(self.ada)
         text = page_text(self.client.get("/feed/"))
-        # The merged entry's rows without the actor (decided 2026-12-13)
+        # The merged entry's rows: the title and what the line doesn't say
+        # (decided 2026-12-13 by the user)
         self.assertIn("Ada created 2 to-dos in Shared", text)
-        self.assertIn("created Pack and took it on", text)
-        self.assertIn("created Ship and assigned it to Bob", text)
+        self.assertIn("Pack taken on", text)
+        self.assertIn("Ship assigned to Bob", text)
+        self.assertNotIn("created Pack", text)
         self.assertNotIn("assigned Bob to", text)
 
     def test_all_assignments_of_the_minute(self):
@@ -284,7 +286,7 @@ class CreatedAndAssignedTest(FeedBase):
 class TakingItOnTest(FeedBase):
     """Assigning oneself reads "took on", one wording with "created … and
     took it on"; the project page puts a creation and its assignment in one
-    line; a merged entry's rows don't repeat the actor (decided 2026-12-13
+    line; a merged entry's rows are the titles alone (decided 2026-12-13
     by the user, UI review)"""
 
     def test_alone_and_merged(self):
@@ -300,11 +302,29 @@ class TakingItOnTest(FeedBase):
                 # The time in the gutter, before the line (decided 2026-12-13)
                 self.assertIn("Ada took on 3 to-dos in Shared", text)
                 self.assertLess(text.index(time), text.index("Ada took on"))
-                self.assertIn("took on Todo 0", text)
+                self.assertIn("Todo 0", text)
+                # The line says who did what, the rows name the to-dos
+                self.assertNotIn("took on Todo", text)
                 self.assertNotIn("assigned Ada to", text)
                 # The rows don't repeat Ada, nor the entry's time
                 self.assertEqual(text.count("Ada took on"), 1)
                 self.assertEqual(text.count(time), 1)
+
+    def test_rows_are_titles_in_every_language(self):
+        """ "Ada hat 3 To-dos erledigt", then the titles: not "hat Todo 0
+        erledigt" on every row (decided 2026-12-13 by the user)"""
+        todos = self.todos(self.shared, 3)
+        with time_machine.travel(NOW, tick=False):
+            for todo in todos:
+                ops.complete(todo, actor=self.ada)
+        self.ada.language = "de"
+        self.ada.save()
+        self.client.force_login(self.ada)
+        html = self.client.get("/feed/").content.decode()
+        rows = html.split('class="list-unstyled wb-feed-rows">', 1)[1].split("</ul>")[0]
+        text = " ".join(re.sub(r"<[^>]+>", " ", rows).split())
+        self.assertEqual(text, "Todo 2 Todo 1 Todo 0")
+        self.assertIn("hat 3 To-dos erledigt", page_text(self.client.get("/feed/")))
 
     def test_a_row_at_another_time_has_it(self):
         todos = self.todos(self.shared, 2)
@@ -398,6 +418,18 @@ class ConversationTest(FeedBase):
         self.assertEqual(
             [e.excerpt for e in entry.comments], ["First", "Second", "Third"]
         )
+
+    def test_its_mark_is_the_latest_commenter(self):
+        """A face like every entry's, the comment icon in the gutter
+        (decided 2026-12-13 by the user)"""
+        self.comment(self.ada, 30, text="First")
+        self.comment(self.bob, 10, text="Second")
+        self.client.force_login(self.ada)
+        html = self.client.get("/feed/").content.decode()
+        mark = html.split('class="wb-feed-mark">', 1)[1].split("</div>")[0]
+        self.assertIn('title="Bob Example"', mark)
+        gutter = html.split('class="wb-feed-kind">', 1)[1].split("</span>")[0]
+        self.assertIn("bi-chat", gutter)
 
     def test_other_events_in_between_dont_break_it_up(self):
         self.comment(self.ada, 40, text="First")
@@ -1523,7 +1555,11 @@ class MoveBackTest(FeedBase):
         for url in [f"/people/{self.ada.pk}/", f"/feed/?person={self.ada.pk}"]:
             with self.subTest(url=url):
                 text = page_text(self.client.get(url))
-                self.assertEqual(text.count("moved Open point"), 2)
+                # One entry, its rows where it went (decided 2026-12-13)
+                self.assertIn("Ada moved 2 to-dos", text)
+                self.assertIn("Open point to Plans", text)
+                self.assertIn("Open point to Shared", text)
+                self.assertNotIn("Later", text.split("Filter", 1)[-1])
 
     def test_someone_elses_toggles_in_between_show_in_a_persons_feed(self):
         ops.complete(self.todo, actor=self.ada)
@@ -1666,7 +1702,8 @@ class GoneAssigneesTest(TestCase):
         self.client.force_login(ada)
         text = " ".join(strip_tags(self.client.get("/feed/").content.decode()).split())
         self.assertIn("assigned someone to Copy", text)
-        self.assertIn("removed someone from Copy", text)
+        # A merged entry's row (decided 2026-12-13 by the user)
+        self.assertIn("Copy removed someone", text)
         self.assertIn("created Pack and assigned it to someone", text)
         self.assertNotIn("assigned to", text)
         self.assertNotIn("removed from", text)

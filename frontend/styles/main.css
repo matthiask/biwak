@@ -2125,12 +2125,6 @@ button.wb-signal:hover {
   grid-area: mark;
 }
 
-.wb-feed-mark-icon {
-  background: var(--wb-neutral-bg);
-  color: var(--wb-neutral-ink);
-  font-size: 0.875rem;
-}
-
 .wb-feed-project {
   grid-area: project;
   color: var(--bs-secondary-color);
@@ -2146,14 +2140,17 @@ button.wb-signal:hover {
   min-width: 0;
 }
 
-/* "Actor verb Title" reads as one unit */
+/* "Actor verb Title" reads as one unit and as the entry's strongest line
+   (decided 2026-12-13 by the user: it barely stood out from the content):
+   the emphasis color, the actor semibold; the content below is muted */
 .wb-feed-headline {
+  color: var(--bs-emphasis-color);
   font-weight: 500;
   line-height: 1.5rem;
 }
 
 .wb-feed-headline .wb-event-actor {
-  font-weight: inherit;
+  font-weight: 600;
 }
 
 .wb-feed-body > .wb-excerpt {
@@ -2168,6 +2165,15 @@ button.wb-signal:hover {
 
 .wb-feed-rows > li + li {
   margin-top: 0.25rem;
+}
+
+/* What a merged entry's line doesn't say: to whom, where to (activity/_row.html) */
+.wb-feed-row-detail {
+  color: var(--bs-secondary-color);
+}
+
+.wb-feed-row-detail::before {
+  content: "– ";
 }
 
 .wb-feed-row-time {
@@ -2191,7 +2197,7 @@ button.wb-signal:hover {
 }
 
 .wb-feed-comment-who {
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .wb-feed-comment-text {
