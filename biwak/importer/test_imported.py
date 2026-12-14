@@ -175,6 +175,23 @@ class ImportedTest(TestCase):
         self.call("-v", "0")
         self.assertEqual(self.err.getvalue(), "")
 
+    def test_deleted_in_biwak_marked_by_a_project_run(self):
+        """A mapping a ``--project`` run marked deleted (``deleted_at``)
+        is named too while its project is gone (decided 2026-12-14 by the
+        user, verification round 32); one marked deleted whose project
+        exists ("Gone") isn't"""
+        self.client_.data["/projects.json"].append({"id": 103, "name": "Old camp"})
+        Project.objects.filter(name="Old camp").delete()
+        ImportedObject.objects.filter(basecamp_id=103).update(
+            deleted_at="2026-12-02T09:00:00Z"
+        )
+        runs = self.call("-v", "0")
+        self.assertEqual(self.projects(runs), ["102", "101"])
+        self.assertEqual(
+            self.err.getvalue(),
+            "1 imported project deleted in Biwak, not imported again: Old camp (103)\n",
+        )
+
     def test_all_listed_nothing_reported(self):
         self.client_.data["/projects.json"].append({"id": 103, "name": "Old camp"})
         self.call("-v", "0")

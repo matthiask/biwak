@@ -58,7 +58,9 @@ verification round 8: the dry run crashed).
   project was deleted in Biwak, which the run skips ("1 imported project
   deleted in Biwak, not imported again: Name (ID)", Basecamp's name:
   `deleted_in_biwak()`; one Basecamp doesn't list either is gone on both
-  sides, not named). Not with `--project` or `--templates`. Each
+  sides, not named; also a mapping a `--project` run marked deleted
+  (`deleted_at`) while its project is gone, decided 2026-12-14 by the
+  user, verification round 32). Not with `--project` or `--templates`. Each
   project runs in its own process (`manage.py import_basecamp --project
   N`, `run_project()`), so memory stays bounded, with "[2/14] Name (ID)"
   before it; the options are passed on (`--dry-run`, `--archive`,
