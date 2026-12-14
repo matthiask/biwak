@@ -218,6 +218,9 @@ read as a verb, binning the project).
   of a filter row share its width, a long choice or label is cut;
   checkboxes and buttons keep their width. Narrower screens wrap as
   before; a list's filter menu stacks its fields.
+- **"Reset filters"** is a small link at the end of the row, centred
+  on the fields (decided 2026-12-14 by the user, as in Workbench), not a
+  button.
 - **On phones** (2026-11-22: the feed's filters took five rows before
   the first entry) a filter form with several fields sits behind a
   "Filters" button saying how many are set (`.wb-filter-disclosure`,
