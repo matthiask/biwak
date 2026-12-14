@@ -62,6 +62,12 @@
                     >{% person_link people.1 %}</span>{% endcapture %}
                     {% if people|length == 2 %}
                       {% blocktranslate %}{{ first }} and {{ second }} on {{ subject }}{% endblocktranslate %}
+                    {% elif people|length == 3 %}
+                      {# Three others all named, not "and 1 other" (decided 2026-12-14) #}
+                      {% capture as third %}<span
+                        class="wb-event-actor"
+                      >{% person_link people.2 %}</span>{% endcapture %}
+                      {% blocktranslate %}{{ first }}, {{ second }} and {{ third }} on {{ subject }}{% endblocktranslate %}
                     {% else %}
                       {% blocktranslate count others=people|length|add:"-2" %}{{ first }}, {{ second }} and {{ others }} other on {{ subject }}{% plural %}{{ first }}, {{ second }} and {{ others }} others on {{ subject }}{% endblocktranslate %}
                     {% endif %}

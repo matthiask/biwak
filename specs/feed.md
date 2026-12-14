@@ -197,7 +197,8 @@ From the events (`biwak/activity/`, `notifications.md`);
     page's background), two faces at most; the viewer's own only when
     nobody else commented. The headline names the others in the order
     they first commented, linked as every name, then the item: "Bob on
-    …", "Bob and Cleo on …", "Bob, Cleo and 2 others on …" (instead of
+    …", "Bob and Cleo on …", "Bob, Cleo and Dan on …", from four "Bob,
+    Cleo and 2 others on …" (three named, not "and 1 other", 2026-12-14; instead of
     "Conversation on …"), the viewer alone by their name.
     `feed.Conversation.people()`, from the comments the viewer may see:
     nobody whose comments are all hidden from a client is named to

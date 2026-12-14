@@ -515,7 +515,7 @@ class ConversationTest(FeedBase):
         Membership.objects.create(project=self.project, user=eve)
         self.assertEqual(
             self.mark(eve),
-            (["Bob Example", "Dan Example"], "Bob, Dan and 1 other on Open point"),
+            (["Bob Example", "Dan Example"], "Bob, Dan and Ada on Open point"),
         )
 
     def test_three_and_more_others(self):
@@ -559,7 +559,7 @@ class ConversationTest(FeedBase):
         self.assertEqual(self.mark(self.cleo), (["Ada Example"], "Ada on Secret"))
         self.assertEqual(
             self.mark(self.bob),
-            (["Dan Example", "Ada Example"], "Dan, Ada and 1 other on Secret"),
+            (["Dan Example", "Ada Example"], "Dan, Ada and Cleo on Secret"),
         )
 
     def test_other_events_in_between_dont_break_it_up(self):
