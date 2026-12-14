@@ -10,7 +10,13 @@ the browser or the bundle they're skipped; ``./runtests.sh --exclude-tag
 e2e`` leaves them out.
 
 Each test logs in through a session cookie and waits for what it expects
-(Playwright's waiting, no sleeps).
+(Playwright's waiting, no sleeps). What made them flaky in CI: reading
+without waiting (``all_inner_texts()`` in an ``assertEqual``; use
+``expect(...).to_have_text([...])``); a held clock (``page.clock``)
+running before the event that sets the timer arrived (wait for the state
+it sets first, as ``data-live-state="offline"`` after closing the
+socket); keys typed one by one where the code groups by time (Yjs's undo
+within 500 ms; ``keyboard.insert_text()``).
 
 This module is the shared base (``E2ETestCase``, the ASGI server thread,
 helpers); the tests are in ``test_e2e_<area>.py`` by area.
@@ -37,9 +43,14 @@ from biwak.test_utils import person, project
 
 
 try:
-    from playwright.sync_api import expect, sync_playwright
+    from playwright.sync_api import (
+        TimeoutError as PlaywrightTimeoutError,
+        expect,
+        sync_playwright,
+    )
 except ImportError:  # pragma: no cover
     expect = sync_playwright = None
+    PlaywrightTimeoutError = TimeoutError
 try:
     import uvicorn
 except ImportError:  # pragma: no cover
