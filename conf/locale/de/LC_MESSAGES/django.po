@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-14 15:51+0100\n"
+"POT-Creation-Date: 2026-12-14 17:51+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -7856,6 +7856,12 @@ msgstr "(in %(where)s)"
 msgid "Basecamp import"
 msgstr "Basecamp-Import"
 
+#: biwak/templates/activity/_feed_page.html
+#: biwak/templates/activity/lantern.html
+#: biwak/templates/items/todos_by_due.html biwak/templates/search/search.html
+msgid "Older"
+msgstr "Ältere"
+
 #: biwak/templates/activity/_lantern_groups.html
 #: biwak/templates/activity/_subject.html biwak/templates/activity/lantern.html
 #: biwak/templates/bookmarks/_item_row.html biwak/templates/checkins/_due.html
@@ -8008,10 +8014,9 @@ msgstr "mit %(target)s zusammengeführt"
 msgid "Filters"
 msgstr "Filter"
 
-#: biwak/templates/activity/feed.html biwak/templates/activity/lantern.html
-#: biwak/templates/items/todos_by_due.html biwak/templates/search/search.html
-msgid "Older"
-msgstr "Ältere"
+#: biwak/templates/activity/feed.html
+msgid "Newest"
+msgstr "Neueste"
 
 #: biwak/templates/activity/history.html
 msgid "(none)"

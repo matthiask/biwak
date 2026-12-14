@@ -36,8 +36,11 @@
       {% include "_filter_buttons.html" with reset_url=url %}
     </form>
   </details>
-  {% include "activity/_entries.html" %}
-  {% if older %}
-    <p class="mt-4"><a class="btn btn-quiet" href="{{ older }}">{% translate "Older" %}</a></p>
+  {% if newest %}
+    {# A page further down, opened by its address (specs/feed.md, "Paging") #}
+    <p class="mb-3"><a class="btn btn-sm btn-quiet" href="{{ newest }}">{% translate "Newest" %}</a></p>
   {% endif %}
+  <div data-feed-pages>
+    {% include "activity/_feed_page.html" %}
+  </div>
 {% endblock content %}

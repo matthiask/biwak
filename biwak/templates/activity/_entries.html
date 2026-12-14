@@ -6,11 +6,11 @@
   by the user, comparing with Basecamp; specs/feed.md, "How it looks")
 {% endcomment %}
 {% for day, label, entries in days %}
-  <section class="wb-feed-day">
+  <section class="wb-feed-day" data-feed-day="{{ day|date:"Y-m-d" }}">
     <h2 class="wb-subheading wb-feed-day-heading">
       {% if label %}{{ label }} · {% endif %}{{ day|dateformat:"WEEKDAY_DATE_FORMAT" }}
     </h2>
-    <ul class="list-unstyled wb-feed{% if project %} wb-feed-in-project{% endif %}">
+    <ul class="list-unstyled wb-feed{% if project %} wb-feed-in-project{% endif %}" data-feed-entries>
       {% for entry in entries %}
         {% with event=entry.latest %}
           <li class="wb-event wb-feed-entry" data-kb-row>
