@@ -2141,7 +2141,7 @@ button.wb-signal:hover {
 .wb-feed-face-behind {
   position: absolute;
   top: 0;
-  left: -0.5rem;
+  left: -0.625rem;
   display: inline-flex;
 }
 
