@@ -1229,7 +1229,7 @@ def _archived_at(project):
 @transaction.atomic
 def archive_project(project, *, actor):
     """Out of the lists and the feed; everything stays readable; archiving
-    an archived project changes nothing. Its
+    an archived project changes nothing (False, True when it archived). Its
     public links end for good (specs/public-links.md): its lock taken
     before deciding, as ``create_public_link()`` takes it (found
     2026-11-29, after verification round 6)."""
@@ -1241,11 +1241,12 @@ def archive_project(project, *, actor):
     # verification round 31: ``archived_at`` moved, a second event)
     project.archived_at = _archived_at(project)
     if project.archived_at is not None:
-        return
+        return False
     end_links(project=project)
     project.archived_at = timezone.now()
     project.save(update_fields=["archived_at"])
     record(actor=actor, action=Action.ARCHIVED, project=project)
+    return True
 
 
 # Merging projects (specs/merging-projects.md) -------------------------------

@@ -84,12 +84,24 @@ class ProjectsCLITest(test_cli.CLITest):
         self.assertEqual(output, f"Archived #{self.zebra.pk} Zebra.\n")
         self.zebra.refresh_from_db()
         self.assertIsNotNone(self.zebra.archived_at)
+        # Archived already: said so (decided 2026-12-14 by the user,
+        # verification round 32)
+        result = self.biwak("projects", "archive", self.zebra.pk)
+        self.assertEqual(result.exit_code, 0)
+        self.assertEqual(
+            result.output, f"#{self.zebra.pk} Zebra is archived already.\n"
+        )
         data = json.loads(
             self.biwak("projects", "unarchive", self.zebra.pk, "--json").stdout
         )
         self.assertEqual(data["id"], self.zebra.pk)
         self.zebra.refresh_from_db()
         self.assertIsNone(self.zebra.archived_at)
+        # Not archived: said so (decided 2026-12-14 by the user,
+        # verification round 32)
+        result = self.biwak("projects", "unarchive", self.zebra.pk)
+        self.assertEqual(result.exit_code, 0)
+        self.assertEqual(result.output, f"#{self.zebra.pk} Zebra isn't archived.\n")
         cleo = person("Cleo", client=True)
         Membership.objects.create(project=self.zebra, user=cleo)
         result = self.biwak("projects", "archive", self.zebra.pk, user=cleo)

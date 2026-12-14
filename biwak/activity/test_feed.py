@@ -1872,6 +1872,146 @@ class ProjectPageNetTest(FeedBase):
         self.assertEqual([e.action for e in lines], [Action.COMMENTED] * 8)
 
 
+class ProjectPageMovesAcrossTest(FeedBase):
+    """The project page's latest lines of moves to another project as the
+    activity's: a round trip leaves no line in the project it left, a move
+    on there keeps "from Website" (found 2026-12-14 in verification round
+    32)"""
+
+    def setUp(self):
+        super().setUp()
+        self.shop = project("Shop", members=[self.ada, self.cleo])
+        self.inbox = ops.create_list(
+            project=self.shop, title="Inbox", creator=self.ada, visible=True
+        )
+        self.later = ops.create_list(
+            project=self.shop, title="Later", creator=self.ada, visible=True
+        )
+        Event.objects.all().delete()
+
+    def text(self, user, project):
+        self.client.force_login(user)
+        return page_text(self.client.get(project.get_absolute_url()))
+
+    def test_there_and_back_leaves_no_line(self):
+        ops.move_todos_to([self.todo], todolist=self.inbox, actor=self.ada)
+        ops.move_todos_to([self.todo], todolist=self.shared, actor=self.ada)
+        self.assertNotIn("moved", self.text(self.ada, self.project))
+
+    def test_moved_on_there_keeps_the_source(self):
+        ops.move_todos_to([self.todo], todolist=self.inbox, actor=self.ada)
+        ops.move_todo(self.todo, todolist=self.later, actor=self.ada)
+        for user in [self.ada, self.cleo]:
+            with self.subTest(user=user):
+                self.assertIn(
+                    "Ada moved Open point from Website to Later",
+                    self.text(user, self.shop),
+                )
+
+
+class LatestCountsShownLinesTest(FeedBase):
+    """``feed.latest()`` counts the lines as the project page shows them,
+    the others' events read (``_others()``): never fewer than 8 where there
+    are more (found 2026-12-14 in verification round 32: counted without
+    them, a line they hide left 7)"""
+
+    def at(self, minutes):
+        return time_machine.travel(NOW - dt.timedelta(minutes=minutes), tick=False)
+
+    def lines(self, user):
+        self.client.force_login(user)
+        with time_machine.travel(NOW, tick=False):
+            return self.client.get(self.project.get_absolute_url()).context["events"]
+
+    def fill(self):
+        """An old comment, four completions undone (8 events, no line) and
+        seven comments"""
+        toggle, talk = self.todos(self.shared, 2)
+        with self.at(300):
+            ops.add_comment(talk, author=self.ada, content="Old")
+        for n in range(4):
+            with self.at(100 - 2 * n):
+                ops.complete(toggle, actor=self.ada)
+            with self.at(99 - 2 * n):
+                ops.reopen(toggle, actor=self.ada)
+        for n in range(7):
+            with self.at(80 - n):
+                ops.add_comment(talk, author=self.ada, content=f"Note {n}")
+
+    def test_a_client(self):
+        # Moved into an internal list and back: the client sees only the
+        # move back, which the move they don't see cancels out
+        self.fill()
+        with self.at(20):
+            ops.move_todo(self.todo, todolist=self.internal, actor=self.ada)
+        with self.at(10):
+            ops.move_todo(self.todo, todolist=self.shared, actor=self.ada)
+        lines = self.lines(self.cleo)
+        self.assertEqual(len(lines), 8)
+        self.assertNotIn(Action.MOVED, [e.action for e in lines])
+
+    def test_staff(self):
+        # An internal to-do's completion beyond what's read first, undone
+        # within the hour: the reopening alone isn't a line
+        self.fill()
+        with self.at(130):
+            ops.complete(self.secret, actor=self.ada)
+        with self.at(90):
+            ops.reopen(self.secret, actor=self.ada)
+        lines = self.lines(self.ada)
+        self.assertEqual(len(lines), 8)
+        self.assertNotIn(Action.REOPENED, [e.action for e in lines])
+
+
+class LatestLooksAheadTest(FeedBase):
+    """``feed.latest()`` reads on to the older half of a completion or a
+    move undone, as ``_edge()`` keeps them on one page: the project page
+    nets them out as the activity does (found 2026-12-14 in verification
+    round 32: "Ada reopened Open point" with its completion more than 16
+    events and a minute below)"""
+
+    def at(self, minutes):
+        return time_machine.travel(NOW - dt.timedelta(minutes=minutes), tick=False)
+
+    def lines(self, user):
+        self.client.force_login(user)
+        with time_machine.travel(NOW, tick=False):
+            return self.client.get(self.project.get_absolute_url()).context["events"]
+
+    def setUp(self):
+        super().setUp()
+        (self.topic,) = self.todos(self.shared, 1)
+
+    def talk(self):
+        for n in range(20):
+            with self.at(50 - n):
+                ops.add_comment(self.topic, author=self.bob, content=f"Note {n}")
+
+    def test_completed_and_reopened(self):
+        with self.at(60):
+            ops.complete(self.todo, actor=self.ada)
+        self.talk()
+        with self.at(5):
+            ops.reopen(self.todo, actor=self.ada)
+        for user in [self.ada, self.cleo]:
+            with self.subTest(user=user):
+                lines = self.lines(user)
+                self.assertEqual([e.action for e in lines], [Action.COMMENTED] * 8)
+
+    def test_moved_and_back(self):
+        plans = ops.create_list(
+            project=self.project, title="Plans", creator=self.ada, visible=True
+        )
+        Event.objects.all().delete()
+        with self.at(60):
+            ops.move_todo(self.todo, todolist=plans, actor=self.ada)
+        self.talk()
+        with self.at(5):
+            ops.move_todo(self.todo, todolist=self.shared, actor=self.ada)
+        lines = self.lines(self.ada)
+        self.assertEqual([e.action for e in lines], [Action.COMMENTED] * 8)
+
+
 class MoveBackTest(FeedBase):
     """A to-do moved into another column or list and back shows nothing,
     like completing and reopening (decision B, specs/feed.md)"""

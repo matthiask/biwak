@@ -5861,3 +5861,28 @@ paged (a person's page, Home, the project page), nothing more is read:
 the client's events being a part of staff's, their cut is never newer,
 so the newest half shows (or hides) for both alike, the other half
 beyond the cut.
+
+Built (2026-12-14, `fix49-latest`): to fix 9, the project page's latest
+events go through what the activity does before joining
+(`feed.netted()`, which `merge()` now calls too: netting with the
+others' events, `moved_from` on the moves shown, `without_round_trips()`)
+and each through `final_state()`, so a round trip leaves no line in the
+project it left and a move on there reads "from Website"; to fix 10,
+`feed.latest()` counts its lines with that same `netted()`, the others'
+events read (a query per check, only where there are toggles or moves),
+round trips' lines included; to fix 11, it also reads on to the older
+half of a toggle or move a loaded one may cancel out with (the same item
+and person within the hour, from `_others()`, `_paired_below()`), still
+at most `LATEST_AT_MOST`; to fix 12 with decision 7, an assignment alone
+names only `feed.assigned_ids()` (its assignees without `taken_off`),
+also for "took on" (`took_it_on()`; the timeline, which tells the
+taking off, still names them: `attach(…, taken_off=True)`), and with
+everybody taken off it reads as the creation, "Ada created Asked"
+(chosen while building it, confirmed by the user the same day); to fix 15 with decision 8,
+`archive_project()` says whether it archived, the page sets the Undo's
+session key only then, the CLI reads the project before the change, as
+`todos obsolete` does, and says "#4 Website is archived already." (CLI
+0.102.10), and, decided afterwards by the user, `projects unarchive` "#4
+Website isn't archived." (CLI 0.102.11; the page's bringing back says
+nothing anyway, now tested); to fix 16, `dashboard.md` says Home reads the newest 100 events
+in one query, `latest(events, 50)` never reading on.

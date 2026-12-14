@@ -782,7 +782,8 @@ def entries_for(item, user, comments):
         .order_by("created_at", "pk")
     )
     events = relevant(events, user, comments)
-    feed.attach(events, user)
+    # The timeline tells the taking off too: those taken off still named
+    feed.attach(events, user, taken_off=True)
     add_target_folders(events, user)
     if not user.is_client:
         # "edited this" links to the history, staff only (specs/feed.md)

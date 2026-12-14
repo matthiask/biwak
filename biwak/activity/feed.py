@@ -283,10 +283,13 @@ def _older_comments(events, found):
     )
 
 
-def _people_of(event):
-    """The people an event is about: those assigned, those it was shared
-    with"""
+def _people_of(event, *, taken_off=True):
+    """The people an event is about: those assigned (without those taken
+    off again within the creation's minute unless ``taken_off``,
+    ``assigned_ids()``), those it was shared with"""
     match event.action:
+        case Action.ASSIGNED if not taken_off:
+            return assigned_ids(event)
         case Action.ASSIGNED | Action.UNASSIGNED:
             return event.data.get("assignees", [])
         case Action.SHARED:
@@ -296,6 +299,16 @@ def _people_of(event):
             added, removed = _people_changed(event)
             return sorted(added | removed)
     return []
+
+
+def assigned_ids(event):
+    """The IDs an assignment assigned, without those taken off again within
+    its creation's minute (``taken_off``, ``notify.forget_taken_off()``):
+    alone (Home, the activity filtered) it names them no more than joined
+    to its creation (decided 2026-12-14 by the user, verification round
+    32: "Ada assigned Bob, Dan to Asked")"""
+    taken_off = set(event.data.get("taken_off", ()))
+    return [pk for pk in event.data.get("assignees", ()) if pk not in taken_off]
 
 
 def _people_changed(event):
@@ -314,14 +327,16 @@ def _named(person, viewer):
     return name
 
 
-def attach(events, user):
+def attach(events, user, *, taken_off=False):
     """What rendering needs besides the event: the assigned people's names
     (``event.assignee_names``, also those something was shared with, and
     ``event.assignee_links``, by ID, linked to their pages where the viewer
     may open them; ``event.people_added`` and ``event.people_removed`` of
     a check-in's people asked), the target list of moves the viewer may see
     (``event.target_list``) and the project on the item, which saves a
-    query per link"""
+    query per link. Assignments don't name those taken off again within
+    the creation's minute (``assigned_ids()``), unless ``taken_off`` (the
+    timeline, which tells the taking off too)"""
     from biwak.organizations.people import known_ids, linked_name
 
     ids = {pk for event in events for pk in _people_of(event)}
@@ -338,16 +353,25 @@ def attach(events, user):
                 for u in event.project.people_known_to(user, people.values())
             }
         names = known.get(event.project_id, {})
-        event.assignee_names = [names[pk] for pk in _people_of(event) if pk in names]
+        shown = _people_of(event, taken_off=taken_off)
+        event.assignee_names = [names[pk] for pk in shown if pk in names]
         # By ID, for what puts several events together (specs/timeline.md)
         event.assignee_links = {
-            pk: linked_name(people[pk], names[pk], pages)
-            for pk in _people_of(event)
-            if pk in names
+            pk: linked_name(people[pk], names[pk], pages) for pk in shown if pk in names
         }
         # "took it on" (decided 2026-12-13 by the user, UI review), "gave
         # it up" (decided 2026-12-14 by the user, verification round 32)
-        event.is_self_assigned = is_self_assigned(event)
+        event.is_self_assigned = (
+            is_self_assigned(event) if taken_off else took_it_on(event)
+        )
+        # Everybody taken off again: the creation's line, which a mention
+        # would have been on without the assignment
+        event.nobody_left = (
+            not taken_off
+            and event.action == Action.ASSIGNED
+            and bool(event.data.get("taken_off"))
+            and not assigned_ids(event)
+        )
         event.is_self_removal = is_self_removal(event)
         if event.action == Action.EDITED and "people_was" in event.data:
             added, removed = _people_changed(event)
@@ -369,6 +393,18 @@ def is_self_assigned(event):
         event.action == Action.ASSIGNED
         and event.actor_id is not None
         and event.data.get("assignees") == [event.actor_id]
+    )
+
+
+def took_it_on(event):
+    """``is_self_assigned()`` for the feed's lines: of its actor alone once
+    those taken off again within the creation's minute are left out
+    (``assigned_ids()``, decided 2026-12-14 by the user, verification round
+    32)"""
+    return (
+        event.action == Action.ASSIGNED
+        and event.actor_id is not None
+        and assigned_ids(event) == [event.actor_id]
     )
 
 
@@ -683,7 +719,7 @@ class Entry:
     @property
     def took_on(self):
         """Assignments of their actor alone: "Ada took on 4 to-dos" """
-        return all(is_self_assigned(row) for row in self.rows)
+        return all(took_it_on(row) for row in self.rows)
 
     @property
     def gave_up(self):
@@ -818,14 +854,23 @@ def final_state(events):
     if key := PEOPLE_KEYS.get(latest.action):
         row.data[key] = list(
             dict.fromkeys(
-                pk for event in reversed(events) for pk in event.data.get(key, ())
+                pk
+                for event in reversed(events)
+                for pk in (
+                    assigned_ids(event)
+                    if event.action == Action.ASSIGNED
+                    else event.data.get(key, ())
+                )
             )
         )
+        # Those taken off again are out of it already (``assigned_ids()``)
+        row.data.pop("taken_off", None)
+        row.nobody_left = latest.action == Action.ASSIGNED and not row.data[key]
         row.assignee_links = {}
         for event in reversed(events):
             row.assignee_links |= getattr(event, "assignee_links", {})
         row.assignee_names = list(row.assignee_links.values())
-        row.is_self_assigned = is_self_assigned(row)
+        row.is_self_assigned = took_it_on(row)
         row.is_self_removal = is_self_removal(row)
     elif latest.action == Action.MOVED and any(
         getattr(event, "moved_from", False) is None for event in events
@@ -1286,8 +1331,9 @@ LATEST_AT_MOST = 100
 
 def latest(events, count):
     """The latest of ``events`` (a queryset, newest first) for ``count``
-    lines after ``with_assignments()``: read on until that many are left
-    after joining, and down to ``WITH_CREATION`` below the last of them, so
+    lines after ``netted()`` and ``with_assignments()``: read on until that
+    many are left after netting (with the others' events, as the page,
+    found 2026-12-14 in verification round 32) and joining, and down to ``WITH_CREATION`` below the last of them, so
     that no assignment among them misses its creation (decided 2026-12-13
     by the user, verification round 29: the project page cut its 8 before
     joining, "Ada assigned Bob" without "Ada created …"). A query, more
@@ -1306,16 +1352,24 @@ def latest(events, count):
         last = loaded[-1]
         below = events.filter(cursors.older("created_at", last.created_at, last.pk))
         room = LATEST_AT_MOST - len(loaded)
-        # Netted without the others' events, which only break runs up:
-        # never more lines than the page shows
-        lines = _unjoined(netted(loaded, others=()))
+        # Netted as the page nets them, with the others' events, which
+        # also join runs (``timeline._unseen()``): a line they hide isn't
+        # counted (found 2026-12-14 in verification round 32: 7 lines)
+        others = _others(loaded)
+        lines = _unjoined(netted(loaded, others=others))
         if len(lines) >= count:
             edge = lines[count - 1].created_at - WITH_CREATION
+            # And down to the older half of what a loaded event may cancel
+            # out, as ``_edge()`` keeps them on one page (found 2026-12-14
+            # in verification round 32: "Ada reopened X" on the project
+            # page, the activity nothing)
+            edge = min(edge, _paired_below(loaded, others) or edge)
             if last.created_at < edge or edge >= floor:
                 break
             # Read on to the edge, and check again: a creation read joins
             # its assignment, and the next line moving up may need its
-            # creation too (found 2026-12-14 in verification round 31)
+            # creation too (found 2026-12-14 in verification round 31), a
+            # completion read its own undoing
             loaded += below.filter(created_at__gte=edge)[:room]
             floor = edge
             more = len(loaded) < LATEST_AT_MOST
@@ -1326,21 +1380,56 @@ def latest(events, count):
     return loaded
 
 
+def _paired_below(loaded, others):
+    """When the oldest of ``others`` (``_others()``) is which a person's
+    toggle or move of ``loaded`` may cancel out with: the same item, the
+    same person (``timeline.who()``), within ``_together()`` of their
+    oldest one loaded; None without any"""
+    from biwak.activity.timeline import who
+
+    oldest = {}
+    for event in loaded:
+        if event.action in NET_CHANGES and event.item_id:
+            oldest[event.item_id, who(event)] = event
+    return min(
+        (
+            other.created_at
+            for other in others
+            if (event := oldest.get((other.item_id, who(other))))
+            and other.created_at <= event.created_at
+            and _together(other, event)
+        ),
+        default=None,
+    )
+
+
 def netted(events, *, others=None):
-    """``events`` (newest first) without the completing, reopening and
-    moves a later one cancels out (``timeline.cancelled()``,
-    ``moved_back()``), as ``merge()`` leaves them out: the project page's
-    latest events (found 2026-12-14 in verification round 31: they showed
-    every one). ``others`` from ``_others()`` unless given, a query where
-    there are any."""
-    from biwak.activity.timeline import cancelled, moved_back
+    """``events`` (newest first) as ``merge()`` takes them before joining:
+    without the completing, reopening and moves a later one cancels out
+    (``timeline.cancelled()``, ``moved_back()``), the moves shown carrying
+    the move to another project they hid (``moved_from``), without the
+    projects' lines of round trips (``without_round_trips()``). Also the
+    project page's latest events (found 2026-12-14 in verification rounds
+    31 and 32: they showed every one, the line "moved 1 to-do to Inbox in
+    Shop" after it came back, and no "from Website"). ``others`` from
+    ``_others()`` unless given, a query where there are any."""
+    from biwak.activity.timeline import cancelled, moved_back, moved_from
 
     if others is None:
         others = _others(events)
     hidden = cancelled(events, together=_together, others=others) | moved_back(
         events, together=_together, others=others
     )
-    return [event for event in events if event.pk not in hidden]
+    carried = moved_from(events, together=_together, others=others)
+    for event in events:
+        # Every key, ``None`` too (back in the project it started in):
+        # ``final_state()`` asks whether there is one; none left over from
+        # an earlier netting of fewer events (``latest()``)
+        if event.pk in carried:
+            event.moved_from = carried[event.pk]
+        elif hasattr(event, "moved_from"):
+            del event.moved_from
+    return without_round_trips([event for event in events if event.pk not in hidden])
 
 
 def merge(events, *, others=None):
@@ -1353,20 +1442,9 @@ def merge(events, *, others=None):
     day, become one entry. A person's completing and reopening an item
     back and forth (each within an hour of the one before, on the same
     day) shows as the net change (``timeline.cancelled()``)."""
-    from biwak.activity.timeline import cancelled, moved_back, moved_from, who
+    from biwak.activity.timeline import who
 
-    if others is None:
-        others = _others(events)
-    hidden = cancelled(events, together=_together, others=others) | moved_back(
-        events, together=_together, others=others
-    )
-    carried = moved_from(events, together=_together, others=others)
-    for event in events:
-        if event.pk in carried:
-            event.moved_from = carried[event.pk]
-    events = [event for event in events if event.pk not in hidden]
-    events = without_round_trips(events)
-    events = with_assignments(events)
+    events = with_assignments(netted(events, others=others))
     entries = []
     for event in conversations(events):
         if isinstance(event, Conversation):

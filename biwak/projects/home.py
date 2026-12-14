@@ -28,9 +28,11 @@ from biwak.search.views import KIND_ICONS
 TODOS = 10
 WAITING = 10
 UPDATES = 10
-# The lines read for them, after joining: up to ``feed.LATEST_AT_MOST``
-# events (decided 2026-12-14 by the user, verification round 31: 50 events
-# cut before joining left an assignment without its creation)
+# The lines asked of ``feed.latest()`` for them: twice as many events, its
+# first read, are ``feed.LATEST_AT_MOST`` already, the newest 100 events in
+# one query, never read on (decided 2026-12-14 by the user, verification
+# round 31: 50 events cut before joining left an assignment without its
+# creation; dashboard.md says so since verification round 32)
 UPDATES_LINES = 50
 BOOKMARKS = 5
 PROJECTS = 6
