@@ -5354,4 +5354,6 @@ in (`_created_in()`: where its first move since took it from); 2,
 `forget_mentions()` forgets assignments' mentions too, an assignment
 telling those still assigned anyway (`told_anyway()`), so a mention
 edited out within the minute goes with the taking off in either order,
-and an assignment still standing no longer says "(and mentioned you)".
+and an assignment still standing no longer says "(and mentioned you)";
+decision 3, `feed.latest()` reads at most 100 events
+(`feed.LATEST_AT_MOST`), in the same queries.

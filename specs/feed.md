@@ -53,7 +53,10 @@ From the events (`biwak/activity/`, `notifications.md`);
   until 8 are left and down to the minute below the last, so no
   assignment among them misses its creation (`feed.latest()`, decided
   2026-12-13 by the user, verification round 29: cut before joining,
-  "Ada assigned Bob" stood alone and fewer lines were left).
+  "Ada assigned Bob" stood alone and fewer lines were left), reading at
+  most 100 events (`feed.LATEST_AT_MOST`): past that, in a busy minute
+  (an "Assign…" of 150 to-dos), an assignment may show without its
+  creation (decided 2026-12-14 by the user, verification round 30).
 - **Taking it on** (decided 2026-12-13 by the user, UI review): an
   assignment of its actor alone reads "Ada took on Sitemap", merged
   "Ada took on 4 to-dos", the wording of "created … and took it on";

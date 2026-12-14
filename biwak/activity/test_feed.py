@@ -393,6 +393,25 @@ class TakingItOnTest(FeedBase):
         events = self.client.get(self.project.get_absolute_url()).context["events"]
         self.assertEqual([e.action for e in events], [Action.CREATED] * 8)
 
+    def test_the_project_page_reads_at_most_100_events(self):
+        """A busy minute (an "Assign…" of 150 to-dos) isn't read whole:
+        past ``LATEST_AT_MOST`` events, an assignment may show without its
+        creation (decided 2026-12-14 by the user, verification round 30)"""
+        now = timezone.now()
+        Event.objects.bulk_create(
+            Event(
+                project=self.project,
+                item=self.todo,
+                actor=self.ada,
+                action=Action.EDITED,
+                created_at=now - dt.timedelta(seconds=n / 10),
+            )
+            for n in range(150)
+        )
+        events = feed.latest(Event.objects.filter(project=self.project), 8)
+        self.assertEqual(len(events), feed.LATEST_AT_MOST)
+        self.assertEqual(feed.LATEST_AT_MOST, 100)
+
 
 class ConversationTest(FeedBase):
     def comment(self, author, minutes, item=None, text="Hm"):
