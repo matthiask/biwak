@@ -1895,6 +1895,55 @@ class LatestCountsShownLinesTest(FeedBase):
         self.assertNotIn(Action.REOPENED, [e.action for e in lines])
 
 
+class LatestLooksAheadTest(FeedBase):
+    """``feed.latest()`` reads on to the older half of a completion or a
+    move undone, as ``_edge()`` keeps them on one page: the project page
+    nets them out as the activity does (found 2026-12-14 in verification
+    round 32: "Ada reopened Open point" with its completion more than 16
+    events and a minute below)"""
+
+    def at(self, minutes):
+        return time_machine.travel(NOW - dt.timedelta(minutes=minutes), tick=False)
+
+    def lines(self, user):
+        self.client.force_login(user)
+        with time_machine.travel(NOW, tick=False):
+            return self.client.get(self.project.get_absolute_url()).context["events"]
+
+    def setUp(self):
+        super().setUp()
+        (self.topic,) = self.todos(self.shared, 1)
+
+    def talk(self):
+        for n in range(20):
+            with self.at(50 - n):
+                ops.add_comment(self.topic, author=self.bob, content=f"Note {n}")
+
+    def test_completed_and_reopened(self):
+        with self.at(60):
+            ops.complete(self.todo, actor=self.ada)
+        self.talk()
+        with self.at(5):
+            ops.reopen(self.todo, actor=self.ada)
+        for user in [self.ada, self.cleo]:
+            with self.subTest(user=user):
+                lines = self.lines(user)
+                self.assertEqual([e.action for e in lines], [Action.COMMENTED] * 8)
+
+    def test_moved_and_back(self):
+        plans = ops.create_list(
+            project=self.project, title="Plans", creator=self.ada, visible=True
+        )
+        Event.objects.all().delete()
+        with self.at(60):
+            ops.move_todo(self.todo, todolist=plans, actor=self.ada)
+        self.talk()
+        with self.at(5):
+            ops.move_todo(self.todo, todolist=self.shared, actor=self.ada)
+        lines = self.lines(self.ada)
+        self.assertEqual([e.action for e in lines], [Action.COMMENTED] * 8)
+
+
 class MoveBackTest(FeedBase):
     """A to-do moved into another column or list and back shows nothing,
     like completing and reopening (decision B, specs/feed.md)"""

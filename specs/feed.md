@@ -60,7 +60,11 @@ From the events (`biwak/activity/`, `notifications.md`);
   page shows them, netted with the others' events (`feed._others()`,
   which may join a run) and without round trips' lines (found 2026-12-14
   in verification round 32: a client got 7 lines where there were
-  more), reading at
+  more), and down to the older half of a completion or a move undone
+  (the same item and person within the hour, read by `feed._others()`),
+  as a page of the feed keeps them together (`_edge()`; found 2026-12-14
+  in verification round 32: "Ada reopened Open point", the activity
+  nothing), reading at
   most 100 events (`feed.LATEST_AT_MOST`): past that, in a busy minute
   (an "Assign…" of 150 to-dos), an assignment may show without its
   creation (decided 2026-12-14 by the user, verification round 30).

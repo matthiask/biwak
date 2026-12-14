@@ -1256,14 +1256,21 @@ def latest(events, count):
         # Netted as the page nets them, with the others' events, which
         # also join runs (``timeline._unseen()``): a line they hide isn't
         # counted (found 2026-12-14 in verification round 32: 7 lines)
-        lines = _unjoined(netted(loaded))
+        others = _others(loaded)
+        lines = _unjoined(netted(loaded, others=others))
         if len(lines) >= count:
             edge = lines[count - 1].created_at - WITH_CREATION
+            # And down to the older half of what a loaded event may cancel
+            # out, as ``_edge()`` keeps them on one page (found 2026-12-14
+            # in verification round 32: "Ada reopened X" on the project
+            # page, the activity nothing)
+            edge = min(edge, _paired_below(loaded, others) or edge)
             if last.created_at < edge or edge >= floor:
                 break
             # Read on to the edge, and check again: a creation read joins
             # its assignment, and the next line moving up may need its
-            # creation too (found 2026-12-14 in verification round 31)
+            # creation too (found 2026-12-14 in verification round 31), a
+            # completion read its own undoing
             loaded += below.filter(created_at__gte=edge)[:room]
             floor = edge
             more = len(loaded) < LATEST_AT_MOST
@@ -1272,6 +1279,29 @@ def latest(events, count):
         loaded += batch
         more = len(batch) == size and len(loaded) < LATEST_AT_MOST
     return loaded
+
+
+def _paired_below(loaded, others):
+    """When the oldest of ``others`` (``_others()``) is which a person's
+    toggle or move of ``loaded`` may cancel out with: the same item, the
+    same person (``timeline.who()``), within ``_together()`` of their
+    oldest one loaded; None without any"""
+    from biwak.activity.timeline import who
+
+    oldest = {}
+    for event in loaded:
+        if event.action in NET_CHANGES and event.item_id:
+            oldest[event.item_id, who(event)] = event
+    return min(
+        (
+            other.created_at
+            for other in others
+            if (event := oldest.get((other.item_id, who(other))))
+            and other.created_at <= event.created_at
+            and _together(other, event)
+        ),
+        default=None,
+    )
 
 
 def netted(events, *, others=None):
