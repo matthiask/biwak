@@ -100,7 +100,11 @@ own time zone per question goes (`checkins.md`, decided 2026-11-22).
   time ends, one digest of what happened meanwhile goes out (grouped by
   project, like digests), respecting quiet hours.
 - Clients see the away sign and note of people they may know, like the
-  mark itself.
+  mark itself (`{% avatar %}` asks `known_people()` as for the image:
+  found 2026-12-14 in verification round 30, the title carried the note
+  of staff they may not know on every feed entry). The title's name
+  stays the full name: who acts is named (`access.md`), a comment's
+  header too.
 
 ## How it's built (2026-11-22, confirmed by the user the same day)
 

@@ -191,7 +191,11 @@ Was eine Person innerhalb einer Stunde mit mehreren Einträgen einer Liste
 tut, ist ein Eintrag, „Ada hat 3 To-dos erledigt“, mit ihren Titeln
 darunter. Jeder Eintrag steht einmal da, so wie er am Ende ist: ein
 zweimal verschobenes To-do zeigt, wohin es zuletzt kam, ein To-do, das
-zwei Personen zugewiesen wurde, nennt beide.
+zwei Personen zugewiesen wurde, nennt beide. Personen, die zu einem
+Projekt hinzugefügt wurden, sind auch ein Eintrag, „Ada hat 2 Personen
+hinzugefügt“, mit ihren Namen darunter; in ein anderes Projekt
+verschobene To-dos werden gezählt, „Ada hat 3 To-dos verschoben“, jede
+Verschiebung darunter mit ihrem Ziel.
 
 ## Die Laterne
 

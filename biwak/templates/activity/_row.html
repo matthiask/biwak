@@ -4,9 +4,26 @@
   says who did what (decided 2026-12-13 by the user: "hat … erledigt" on
   every row read badly in German); after it, muted, only what the line
   doesn't say (to whom, where to, with what), without the actor and the
-  verb's auxiliary
+  verb's auxiliary. Its branches follow activity/_event.html's: a new
+  action there says here what its line says beyond the item (and
+  test_feed.EveryActionRowTest renders them all)
 {% endcomment %}
-{% include "activity/_subject.html" %}
+{% if event.item %}
+  {% include "activity/_subject.html" %}
+{% elif event.action == "added" or event.action == "removed" %}
+  {# A project's member, "Someone" to readers who may not know them (feed.add_member_names()) #}
+  {{ event.member_link }}
+{% elif event.action == "moved" and event.data.todos %}
+  {# To-dos moved to another project, one line for all in the one they left #}
+  {% blocktranslate trimmed count counter=event.data.todos %}
+    {{ counter }} to-do
+  {% plural %}
+    {{ counter }} to-dos
+  {% endblocktranslate %}
+{% else %}
+  {# The title at the time, the project's own events (merged, created from a template) the project's name #}
+  {% include "activity/_subject.html" %}
+{% endif %}
 {% capture as names %}{{ event.assignee_links.values|join:", " }}{% endcapture %}
 {% capture as detail %}
 {% if event.action == "created" and event.assigned_with %}
@@ -36,6 +53,39 @@
   {% endif %}
 {% elif event.action == "shared" and names %}
   {% blocktranslate %}with {{ names }}{% endblocktranslate %}
+{% elif event.action == "shared_publicly" and event.data.expires_at %}
+  {% blocktranslate trimmed with date=event.data.expires_at|parse_datetime|dateformat:"SHORT_DATE_FORMAT" %}
+    until {{ date }}
+  {% endblocktranslate %}
+{% elif event.action == "edited" and "people_was" in event.data %}
+  {# A check-in's people asked, only those the viewer may know (feed.attach()) #}
+  {% capture as added %}{{ event.people_added|join:", " }}{% endcapture %}
+  {% capture as removed %}{{ event.people_removed|join:", " }}{% endcapture %}
+  {% if added and removed %}
+    {% blocktranslate %}added {{ added }} to and removed {{ removed }} from the people asked{% endblocktranslate %}
+  {% elif added %}
+    {% blocktranslate %}added {{ added }} to the people asked{% endblocktranslate %}
+  {% elif removed %}
+    {% blocktranslate %}removed {{ removed }} from the people asked{% endblocktranslate %}
+  {% else %}
+    {% translate "changed the people asked" %}
+  {% endif %}
+{% elif event.action == "visibility_changed" %}
+  {% if event.data.visible %}
+    {% translate "visible to clients" %}
+  {% else %}
+    {% translate "hidden from clients" %}
+  {% endif %}
+{% elif event.action == "moved" and event.data.todos and not event.item %}
+  {# To-dos moved to another project: the target only where the viewer may open it #}
+  {% if event.target_project and event.target_list %}
+    {% capture as target %}<a href="{% url 'list' event.data.to_id %}">{{ event.target_list_shown }}</a>{% endcapture %}
+    {% blocktranslate with project=event.target_project %}to {{ target }} in {{ project }}{% endblocktranslate %}
+  {% elif event.target_project %}
+    {% blocktranslate with target=event.target_project %}to {{ target }}{% endblocktranslate %}
+  {% else %}
+    {% translate "to another project" %}
+  {% endif %}
 {% elif event.action == "moved" %}
   {# The target only where the viewer may see it, as in activity/_event.html #}
   {% if event.source_project and event.target_project %}
@@ -44,10 +94,30 @@
     {% blocktranslate with source=event.source_project %}from {{ source }}{% endblocktranslate %}
   {% elif event.target_project %}
     {% blocktranslate with target=event.target_project %}to {{ target }}{% endblocktranslate %}
+  {% elif event.data.to_project %}
+    {% translate "to another project" %}
   {% elif event.data.group and event.target_group %}
     {% blocktranslate with target=event.target_group|title_text %}to {{ target }}{% endblocktranslate %}
+  {% elif event.data.group %}
+    {% translate "to another group" %}
   {% elif event.target_list %}
     {% blocktranslate with target=event.target_list_shown %}to {{ target }}{% endblocktranslate %}
+  {% elif event.data.list %}
+    {% translate "out of its group" %}
+  {% endif %}
+{% elif event.action == "merged" and event.item %}
+  {# A list merged into another, each named only if the viewer sees it now (feed.add_merged_lists()) #}
+  {% if event.item.pk == event.data.from_list_id and event.target_list_name %}
+    {% blocktranslate with target=event.target_list_name_shown %}into {{ target }}{% endblocktranslate %}
+  {% elif event.item.pk == event.data.to_list_id and event.source_list %}
+    {% blocktranslate with source=event.source_list_shown %}from {{ source }}{% endblocktranslate %}
+  {% endif %}
+{% elif event.action == "merged" %}
+  {# A project merged into another, each named only if the viewer may open it now (feed.add_projects()) #}
+  {% if event.data.to_project_id == event.project_id and event.source_project %}
+    {% blocktranslate with source=event.source_project %}from {{ source }}{% endblocktranslate %}
+  {% elif event.data.to_project_id != event.project_id and event.target_project %}
+    {% blocktranslate with target=event.target_project %}into {{ target }}{% endblocktranslate %}
   {% endif %}
 {% elif event.action == "added_todos" %}
   {% blocktranslate trimmed count counter=event.data.todos|default:0 %}

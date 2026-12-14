@@ -549,32 +549,38 @@ def avatar(context, person, size="sm"):
     """The mark of a person (specs/people.md): their image, or their drawn
     mark in white on a color of the palette. The image only where the
     viewer may know the person (else the image view would answer 404), the
-    name is the ``title``. Away (specs/quiet-hours.md): a small sign, and the title
-    says until when."""
+    name is the ``title`` (the full name: who acts is named, a comment's
+    header too, specs/access.md). Away (specs/quiet-hours.md): a small sign, and the title says until
+    when, also only where the viewer may know the person (found
+    2026-12-14 in verification round 30: clients read the notes of staff
+    on every feed entry)."""
     if size not in AVATAR_SIZES:
         raise ValueError(f"Unknown avatar size {size!r}")
+    request = context.get("request")
+    if request is not None:
+        known = _known_people(request)
+        known = known is None or person.pk in known
+    else:
+        known = False
     name = str(person)
     css = f"wb-avatar wb-avatar-{size}"
     if not person.is_active:
         # Greyed, the title says why (specs/handover.md)
         css += " wb-avatar-inactive"
         name = gettext("%(name)s (inactive)") % {"name": name}
-    away = person.away_text if person.is_active else ""
+    away = person.away_text if person.is_active and known else ""
     if away:
         name = f"{name}\n{away}"
-    request = context.get("request")
     mark = None
-    if person.image and request is not None:
-        known = _known_people(request)
-        if known is None or person.pk in known:
-            mark = format_html(
-                '<img class="{}" src="{}" alt="{}" title="{}"'
-                ' width="256" height="256" loading="lazy">',
-                css,
-                person.image_url,
-                name,
-                name,
-            )
+    if person.image and known:
+        mark = format_html(
+            '<img class="{}" src="{}" alt="{}" title="{}"'
+            ' width="256" height="256" loading="lazy">',
+            css,
+            person.image_url,
+            name,
+            name,
+        )
     if mark is None:
         # The drawn mark in white through a CSS mask (frontend/styles/marks.css)
         mark = format_html(

@@ -598,7 +598,17 @@ def _is_message_text(event):
     )
 
 
+# What a merged entry counts besides items: a project's members ("added 2
+# people"), projects merged into this one
+PERSON = "person"
+PROJECT = "project"
+
+
 def _noun(kind, count):
+    if kind == PERSON:
+        return ngettext("%(count)d person", "%(count)d people", count)
+    if kind == PROJECT:
+        return ngettext("%(count)d project", "%(count)d projects", count)
     if kind == Kind.TODO:
         return ngettext("%(count)d to-do", "%(count)d to-dos", count)
     if kind == Kind.LIST:
@@ -643,17 +653,17 @@ class Entry:
 
     @property
     def count(self):
-        """How many items, not events"""
-        return len(self.rows)
+        """How many items, not events: a bulk move's to-dos each"""
+        return sum(_row_count(row) for row in self.rows)
 
     @property
     def is_merged(self):
-        return self.count > 1
+        return len(self.rows) > 1
 
     @property
     def what(self):
-        """ "5 to-dos" for merged entries"""
-        kinds = {e.item.kind if e.item else None for e in self.events}
+        """ "5 to-dos" for merged entries, "2 people" added or removed"""
+        kinds = {_row_kind(e) for e in self.events}
         kind = kinds.pop() if len(kinds) == 1 else None
         return _noun(kind, self.count) % {"count": self.count}
 
@@ -702,15 +712,40 @@ class Conversation(Entry):
 
 
 def _row_key(event):
-    """What a merged entry's row is about: the item, a project's member,
-    the project's settings; anything else is a row of its own"""
+    """What a merged entry's row is about: the item, a project's member, a
+    move to another project (to-dos, or an item: the trace in the one they
+    left) or a project merged into this one each a row of its own, the
+    project itself (its settings, archiving it and so on)"""
     if event.item_id is not None:
         return ("item", event.item_id)
     if event.action in {Action.ADDED, Action.REMOVED} and event.data.get("user"):
         return ("member", event.data["user"])
-    if event.action == Action.EDITED_PROJECT:
-        return ("project", event.project_id)
-    return ("event", event.pk)
+    if event.action in {Action.ADDED, Action.REMOVED, Action.MOVED, Action.MERGED}:
+        return ("event", event.pk)
+    return ("project", event.project_id)
+
+
+def _row_kind(event):
+    """What a row counts as: its item's kind; for events without an item a
+    project's member, the to-dos of a move to another project (one line
+    for all in the project they left), the kind of the item it moved"""
+    if event.item is not None:
+        return event.item.kind
+    if event.action in {Action.ADDED, Action.REMOVED}:
+        return PERSON
+    if event.action == Action.MOVED:
+        return Kind.TODO if event.data.get("todos") else event.data.get("kind")
+    if event.action == Action.MERGED:
+        return PROJECT
+    return None
+
+
+def _row_count(row):
+    """How many a row counts: a move's line for all to-dos it moved to
+    another project all of them, every other row one"""
+    if row.item is None and row.action == Action.MOVED:
+        return row.data.get("todos") or 1
+    return 1
 
 
 # Where the people of the events are (``_people_of()``)

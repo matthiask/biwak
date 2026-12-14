@@ -116,7 +116,10 @@
   <span>{% if contents %}{{ contents|join:" " }}{% else %}{{ event.data.content }}{% endif %}</span>
 {% elif event.action == "moved" %}
   {# The list and the group: only if the viewer may see the list now (add_target_lists()) #}
-  {% if event.data.todos and not event.item %}
+  {% if what %}
+    {# Merged, the to-dos moved to another project counted too: "moved 3 to-dos", the rows say where (activity/_row.html) #}
+    {% blocktranslate %}moved {{ subject }}{% endblocktranslate %}
+  {% elif event.data.todos and not event.item %}
     {# To-dos moved to another project, one line for all in the one they left (specs/handover.md) #}
     {% if event.target_project and event.target_list %}
       {% capture as target %}<a
@@ -140,8 +143,6 @@
         moved {{ counter }} to-dos to another project
       {% endblocktranslate %}
     {% endif %}
-  {% elif what %}
-    {% blocktranslate %}moved {{ subject }}{% endblocktranslate %}
   {% elif event.source_project and event.target_project %}
     {# Into another project: each named only if the viewer may open it now (feed.add_projects()) #}
     {% blocktranslate with source=event.source_project target=event.target_project %}moved {{ subject }} from {{ source }} to {{ target }}{% endblocktranslate %}
@@ -189,6 +190,9 @@
   {% blocktranslate %}unpinned {{ subject }}{% endblocktranslate %}
 {% elif event.action == "edited_project" %}
   {% translate "edited the project" %}
+{% elif event.action == "merged" and what %}
+  {# Merged entries: "merged 2 lists", the rows say into what (activity/_row.html) #}
+  {% blocktranslate %}merged {{ what }}{% endblocktranslate %}
 {% elif event.action == "merged" and event.item %}
   {# A list merged into another, in both lists, each named only if the viewer sees it now (feed.add_merged_lists(), specs/merging-lists.md) #}
   {% if event.source_list and event.target_list_name %}
@@ -216,9 +220,10 @@
 {% elif event.action == "left" %}
   {% translate "left the project" %}
 {% elif event.action == "added" %}
-  {% blocktranslate with name=event.member_link %}added {{ name }}{% endblocktranslate %}
+  {# Merged: "added 2 people", the rows name each (decided 2026-12-14 by the user) #}
+  {% blocktranslate with name=what|default:event.member_link %}added {{ name }}{% endblocktranslate %}
 {% elif event.action == "removed" %}
-  {% blocktranslate with name=event.member_link %}removed {{ name }}{% endblocktranslate %}
+  {% blocktranslate with name=what|default:event.member_link %}removed {{ name }}{% endblocktranslate %}
 {% else %}
   {{ event.get_action_display }} {{ subject }}
 {% endif %}

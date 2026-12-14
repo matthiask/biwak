@@ -8,7 +8,7 @@ decided 2026-11-28 by the user).
 **Status:** spec written (2026-11-28); rounds 1, 2 and 3 run on
 2026-11-28; round 2's questions were answered and built the same day,
 round 3's too; rounds 4 and 5 and a second check of the risks run,
-decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run, decided and built on 2026-12-03, its risks checked, decided and built the same day; round 15 run, decided and built on 2026-12-04; rounds 16 and 17 and their risks run, decided and built the same day; round 18 run, decided and built on 2026-12-05; round 19 run, decided and built on 2026-12-07; round 20 run, decided and built on 2026-12-08; round 21 run, decided and built on 2026-12-08; round 22 run, decided and built on 2026-12-09; round 23 run, decided and built on 2026-12-09, its risks checked the same day, decided and built on 2026-12-10; round 24 run, decided and built on 2026-12-10; round 25 run, decided and built on 2026-12-11; round 26 run, decided and built on 2026-12-11; round 27 run, decided and built on 2026-12-13; round 28 run, decided and built on 2026-12-13; round 29 run, decided and built on 2026-12-13; round 30 run on 2026-12-14. What's open now is under "Open now";
+decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run, decided and built on 2026-12-03, its risks checked, decided and built the same day; round 15 run, decided and built on 2026-12-04; rounds 16 and 17 and their risks run, decided and built the same day; round 18 run, decided and built on 2026-12-05; round 19 run, decided and built on 2026-12-07; round 20 run, decided and built on 2026-12-08; round 21 run, decided and built on 2026-12-08; round 22 run, decided and built on 2026-12-09; round 23 run, decided and built on 2026-12-09, its risks checked the same day, decided and built on 2026-12-10; round 24 run, decided and built on 2026-12-10; round 25 run, decided and built on 2026-12-11; round 26 run, decided and built on 2026-12-11; round 27 run, decided and built on 2026-12-13; round 28 run, decided and built on 2026-12-13; round 29 run, decided and built on 2026-12-13; round 30 run, decided and built on 2026-12-14. What's open now is under "Open now";
 the rounds below are the history (each open list says where it was
 settled).
 
@@ -5364,3 +5364,23 @@ edited out within the minute goes with the taking off in either order,
 and an assignment still standing no longer says "(and mentioned you)";
 decision 3, `feed.latest()` reads at most 100 events
 (`feed.LATEST_AT_MOST`), in the same queries.
+
+Built (2026-12-14, `fix47-feed`): to fix 7 with decision 2, merged
+entries of events without an item count what they're about ("added 2
+people", "moved 3 to-dos", "merged 2 projects"), the rows naming each
+(the member, "Someone" where the viewer may not know them; a bulk
+move's count and target), the project's own events one row; rows say
+which way a visibility went and, as the single lines, a check-in's
+people asked, a public link's end, a list merge, "to another project",
+"to another group", "out of its group" (`EveryActionRowTest` renders a
+merged entry of every action). Found on the way: a project's archiving
+and bringing back read "Ada brought Untitled back from the archive" in
+the feed and on the project page; the project's name now. To fix 8,
+`{% avatar %}` shows the away sign and note only where the viewer may
+know the person (`_known_people()`, as the image); the title keeps the
+full name, as a comment's header shows it to the same readers.
+
+**Left open after building:** the live editor's presence sends the
+person's `avatar_data` with the away note to everybody in the doc, one
+message for all (`collab/consumers.py`), so a client there may read the
+note of staff they may not know.
