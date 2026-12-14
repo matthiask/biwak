@@ -1232,8 +1232,9 @@ LATEST_AT_MOST = 100
 
 def latest(events, count):
     """The latest of ``events`` (a queryset, newest first) for ``count``
-    lines after ``with_assignments()``: read on until that many are left
-    after joining, and down to ``WITH_CREATION`` below the last of them, so
+    lines after ``netted()`` and ``with_assignments()``: read on until that
+    many are left after netting (with the others' events, as the page,
+    found 2026-12-14 in verification round 32) and joining, and down to ``WITH_CREATION`` below the last of them, so
     that no assignment among them misses its creation (decided 2026-12-13
     by the user, verification round 29: the project page cut its 8 before
     joining, "Ada assigned Bob" without "Ada created …"). A query, more
@@ -1252,9 +1253,10 @@ def latest(events, count):
         last = loaded[-1]
         below = events.filter(cursors.older("created_at", last.created_at, last.pk))
         room = LATEST_AT_MOST - len(loaded)
-        # Netted without the others' events, which only break runs up:
-        # never more lines than the page shows
-        lines = _unjoined(netted(loaded, others=()))
+        # Netted as the page nets them, with the others' events, which
+        # also join runs (``timeline._unseen()``): a line they hide isn't
+        # counted (found 2026-12-14 in verification round 32: 7 lines)
+        lines = _unjoined(netted(loaded))
         if len(lines) >= count:
             edge = lines[count - 1].created_at - WITH_CREATION
             if last.created_at < edge or edge >= floor:

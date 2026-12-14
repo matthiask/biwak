@@ -1841,6 +1841,60 @@ class ProjectPageMovesAcrossTest(FeedBase):
                 )
 
 
+class LatestCountsShownLinesTest(FeedBase):
+    """``feed.latest()`` counts the lines as the project page shows them,
+    the others' events read (``_others()``): never fewer than 8 where there
+    are more (found 2026-12-14 in verification round 32: counted without
+    them, a line they hide left 7)"""
+
+    def at(self, minutes):
+        return time_machine.travel(NOW - dt.timedelta(minutes=minutes), tick=False)
+
+    def lines(self, user):
+        self.client.force_login(user)
+        with time_machine.travel(NOW, tick=False):
+            return self.client.get(self.project.get_absolute_url()).context["events"]
+
+    def fill(self):
+        """An old comment, four completions undone (8 events, no line) and
+        seven comments"""
+        toggle, talk = self.todos(self.shared, 2)
+        with self.at(300):
+            ops.add_comment(talk, author=self.ada, content="Old")
+        for n in range(4):
+            with self.at(100 - 2 * n):
+                ops.complete(toggle, actor=self.ada)
+            with self.at(99 - 2 * n):
+                ops.reopen(toggle, actor=self.ada)
+        for n in range(7):
+            with self.at(80 - n):
+                ops.add_comment(talk, author=self.ada, content=f"Note {n}")
+
+    def test_a_client(self):
+        # Moved into an internal list and back: the client sees only the
+        # move back, which the move they don't see cancels out
+        self.fill()
+        with self.at(20):
+            ops.move_todo(self.todo, todolist=self.internal, actor=self.ada)
+        with self.at(10):
+            ops.move_todo(self.todo, todolist=self.shared, actor=self.ada)
+        lines = self.lines(self.cleo)
+        self.assertEqual(len(lines), 8)
+        self.assertNotIn(Action.MOVED, [e.action for e in lines])
+
+    def test_staff(self):
+        # An internal to-do's completion beyond what's read first, undone
+        # within the hour: the reopening alone isn't a line
+        self.fill()
+        with self.at(130):
+            ops.complete(self.secret, actor=self.ada)
+        with self.at(90):
+            ops.reopen(self.secret, actor=self.ada)
+        lines = self.lines(self.ada)
+        self.assertEqual(len(lines), 8)
+        self.assertNotIn(Action.REOPENED, [e.action for e in lines])
+
+
 class MoveBackTest(FeedBase):
     """A to-do moved into another column or list and back shows nothing,
     like completing and reopening (decision B, specs/feed.md)"""

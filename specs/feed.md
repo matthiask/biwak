@@ -56,7 +56,11 @@ From the events (`biwak/activity/`, `notifications.md`);
   "Ada assigned Bob" stood alone and fewer lines were left), checking
   again after reading on, since a creation read joins its assignment and
   the next line moves up (decided 2026-12-14 by the user, verification
-  round 31: it read on once and stopped), reading at
+  round 31: it read on once and stopped), counting the lines as the
+  page shows them, netted with the others' events (`feed._others()`,
+  which may join a run) and without round trips' lines (found 2026-12-14
+  in verification round 32: a client got 7 lines where there were
+  more), reading at
   most 100 events (`feed.LATEST_AT_MOST`): past that, in a busy minute
   (an "Assign…" of 150 to-dos), an assignment may show without its
   creation (decided 2026-12-14 by the user, verification round 30).
