@@ -196,7 +196,12 @@ zwei Personen zugewiesen wurde, nennt beide. Personen, die zu einem
 Projekt hinzugefügt wurden, sind auch ein Eintrag, „Ada hat 2 Personen
 hinzugefügt“, mit ihren Namen darunter; in ein anderes Projekt
 verschobene To-dos werden gezählt, „Ada hat 3 To-dos verschoben“, jede
-Verschiebung darunter mit ihrem Ziel.
+Verschiebung darunter mit ihrem Ziel. Was eine Person innerhalb einer
+Stunde rückgängig macht, wird nicht gezeigt: ein To-do erledigt und
+wieder geöffnet, irgendwohin verschoben und zurück, eine Liste für
+Kund:innen sichtbar und wieder intern gemacht. Ein To-do, das in ein
+anderes Projekt und dort weiter verschoben wurde, nennt beides, „Ada
+hat Offener Punkt von Website nach In Arbeit verschoben“.
 
 ## Die Laterne
 

@@ -5527,6 +5527,36 @@ reader may not know (9); the to-dos page's "Reset filters" keeps
 mappings whose project was deleted (12); the not-listed line says
 "archived or trashed, or you aren't on them" (13).
 
+Built (2026-12-14, `fix48-feed`): to fix 6 with decision 3, a move to
+another project and on into a column or list there within the hour
+reads "Ada moved Open point from Website to Doing", the first move to
+another project's source and the last move's target, also when
+`moved_back()` hides the move to the other project
+(`timeline.moved_from()`, `feed.final_state()`; each named only where
+the viewer may see it, a client never more than staff); 7 with decision
+5, `assign_todos()` with "Instead of" records all removals first, then
+the assignments ("Ada removed people from 3 to-dos", "Ada took on 3
+to-dos"; the lantern's, mails' and pushes' tests unchanged); 8 with
+decision 4, the line a project keeps for to-dos moved to another
+project leaves out those whose moves are hidden, counting the others
+or gone (`feed.without_round_trips()`, also in a project's own feed,
+where the to-dos' moves aren't); 9, the same person's moves and
+switches out of clients' sight are part of their run
+(`timeline._runs()`, `feed._others()` reading from an hour before the
+page's first change): a client no longer sees "moved Open point to
+Shared" after a round trip through an internal list; 10, each list
+merge is a row of its own ("Ada merged 2 lists", "Shared – from
+Plans", "Shared – from Drafts"); 11 with decision 2, "removed people
+from 2 to-dos" (the German "hat Zuweisungen bei 2 To-dos entfernt"
+kept); decision 1, visibility switched back and forth within the hour
+nets out (`timeline.NET_TOGGLES`, in the lantern and mails too, as
+completing). Decided on the way: those out of clients' sight count
+for staff too where they fall beyond a page (an hour before its first
+change), so a pair split past `_edge()`'s look ahead may hide on the
+newer page while the older still shows its half; the projects' lines
+recorded before today need no new data (matched by actor, projects,
+list and time).
+
 **Data** (2026-12-14): a person's image imported from Basecamp while
 they were out of office carried Basecamp's "OUT" banner; replaced by
 hand with their image from Basecamp (the importer never overwrites an
