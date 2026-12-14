@@ -253,7 +253,8 @@ Die Filter wirken, sobald du sie änderst:
   intern;
 - **gruppieren nach**: Projekt (der Standard) oder Fälligkeit.
 
-Dein Browser merkt sich die Filter; „Filter zurücksetzen“ vergisst sie.
+Dein Browser merkt sich die Filter; „Filter zurücksetzen“ vergisst sie
+und behält die Gruppierung.
 To-dos archivierter Listen erscheinen hier nicht.
 
 ## Der Kalender

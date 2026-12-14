@@ -176,6 +176,10 @@ def todos_by_due(request, project=None):
         # Reset only when a filter is set; the grouping is a view, not a filter
         "filtered": any(query.get(name) for name in FILTERS if name in form.fields),
         "grouping": grouping,
+        # "Reset filters" keeps the grouping (decided 2026-12-14 by the
+        # user, verification round 31)
+        "reset_url": request.path
+        + (f"?grouping={grouping}" if grouping != TodoGrouping.PROJECT else ""),
         "form": form,
         "project": project,
         "completed": completed,

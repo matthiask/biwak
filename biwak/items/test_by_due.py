@@ -956,6 +956,14 @@ class HeaderAndResetTest(TestCase):
             self.client.get("/todos/?assignee=anybody"), "Reset filters"
         )
 
+    def test_reset_keeps_the_grouping(self):
+        """The grouping is a view, not a filter, as a list keeps ``view``
+        (decided 2026-12-14 by the user, verification round 31)"""
+        response = self.client.get("/todos/?state=completed&grouping=due")
+        self.assertContains(response, 'href="/todos/?grouping=due"')
+        response = self.client.get("/todos/?state=completed&grouping=project")
+        self.assertEqual(response.context["reset_url"], "/todos/")
+
     def test_assigned_to_me_keeps_the_other_filters(self):
         response = self.client.get(
             "/todos/?assignee=anybody&state=completed&grouping=due&page=2"

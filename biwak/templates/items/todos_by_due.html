@@ -22,7 +22,7 @@
         {% for error in field.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
       </div>
     {% endfor %}
-    {% include "_filter_buttons.html" with reset_url=request.path %}
+    {% include "_filter_buttons.html" with reset_url=reset_url %}
   </form>
   {% if completed %}
     {% if page %}
