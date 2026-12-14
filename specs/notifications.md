@@ -395,7 +395,12 @@ outside changed nothing but fields the batch changed (decided
   the mention was all it told, so it goes with a mention edited out,
   before the taking off (`notify.forget_taken_off()` asks the texts) or
   after it (found 2026-12-14 in verification round 30: "Ada added it
-  (and mentioned you)." stayed).
+  (and mentioned you)." stayed), also after the creation's minute: what
+  the assignment told them of in place of its change's event tells them
+  then (`_tell_instead()`; found 2026-12-14 in verification round 32: a
+  mention edited out later left a list's watcher without "Ada added
+  it.", and one assigned and mentioned by an edit without "Ada changed
+  it.").
   Those whose notification went are the event's `unmentioned`, which
   `candidates()` leaves out unless mentioned again: a merged edit
   telling its subscribers doesn't bring it back. Only while the mention

@@ -1996,6 +1996,58 @@ class CreatedAndAssignedTest(LanternTestCase):
                 )
                 self.assertIn("Ada Example changed it.", self.lines(self.bob))
 
+    def bob_told(self, todo):
+        """What Bob is told of about the to-do"""
+        return sorted(
+            Notification.objects.filter(user=self.bob, event__item=todo).values_list(
+                "event__action", flat=True
+            )
+        )
+
+    def test_watching_mention_edited_out_after_the_minute(self):
+        """Watching the list, assigned and mentioned at the creation, taken
+        off within the minute and the mention edited out after it (before
+        the mail): told of the creation as without the assignment (found
+        2026-12-14 in verification round 32: the creation's minute was
+        asked at the edit's time, though ``taken_off`` said it was)"""
+        subscribe(self.bob, self.shared)
+        todo = self.act(
+            lambda: ops.create_todo(
+                todolist=self.shared,
+                title="New",
+                notes=f"Ask {mentions.syntax(self.bob)}",
+                creator=self.ada,
+                assignees=[self.bob],
+            )
+        )
+        self.act(lambda: ops.unassign(todo, [self.bob], actor=self.ada))
+        with time_machine.travel(timezone.now() + dt.timedelta(minutes=2)):
+            self.act(lambda: ops.update_todo(todo, actor=self.ada, notes="Ask"))
+        self.assertEqual(self.bob_told(todo), [Action.CREATED, Action.EDITED])
+        self.assertIn("Ada Example added it.", self.lines(self.bob))
+
+    def test_assigning_edit_mention_edited_out_after_the_minute(self):
+        """An edit within the minute assigning and mentioning Bob, Bob taken
+        off within it and the mention edited out after it: the edit tells
+        him through the subscription kept, not kept out by its ``assigned``
+        (found 2026-12-14 in verification round 32: nothing was left)"""
+        todo = self.act(
+            lambda: ops.create_todo(todolist=self.shared, title="New", creator=self.ada)
+        )
+        self.act(
+            lambda: ops.update_todo(
+                todo,
+                actor=self.ada,
+                notes=f"Ask {mentions.syntax(self.bob)}",
+                assignees=[self.bob],
+            )
+        )
+        self.act(lambda: ops.unassign(todo, [self.bob], actor=self.ada))
+        with time_machine.travel(timezone.now() + dt.timedelta(minutes=2)):
+            self.act(lambda: ops.update_todo(todo, actor=self.ada, notes="Ask"))
+        self.assertEqual(self.bob_told(todo), [Action.EDITED])
+        self.assertIn("Ada Example changed it.", self.lines(self.bob))
+
     def test_subscribed_before_the_assignment(self):
         """The next to-do of a repeating one, its subscribers copied before
         Bob is assigned again: taken off within the minute, still told of

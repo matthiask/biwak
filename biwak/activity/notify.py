@@ -830,8 +830,12 @@ def forget_mentions(item, removed, *, comment=None, events=(), only=None):
 def _assignment_forgotten(event, people, own):
     """The notifications of an assignment went for ``people`` (IDs), taken
     off within the creation's minute (``forget_mentions()``): told of what
-    it told them of in place of its change's event, as without it"""
-    if people and (creation := _creation_within_the_minute(event.item)):
+    it told them of in place of its change's event, as without it. Its
+    ``taken_off`` says they were, however old the creation is when the
+    mention goes (found 2026-12-14 in verification round 32: asked at the
+    edit's time, a mention edited out after the minute told nothing
+    instead)"""
+    if people and (creation := _creation(event.item)):
         _tell_instead(event.item, creation, people, own)
 
 
@@ -914,17 +918,22 @@ def forget_taken_off(item, removed):
     _tell_instead(item, creation, forgotten)
 
 
-def _creation_within_the_minute(item):
-    """The to-do's creation event, if it was within the minute
-    (``feed.WITH_CREATION``), else None"""
-    from biwak.activity import feed
-
-    creation = (
+def _creation(item):
+    """The to-do's creation event, or None"""
+    return (
         Event.objects
         .filter(item=item, action=Action.CREATED)
         .order_by("created_at", "pk")
         .first()
     )
+
+
+def _creation_within_the_minute(item):
+    """The to-do's creation event, if it was within the minute
+    (``feed.WITH_CREATION``), else None"""
+    from biwak.activity import feed
+
+    creation = _creation(item)
     if creation is None or timezone.now() - creation.created_at > feed.WITH_CREATION:
         return None
     return creation
