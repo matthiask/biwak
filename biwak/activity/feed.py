@@ -6,6 +6,7 @@ narrow it down. Pagination is by time with a cursor, not by offset: the
 cursor of a page is the time and ID of its last event.
 """
 
+import copy
 import dataclasses
 import datetime as dt
 import itertools
@@ -631,8 +632,19 @@ class Entry:
         return self.events[0]
 
     @property
+    def rows(self):
+        """One event per item, newest first, saying the item's final state
+        (``final_state()``): a to-do moved twice is one row with where it
+        went in the end (decided 2026-12-14 by the user)"""
+        by_item = {}
+        for event in self.events:
+            by_item.setdefault(_row_key(event), []).append(event)
+        return [final_state(events) for events in by_item.values()]
+
+    @property
     def count(self):
-        return len(self.events)
+        """How many items, not events"""
+        return len(self.rows)
 
     @property
     def is_merged(self):
@@ -648,7 +660,7 @@ class Entry:
     @property
     def took_on(self):
         """Assignments of their actor alone: "Ada took on 4 to-dos" """
-        return all(is_self_assigned(e) for e in self.events)
+        return all(is_self_assigned(row) for row in self.rows)
 
     @property
     def contents(self):
@@ -677,12 +689,83 @@ class Conversation(Entry):
         return True
 
     @property
+    def count(self):
+        return len(self.events)
+
+    @property
     def item(self):
         return self.latest.item
 
     @property
     def comments(self):
         return self.events[::-1]
+
+
+def _row_key(event):
+    """What a merged entry's row is about: the item, a project's member,
+    the project's settings; anything else is a row of its own"""
+    if event.item_id is not None:
+        return ("item", event.item_id)
+    if event.action in {Action.ADDED, Action.REMOVED} and event.data.get("user"):
+        return ("member", event.data["user"])
+    if event.action == Action.EDITED_PROJECT:
+        return ("project", event.project_id)
+    return ("event", event.pk)
+
+
+# Where the people of the events are (``_people_of()``)
+PEOPLE_KEYS = {
+    Action.ASSIGNED: "assignees",
+    Action.UNASSIGNED: "assignees",
+    Action.SHARED: "people",
+}
+
+
+def final_state(events):
+    """One event saying what the ``events`` (of one item in one entry,
+    newest first) did together (decided 2026-12-14 by the user): the newest,
+    a move's target the last one's and its source the first one's;
+    assignments, removals and shares naming everybody once, oldest first;
+    a check-in's people asked from before the first change to after the
+    last; to-dos added summed up. A copy where it differs from the newest,
+    with what ``attach()`` added for the viewer, so it says nothing the
+    events wouldn't."""
+    latest = events[0]
+    if len(events) == 1:
+        return latest
+    oldest = events[-1]
+    row = copy.copy(latest)
+    row.data = dict(latest.data)
+    if key := PEOPLE_KEYS.get(latest.action):
+        row.data[key] = list(
+            dict.fromkeys(
+                pk for event in reversed(events) for pk in event.data.get(key, ())
+            )
+        )
+        row.assignee_links = {}
+        for event in reversed(events):
+            row.assignee_links |= getattr(event, "assignee_links", {})
+        row.assignee_names = list(row.assignee_links.values())
+        row.is_self_assigned = is_self_assigned(row)
+    elif latest.action == Action.MOVED:
+        row.source_project = getattr(oldest, "source_project", "")
+        if "from_project_id" in oldest.data:
+            row.data["from_project_id"] = oldest.data["from_project_id"]
+    elif latest.action == Action.EDITED:
+        if all("people_was" in event.data for event in events):
+            row.data["people_was"] = oldest.data["people_was"]
+            links = {}
+            for event in reversed(events):
+                links |= getattr(event, "assignee_links", {})
+            added, removed = _people_changed(row)
+            row.people_added = [link for pk, link in links.items() if pk in added]
+            row.people_removed = [link for pk, link in links.items() if pk in removed]
+        else:
+            # Edits of more than the people asked: "edited Daily check-in"
+            row.data.pop("people_was", None)
+    elif latest.action == Action.ADDED_TODOS:
+        row.data["todos"] = sum(event.data.get("todos") or 0 for event in events)
+    return row
 
 
 def container(event):

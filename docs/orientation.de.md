@@ -189,7 +189,9 @@ kommentiert hat, und seine Kommentare sind je eine oder zwei Zeilen, wer
 und was (auf dem Handy steht die Zeit auf der Zeile des Projekts).
 Was eine Person innerhalb einer Stunde mit mehreren Einträgen einer Liste
 tut, ist ein Eintrag, „Ada hat 3 To-dos erledigt“, mit ihren Titeln
-darunter.
+darunter. Jeder Eintrag steht einmal da, so wie er am Ende ist: ein
+zweimal verschobenes To-do zeigt, wohin es zuletzt kam, ein To-do, das
+zwei Personen zugewiesen wurde, nennt beide.
 
 ## Die Laterne
 

@@ -940,9 +940,10 @@ class FeedViewsTest(FeedBase):
         self.assertIn("before=", older)
         response = self.client.get(older)
         self.assertNotContains(response, "Older")
-        # Entries are merged, so count the events in the entries
+        # Entries are merged (one to-do: one row each), so count the events
+        # in the entries
         total = sum(
-            entry.count
+            len(entry.events)
             for page in [self.client.get("/feed/"), response]
             for _day, _label, entries in page.context["days"]
             for entry in entries
@@ -1555,10 +1556,10 @@ class MoveBackTest(FeedBase):
         for url in [f"/people/{self.ada.pk}/", f"/feed/?person={self.ada.pk}"]:
             with self.subTest(url=url):
                 text = page_text(self.client.get(url))
-                # One entry, its rows where it went (decided 2026-12-13)
-                self.assertIn("Ada moved 2 to-dos", text)
-                self.assertIn("Open point to Plans", text)
-                self.assertIn("Open point to Shared", text)
+                # One entry, the to-do where it went in the end (decided
+                # 2026-12-14 by the user)
+                self.assertIn("Ada moved Open point to Shared", text)
+                self.assertNotIn("Plans", text.split("Filter", 1)[-1])
                 self.assertNotIn("Later", text.split("Filter", 1)[-1])
 
     def test_someone_elses_toggles_in_between_show_in_a_persons_feed(self):
@@ -1631,6 +1632,151 @@ class MoveBackTest(FeedBase):
         self.assertEqual(
             self.shown(), [(Action.MOVED, "Later"), (Action.MOVED, "Plans")]
         )
+
+
+class FinalStateTest(FeedBase):
+    """A merged entry shows each item once, in its final state, and counts
+    items, not events (decided 2026-12-14 by the user)"""
+
+    def setUp(self):
+        super().setUp()
+        self.plans = ops.create_list(
+            project=self.project, title="Plans", creator=self.ada, visible=True
+        )
+        self.drafts = ops.create_list(
+            project=self.project, title="Drafts", creator=self.ada
+        )
+        self.dan = person("Dan")
+        self.project.memberships.create(user=self.dan)
+        Event.objects.all().delete()
+
+    def entries(self, user=None):
+        user = user or self.ada
+        events = list(feed.feed_events(user))
+        feed.attach(events, user)
+        return feed.merge(events)
+
+    def rows(self, user):
+        self.client.force_login(user)
+        html = self.client.get("/feed/").content.decode()
+        if 'class="list-unstyled wb-feed-rows">' not in html:
+            return None
+        rows = html.split('class="list-unstyled wb-feed-rows">', 1)[1].split("</ul>")
+        return [
+            " ".join(re.sub(r"<[^>]+>", " ", row).split())
+            for row in rows[0].split("</li>")[:-1]
+        ]
+
+    def test_one_to_do_moved_twice_is_one_line(self):
+        ops.move_todo(self.todo, todolist=self.plans, actor=self.ada)
+        ops.move_todo(self.todo, todolist=self.drafts, actor=self.ada)
+        (entry,) = self.entries()
+        self.assertEqual(entry.count, 1)
+        self.assertFalse(entry.is_merged)
+        self.client.force_login(self.ada)
+        text = page_text(self.client.get("/feed/"))
+        self.assertIn("Ada moved Open point to Drafts", text)
+        shown = text.split("Visible to clients Filter", 1)[1]
+        self.assertNotIn("Plans", shown)
+        self.assertNotIn("to-dos", shown)
+        self.assertIsNone(self.rows(self.ada))
+
+    def test_rows_are_the_final_state(self):
+        later = ops.create_group(todolist=self.shared.todolist, title="Later")
+        done = ops.create_group(todolist=self.shared.todolist, title="Done")
+        second = ops.create_todo(
+            todolist=self.shared, title="Second point", creator=self.ada
+        )
+        Event.objects.all().delete()
+        ops.move_todo(self.todo, todolist=self.shared, group=later, actor=self.ada)
+        ops.move_todo(second, todolist=self.shared, group=later, actor=self.ada)
+        ops.move_todo(self.todo, todolist=self.shared, group=done, actor=self.ada)
+        (entry,) = self.entries()
+        self.assertEqual((entry.count, entry.what), (2, "2 to-dos"))
+        for user in [self.ada, self.cleo]:
+            with self.subTest(user=user):
+                self.client.force_login(user)
+                text = page_text(self.client.get("/feed/"))
+                self.assertIn("Ada moved 2 to-dos", text)
+                self.assertEqual(
+                    self.rows(user), ["Open point to Done", "Second point to Later"]
+                )
+
+    def test_the_final_target_only_where_the_viewer_sees_it(self):
+        # Moved through a list clients see into one they don't: they don't
+        # learn about the first one either
+        second = ops.create_todo(
+            todolist=self.shared, title="Second point", creator=self.ada
+        )
+        Event.objects.all().delete()
+        ops.move_todo(self.todo, todolist=self.plans, actor=self.ada)
+        ops.move_todo(second, todolist=self.drafts, actor=self.ada)
+        ops.move_todo(self.todo, todolist=self.drafts, actor=self.ada)
+        # The to-dos' own visibility aside (``MoveTargetTest.keep_visible()``)
+        Item.objects.filter(pk__in=[self.todo.pk, second.pk]).update(
+            is_client_visible=True
+        )
+        Event.objects.update(is_client_visible=True)
+        self.assertEqual(self.rows(self.cleo), ["Open point", "Second point"])
+        self.assertNotIn("Plans", page_text(self.client.get("/feed/")))
+        self.assertEqual(
+            self.rows(self.ada), ["Open point to Drafts", "Second point to Drafts"]
+        )
+
+    def test_assignments_of_one_to_do_are_one_row(self):
+        second = ops.create_todo(
+            todolist=self.shared, title="Second point", creator=self.ada
+        )
+        Event.objects.all().delete()
+        ops.assign(self.todo, [self.bob], actor=self.ada)
+        ops.assign(second, [self.bob], actor=self.ada)
+        ops.assign(self.todo, [self.dan], actor=self.ada)
+        (entry,) = self.entries()
+        self.assertEqual(entry.what, "2 to-dos")
+        self.client.force_login(self.ada)
+        self.assertIn("Ada assigned 2 to-dos", page_text(self.client.get("/feed/")))
+        self.assertEqual(
+            self.rows(self.ada),
+            ["Open point assigned to Bob , Dan", "Second point assigned to Bob"],
+        )
+
+    def test_one_to_do_assigned_twice_is_one_line(self):
+        ops.assign(self.todo, [self.ada], actor=self.ada)
+        ops.assign(self.todo, [self.bob], actor=self.ada)
+        (entry,) = self.entries()
+        self.assertEqual(entry.count, 1)
+        self.client.force_login(self.ada)
+        text = page_text(self.client.get("/feed/"))
+        self.assertIn("Ada assigned Ada , Bob to Open point", text)
+        self.assertNotIn("took on", text)
+
+    def test_taken_on_and_assigned_to_another_isnt_taken_on(self):
+        second = ops.create_todo(
+            todolist=self.shared, title="Second point", creator=self.ada
+        )
+        Event.objects.all().delete()
+        ops.assign(self.todo, [self.ada], actor=self.ada)
+        ops.assign(second, [self.ada], actor=self.ada)
+        ops.assign(self.todo, [self.bob], actor=self.ada)
+        (entry,) = self.entries()
+        self.assertFalse(entry.took_on)
+        self.assertEqual(entry.what, "2 to-dos")
+        self.assertEqual(
+            self.rows(self.ada),
+            ["Open point assigned to Ada , Bob", "Second point taken on"],
+        )
+
+    def test_edits_of_one_item_count_once(self):
+        second = ops.create_todo(
+            todolist=self.shared, title="Second point", creator=self.ada
+        )
+        Event.objects.all().delete()
+        for title in ["Open point!", "Open point?"]:
+            event_at(self.ada, Action.EDITED, self.todo, NOW, title=title)
+        event_at(self.ada, Action.EDITED, second, NOW - dt.timedelta(minutes=1))
+        (entry,) = self.entries()
+        self.assertEqual((entry.count, entry.what), (2, "2 to-dos"))
+        self.assertEqual([row.item for row in entry.rows], [self.todo, second])
 
 
 class PageEdgeTest(FeedBase):

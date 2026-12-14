@@ -72,6 +72,25 @@ From the events (`biwak/activity/`, `notifications.md`);
   all taken on), "removed Bob" (or "someone"), "with Bob" (shared), "to
   Done" (moved: the target where the viewer may see it, as the line's),
   "3 to-dos" (added to-dos), a reaction's emoji.
+- **The final state, counted by items** (decided 2026-12-14 by the
+  user: one to-do moved twice read "Ada moved 2 to-dos" with a row per
+  move): a merged entry has a row per item (`Entry.rows`; a project's
+  member, or the project's settings, for events without an item), at the
+  place of its newest event, saying what the item's events did
+  together (`feed.final_state()`): a move its last target (the line's
+  source the first move's), assignments, removals and shares everybody
+  once, oldest first ("Pack – assigned to Bob, Dan", "taken on" only
+  where its actor alone is assigned), a check-in's people asked from
+  before the first change to after the last, to-dos added summed up,
+  everything else the newest event. The line counts items ("Ada moved
+  2 to-dos"), and an entry left with one item is no merged entry: its
+  one line in the final state, "Ada moved Pack to Shared". What the
+  viewer may see is decided per event as before (`attach()`): a target
+  they don't see stays unnamed, an earlier one they would see isn't
+  shown instead. Moves ending where they started are still hidden
+  (`timeline.moved_back()`). The lantern, the mails and the digests
+  already count items (`lantern.Batch` by distinct items, mails per
+  item).
 - **Conversations, nothing collapses** (decided 2026-11-21): comments
   on the same item, by anyone, on the same day (in `TIME_ZONE`; decided
   2026-12-08 by the user, comparing with Basecamp: a comment hours before

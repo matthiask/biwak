@@ -40,11 +40,13 @@ class FeedTest(TestCase):
         operations.toggle_reaction(self.bob, "🎉", item=self.tent)
         operations.toggle_reaction(self.bob, "Nice", item=self.pegs)
         entries = self.entries(self.ada)
-        self.assertEqual([e.count for e in entries], [1, 2])
+        self.assertEqual([len(e.events) for e in entries], [1, 2])
+        # One item: one line (decided 2026-12-14 by the user)
+        self.assertEqual([e.count for e in entries], [1, 1])
         self.assertEqual(entries[1].contents, ["👍", "🎉"])
         # Another person doesn't merge in
         operations.toggle_reaction(self.ada, "👍", item=self.pegs)
-        self.assertEqual([e.count for e in self.entries(self.ada)], [1, 1, 2])
+        self.assertEqual([len(e.events) for e in self.entries(self.ada)], [1, 1, 2])
 
     def test_page(self):
         operations.toggle_reaction(self.bob, "👍", item=self.tent)
