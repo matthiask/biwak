@@ -7,7 +7,7 @@ from django.test import SimpleTestCase
 from django.utils import translation
 
 from biwak import schedules
-from biwak.schedules import InvalidRule, describe, next_date, validate
+from biwak.schedules import InvalidRule, describe, next_date, previous_date, validate
 
 
 def d(text):
@@ -167,6 +167,40 @@ class NextDateTest(SimpleTestCase):
         for rule in ["FREQ=DAILY;INTERVAL=0", "FREQ=DAILY;INTERVAL=-1"]:
             with self.subTest(rule=rule):
                 self.assertIsNone(next_date(rule, d("2026-01-01")))
+
+
+class PreviousDateTest(SimpleTestCase):
+    def test_the_last_date_before(self):
+        rule = "FREQ=WEEKLY;BYDAY=MO,TH"
+        anchor = d("2026-01-01")
+        self.assertEqual(
+            previous_date(rule, d("2026-11-23"), anchor=anchor), d("2026-11-19")
+        )
+        self.assertEqual(
+            previous_date(rule, d("2026-11-24"), anchor=anchor), d("2026-11-23")
+        )
+
+    def test_counting_from_the_anchor(self):
+        rule = "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO"
+        self.assertEqual(
+            previous_date(rule, d("2026-11-29"), anchor=d("2026-11-02")),
+            d("2026-11-16"),
+        )
+        self.assertIsNone(previous_date(rule, d("2026-11-02"), anchor=d("2026-11-02")))
+
+    def test_month_ends(self):
+        rule = "FREQ=MONTHLY;BYMONTHDAY=28,29,30,31;BYSETPOS=-1"
+        self.assertEqual(
+            previous_date(rule, d("2028-03-01"), anchor=d("2028-01-01")),
+            d("2028-02-29"),
+        )
+
+    def test_a_stored_rule_which_isnt_valid_has_no_date(self):
+        self.assertIsNone(
+            previous_date(
+                "FREQ=DAILY;INTERVAL=0", d("2026-01-01"), anchor=d("2025-01-01")
+            )
+        )
 
 
 class PresetsTest(SimpleTestCase):

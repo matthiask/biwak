@@ -341,6 +341,88 @@ class NextFireTest(SimpleTestCase):
         )
 
 
+def walked_latest_due(question, *, first, now):
+    """``latest_due()`` as it was, walking every date from ``first`` on:
+    the reference for the dates it finds"""
+    latest = schedule.next_occurrence_of(
+        question, after=first - dt.timedelta(microseconds=1)
+    )
+    if latest is None:
+        return None
+    while (following := schedule.next_occurrence_of(question, after=latest[1])) and (
+        following[1] <= now
+    ):
+        latest = following
+    return latest
+
+
+class LatestDueTest(SimpleTestCase):
+    """``latest_due()`` asks the rule for the latest date at once instead
+    of walking every date since ``first``, parsing the rule again for each:
+    up to 2 seconds for an old daily question, under the project's lock
+    (found 2026-12-14 in verification round 30)"""
+
+    def question(self, rule="FREQ=DAILY", time_of_day=dt.time(9), starts_on=None):
+        return type(
+            "Q",
+            (),
+            {
+                "rule": rule,
+                "starts_on": starts_on or dt.date(2027, 1, 1),
+                "time_of_day": time_of_day,
+            },
+        )
+
+    def test_the_rule_is_parsed_a_few_times_whatever_the_span(self):
+        from unittest.mock import patch
+
+        from biwak import schedules
+
+        q = self.question(starts_on=dt.date(2020, 1, 1))
+        first = schedule.fire_at(dt.date(2021, 1, 1), q.time_of_day, "Europe/Zurich")
+        now = utc("2027-03-22 12:00")
+        with patch.object(
+            schedules.rrule, "rrulestr", wraps=schedules.rrule.rrulestr
+        ) as parsed:
+            found = schedule.latest_due(q, first=first, now=now)
+        self.assertEqual(found[0], dt.date(2027, 3, 22))
+        self.assertLess(parsed.call_count, 20)
+
+    def test_the_same_dates_as_walking(self):
+        """Across the changes of the clocks, times which don't exist or
+        happen twice, a gap before midnight, rules skipping days"""
+        cases = [
+            ("Europe/Zurich", "FREQ=DAILY", dt.time(9)),
+            ("Europe/Zurich", "FREQ=DAILY", dt.time(2, 30)),
+            ("Europe/Zurich", "FREQ=WEEKLY;BYDAY=MO,TH", dt.time(23, 59)),
+            ("Europe/Zurich", "FREQ=MONTHLY;BYDAY=SU;BYSETPOS=-1", dt.time(2, 30)),
+            ("America/Nuuk", "FREQ=DAILY", dt.time(23, 30)),
+            ("America/Nuuk", "FREQ=WEEKLY;BYDAY=SA", dt.time(23, 30)),
+        ]
+        # Around the change to summer time and to winter time
+        windows = [("2027-03-20 00:00", 12), ("2027-10-25 00:00", 12)]
+        for zone_name, rule, time_of_day in cases:
+            q = self.question(rule, time_of_day)
+            with override_settings(TIME_ZONE=zone_name):
+                for start, days in windows:
+                    first = schedule.next_fire_of(q, after=utc(start))
+                    for hours in range(0, 24 * days, 1):
+                        now = utc(start) + dt.timedelta(hours=hours, minutes=30)
+                        with self.subTest(zone=zone_name, rule=rule, now=now):
+                            self.assertEqual(
+                                schedule.latest_due(q, first=first, now=now),
+                                walked_latest_due(q, first=first, now=now),
+                            )
+
+    def test_none_when_the_rule_gives_no_date(self):
+        q = self.question("FREQ=DAILY;INTERVAL=0")
+        self.assertIsNone(
+            schedule.latest_due(
+                q, first=utc("2027-03-22 08:00"), now=utc("2027-03-29 08:00")
+            )
+        )
+
+
 class StoredRuleTest(SimpleTestCase):
     def test_a_stored_rule_which_isnt_valid_is_never_asked(self):
         """INTERVAL=0 made send_mails loop forever"""
