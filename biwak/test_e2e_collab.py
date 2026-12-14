@@ -11,7 +11,14 @@ from biwak.accounts.models import APIToken, User
 from biwak.activity.models import Notification
 from biwak.items import operations as ops
 from biwak.items.models import Doc, Item
-from biwak.test_e2e import ASGIServerThread, E2ETestCase, expect, nav, uvicorn
+from biwak.test_e2e import (
+    ASGIServerThread,
+    E2ETestCase,
+    PlaywrightTimeoutError,
+    expect,
+    nav,
+    uvicorn,
+)
 from biwak.test_utils import bare_doc
 
 
@@ -59,12 +66,18 @@ class CollabTest(E2ETestCase):
             "document.querySelector('[data-collab]').collab.editor.markdown()"
         )
 
-    def wait_for_text(self, page, expected):
-        page.wait_for_function(
-            """(expected) => document.querySelector('[data-collab]')
-                .collab.editor.markdown() === expected""",
-            arg=expected,
-        )
+    def wait_for_text(self, page, expected, timeout=10000):
+        """Waits for the editor's text; a timeout says what it had instead
+        (Playwright's own says nothing about it)"""
+        try:
+            page.wait_for_function(
+                """(expected) => document.querySelector('[data-collab]')
+                    .collab.editor.markdown() === expected""",
+                arg=expected,
+                timeout=timeout,
+            )
+        except PlaywrightTimeoutError:
+            self.assertEqual(self.text(page), expected)
 
     def converged(self, *pages, timeout=10):
         """The text once every editor has the same one"""
@@ -401,7 +414,9 @@ class CollabTest(E2ETestCase):
         self.content(ada).click()
         ada.keyboard.press(nav("ControlOrMeta+Home"))
         ada.keyboard.press(nav("End"))
-        ada.keyboard.type(" by Ada")
+        # One input, so one step of undo: typed key by key on a slow machine,
+        # Yjs's undo manager may split it into two (500 ms between keys)
+        ada.keyboard.insert_text(" by Ada")
         self.wait_for_text(bob, "Agenda by Ada\n\nBob's line")
         ada.keyboard.press("ControlOrMeta+z")
         self.wait_for_text(bob, "Agenda\n\nBob's line")
@@ -697,16 +712,19 @@ class LiveTest(E2ETestCase):
         ops.complete(Item.objects.get(title="Buy pegs"), actor=self.bob)
         # Fetched again as after being offline (``schedule()``)
         ada.evaluate("document.body.live.socket.close()")
+        # The close arrives in its own time: only then is the reconnect's
+        # timer set, which the held clock runs
+        expect(ada.locator("body")).to_have_attribute("data-live-state", "offline")
         ada.clock.run_for(1100)
         expect(ada.locator("body")).to_have_attribute("data-live-state", "connected")
         ada.clock.run_for(400)
         expect(ada.locator("#completed")).to_contain_text("Buy pegs")
         expect(ada.locator(f"#todo-{stove.pk}")).to_have_count(1)
         expect(ada.locator("#completed")).to_contain_text("Pack the stove")
-        self.assertEqual(
-            ada.locator("#todos-none .wb-todo .wb-todo-title").all_inner_texts(),
-            ["Order the tent", "Pack the stove"],
-        )
+        expect(ada.locator("#todos-none .wb-todo .wb-todo-title")).to_have_text([
+            "Order the tent",
+            "Pack the stove",
+        ])
         # Reopened in place: the to-do's one row, open, where it was
         kept.get_by_role("button", name="Reopen").click()
         expect(kept.locator("form[data-busy]")).to_have_count(0)
@@ -746,6 +764,9 @@ class LiveTest(E2ETestCase):
         # Fetched again as after being offline (``schedule()``), as in
         # test_a_row_completed_here_and_others_changes
         ada.evaluate("document.body.live.socket.close()")
+        # The close arrives in its own time: only then is the reconnect's
+        # timer set, which the held clock runs
+        expect(ada.locator("body")).to_have_attribute("data-live-state", "offline")
         ada.clock.run_for(1100)
         expect(ada.locator("body")).to_have_attribute("data-live-state", "connected")
         ada.clock.run_for(400)
