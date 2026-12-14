@@ -129,3 +129,45 @@ class APITitleMentionsTest(TestCase):
                 )
                 if item is not None:
                     self.assertNotEqual(Item.objects.get(pk=item.pk).title[:3], "xxx")
+
+
+class APIFolderInFolderMentionsTest(TestCase):
+    """A folder made inside a folder takes its parent's visibility
+    (``create_folder()``): its title's mentions resolve for that, not for
+    the request's ``visible_to_clients`` (found 2026-12-14 in verification
+    round 30)"""
+
+    def setUp(self):
+        self.ada = person("Ada")
+        self.cleo = person("Cleo", client=True)
+        self.project = project(members=[self.ada, self.cleo])
+        _token, secret = APIToken.create_for(user=self.ada, title="T", access="write")
+        self.headers = {"authorization": f"Bearer {secret}"}
+
+    def create(self, parent, **data):
+        response = self.client.post(
+            f"/api/v1/projects/{self.project.pk}/folders/",
+            {"title": "Ask @Cleo", "parent_id": parent.pk} | data,
+            content_type="application/json",
+            headers=self.headers,
+        )
+        self.assertEqual(response.status_code, 201, response.content)
+        return Item.objects.get(pk=response.json()["id"])
+
+    def test_inside_a_visible_folder(self):
+        parent = ops.create_folder(
+            project=self.project, title="Shared", creator=self.ada, visible=True
+        )
+        folder = self.create(parent)
+        self.assertTrue(folder.is_client_visible)
+        self.assertEqual(folder.title, f"Ask [@Cleo](person:{self.cleo.pk})")
+        self.assertTrue(Mention.objects.filter(item=folder, user=self.cleo).exists())
+
+    def test_inside_an_internal_folder(self):
+        parent = ops.create_folder(
+            project=self.project, title="Internal", creator=self.ada
+        )
+        folder = self.create(parent, visible_to_clients=True)
+        self.assertFalse(folder.is_client_visible)
+        self.assertEqual(folder.title, "Ask @Cleo")
+        self.assertFalse(Mention.objects.filter(item=folder, user=self.cleo).exists())
