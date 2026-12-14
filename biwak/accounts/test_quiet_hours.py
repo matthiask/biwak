@@ -544,6 +544,17 @@ class APITest(QuietBase):
             (None, ""),
         )
 
+    def test_not_for_people_who_left(self):
+        """Deactivating keeps the away time and note; the API leaves them
+        out, as the pages (verification round 32)"""
+        from biwak.organizations.activation import deactivate
+
+        deactivate([self.bob], actor=self.admin)
+        data = self.call("get", self.ada, f"todos/{self.todo.pk}/").json()
+        (bob,) = data["assignees"]
+        self.assertFalse(bob["is_active"])
+        self.assertEqual((bob["away_until"], bob["away_note"]), (None, ""))
+
     def test_admins_for_others(self):
         path = f"people/{self.ada.pk}/away/"
         response = self.call("put", self.admin, path, {"until": "2026-11-24"})

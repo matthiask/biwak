@@ -48,7 +48,9 @@
     {% translate "assigned to someone" %}
   {% endif %}
 {% elif event.action == "unassigned" %}
-  {% if names %}
+  {% if event.is_self_removal %}
+    {% if not entry.gave_up %}{% translate "given up" context "to-do" %}{% endif %}
+  {% elif names %}
     {% blocktranslate %}removed {{ names }}{% endblocktranslate %}
   {% else %}
     {% translate "removed someone" %}

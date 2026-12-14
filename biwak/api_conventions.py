@@ -234,10 +234,12 @@ def _may_know(user):
 def person_out(user):
     """A person; the away time and note only for readers who may know them,
     as on the pages (decided 2026-12-14 by the user, verification round 31:
-    clients read the notes of staff in comments, the feed, reactions)"""
+    clients read the notes of staff in comments, the feed, reactions), and
+    not for people who left (deactivating keeps them; verification round
+    32)"""
     if user is None:
         return None
-    away = user.is_away and _may_know(user)
+    away = user.is_active and user.is_away and _may_know(user)
     return {
         "id": user.pk,
         "name": str(user),

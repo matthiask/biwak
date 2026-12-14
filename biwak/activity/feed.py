@@ -283,13 +283,14 @@ def _older_comments(events, found):
     )
 
 
-def _people_of(event):
-    """The people an event is about: those assigned, those it was shared
-    with"""
+def _people_of(event, *, taken_off=True):
+    """The people an event is about: those assigned (without those taken
+    off again within the creation's minute unless ``taken_off``,
+    ``assigned_ids()``), those it was shared with"""
     match event.action:
-        case Action.ASSIGNED:
+        case Action.ASSIGNED if not taken_off:
             return assigned_ids(event)
-        case Action.UNASSIGNED:
+        case Action.ASSIGNED | Action.UNASSIGNED:
             return event.data.get("assignees", [])
         case Action.SHARED:
             return event.data.get("people", [])
@@ -326,14 +327,16 @@ def _named(person, viewer):
     return name
 
 
-def attach(events, user):
+def attach(events, user, *, taken_off=False):
     """What rendering needs besides the event: the assigned people's names
     (``event.assignee_names``, also those something was shared with, and
     ``event.assignee_links``, by ID, linked to their pages where the viewer
     may open them; ``event.people_added`` and ``event.people_removed`` of
     a check-in's people asked), the target list of moves the viewer may see
     (``event.target_list``) and the project on the item, which saves a
-    query per link"""
+    query per link. Assignments don't name those taken off again within
+    the creation's minute (``assigned_ids()``), unless ``taken_off`` (the
+    timeline, which tells the taking off too)"""
     from biwak.organizations.people import known_ids, linked_name
 
     ids = {pk for event in events for pk in _people_of(event)}
@@ -350,22 +353,26 @@ def attach(events, user):
                 for u in event.project.people_known_to(user, people.values())
             }
         names = known.get(event.project_id, {})
-        event.assignee_names = [names[pk] for pk in _people_of(event) if pk in names]
+        shown = _people_of(event, taken_off=taken_off)
+        event.assignee_names = [names[pk] for pk in shown if pk in names]
         # By ID, for what puts several events together (specs/timeline.md)
         event.assignee_links = {
-            pk: linked_name(people[pk], names[pk], pages)
-            for pk in _people_of(event)
-            if pk in names
+            pk: linked_name(people[pk], names[pk], pages) for pk in shown if pk in names
         }
-        # "took it on" (decided 2026-12-13 by the user, UI review)
-        event.is_self_assigned = is_self_assigned(event)
+        # "took it on" (decided 2026-12-13 by the user, UI review), "gave
+        # it up" (decided 2026-12-14 by the user, verification round 32)
+        event.is_self_assigned = (
+            is_self_assigned(event) if taken_off else took_it_on(event)
+        )
         # Everybody taken off again: the creation's line, which a mention
         # would have been on without the assignment
         event.nobody_left = (
-            event.action == Action.ASSIGNED
+            not taken_off
+            and event.action == Action.ASSIGNED
             and bool(event.data.get("taken_off"))
             and not assigned_ids(event)
         )
+        event.is_self_removal = is_self_removal(event)
         if event.action == Action.EDITED and "people_was" in event.data:
             added, removed = _people_changed(event)
             event.people_added = [
@@ -381,12 +388,34 @@ def attach(events, user):
 
 def is_self_assigned(event):
     """An assignment of its actor alone: "Ada took it on", not "Ada assigned
-    Ada to …" (decided 2026-12-13 by the user, UI review); those taken off
-    again within the creation's minute left out (``assigned_ids()``)"""
+    Ada to …" (decided 2026-12-13 by the user, UI review)"""
+    return (
+        event.action == Action.ASSIGNED
+        and event.actor_id is not None
+        and event.data.get("assignees") == [event.actor_id]
+    )
+
+
+def took_it_on(event):
+    """``is_self_assigned()`` for the feed's lines: of its actor alone once
+    those taken off again within the creation's minute are left out
+    (``assigned_ids()``, decided 2026-12-14 by the user, verification round
+    32)"""
     return (
         event.action == Action.ASSIGNED
         and event.actor_id is not None
         and assigned_ids(event) == [event.actor_id]
+    )
+
+
+def is_self_removal(event):
+    """A removal of its actor alone: "Ada gave up Pack", not "Ada removed
+    Ada from …", as the timeline's "Ada gave this up" (decided 2026-12-14
+    by the user, verification round 32)"""
+    return (
+        event.action == Action.UNASSIGNED
+        and event.actor_id is not None
+        and event.data.get("assignees") == [event.actor_id]
     )
 
 
@@ -690,7 +719,12 @@ class Entry:
     @property
     def took_on(self):
         """Assignments of their actor alone: "Ada took on 4 to-dos" """
-        return all(is_self_assigned(row) for row in self.rows)
+        return all(took_it_on(row) for row in self.rows)
+
+    @property
+    def gave_up(self):
+        """Removals of their actor alone: "Ada gave up 4 to-dos" """
+        return all(is_self_removal(row) for row in self.rows)
 
     @property
     def contents(self):
@@ -752,10 +786,13 @@ def _row_key(event):
     move to another project (to-dos, or an item: the trace in the one they
     left) or a project merged into this one each a row of its own, the
     project itself (its settings, archiving it and so on); a list merged
-    into another, each merge (two lists merged into the same one within
-    the hour both, found 2026-12-14, verification round 31)"""
+    into another, each pair of lists (two lists merged into the same one
+    within the hour both, found 2026-12-14, verification round 31; the
+    event in each list once the source is restored one, decided
+    2026-12-14 by the user, verification round 32)"""
     if event.action == Action.MERGED and event.item_id is not None:
-        return ("merge", event.pk)
+        pair = (event.data.get("from_list_id"), event.data.get("to_list_id"))
+        return ("merge", *pair) if None not in pair else ("merge", event.pk)
     if event.item_id is not None:
         return ("item", event.item_id)
     if event.action in {Action.ADDED, Action.REMOVED} and event.data.get("user"):
@@ -800,14 +837,16 @@ def final_state(events):
     """One event saying what the ``events`` (of one item in one entry,
     newest first) did together (decided 2026-12-14 by the user): the newest,
     a move's target the last one's and its source project the first move
-    to another project's, also one ``moved_back()`` hid (``moved_from``);
+    to another project's, also one ``moved_back()`` hid (``moved_from``),
+    none for moves back into the project they started from (``moved_from``
+    None: a move within it);
     assignments, removals and shares naming everybody once, oldest first;
     a check-in's people asked from before the first change to after the
     last; to-dos added summed up. A copy where it differs from the newest,
     with what ``attach()`` added for the viewer, so it says nothing the
     events wouldn't."""
     latest = events[0]
-    if len(events) == 1 and not getattr(latest, "moved_from", None):
+    if len(events) == 1 and not hasattr(latest, "moved_from"):
         return latest
     oldest = events[-1]
     row = copy.copy(latest)
@@ -831,7 +870,17 @@ def final_state(events):
         for event in reversed(events):
             row.assignee_links |= getattr(event, "assignee_links", {})
         row.assignee_names = list(row.assignee_links.values())
-        row.is_self_assigned = is_self_assigned(row)
+        row.is_self_assigned = took_it_on(row)
+        row.is_self_removal = is_self_removal(row)
+    elif latest.action == Action.MOVED and any(
+        getattr(event, "moved_from", False) is None for event in events
+    ):
+        # Out to another project and back into another list of this one
+        # within the hour: the move within it (decided 2026-12-14 by the
+        # user, verification round 32: "from Website to Website")
+        for key in ("from_project", "from_project_id", "to_project", "to_project_id"):
+            row.data.pop(key, None)
+        row.source_project = row.target_project = ""
     elif latest.action == Action.MOVED:
         # From the first move to another project, also one ``moved_back()``
         # hid (``timeline.moved_from()``), the target the last move's
@@ -938,7 +987,14 @@ def _edge(events, size):
     """Where a page of ``events`` (newest first) ends: after ``size``
     events or later, where no entry of ``merge()`` and nothing cancelling
     out would be split; ``len(events)`` if there's no such place.
-    Conversations don't count: ``page()`` completes them."""
+    Conversations don't count: ``page()`` completes them. What may cancel
+    out links a person's toggles and moves of an item each within the
+    hour of the one before, through those the viewer doesn't get
+    (``timeline._unseen()``): a client's moves through an internal list
+    and back stay on one page, as staff's (found 2026-12-14, verification
+    round 32: "moved … to Shared" on one page, "to Plans" on the next)."""
+    from biwak.activity.timeline import _unseen
+
     position = {event.pk: n for n, event in enumerate(events)}
     reach = list(range(len(events)))  # the furthest partner of each event
 
@@ -946,20 +1002,33 @@ def _edge(events, size):
         a, b = sorted((position[a.pk], position[b.pk]))
         reach[a] = max(reach[a], b)
 
-    for entry in merge(events):
+    others = _others(events)
+    for entry in merge(events, others=others):
         if entry.is_conversation:
             continue
         for newer, older in itertools.pairwise(entry.events):
             link(newer, older)
     for assigned, created in _created_with(events)[0].items():
         link(assigned, created)
-    last = {}  # item ID and actor -> the older event of what may cancel
-    for event in reversed(events):
-        if event.action in NET_CHANGES and event.item_id:
-            key = (event.item_id, event.actor_id)
-            if key in last and _together(last[key], event):
-                link(last[key], event)
-            last[key] = event
+    changes = sorted(
+        [
+            *((e, False) for e in events if e.action in NET_CHANGES and e.item_id),
+            *((e, True) for e in others if _unseen(e)),
+        ],
+        key=lambda pair: (pair[0].created_at, pair[0].pk),
+    )
+    # Item ID and actor -> the last event of what may cancel, and the last
+    # of those on the page (None after a gap)
+    last, shown = {}, {}
+    for event, unseen in changes:
+        key = (event.item_id, event.actor_id)
+        if key not in last or not _together(last[key], event):
+            shown[key] = None
+        if not unseen:
+            if shown[key] is not None:
+                link(shown[key], event)
+            shown[key] = event
+        last[key] = event
     furthest = -1
     for n, partner in enumerate(reach):
         furthest = max(furthest, partner)
@@ -1017,15 +1086,16 @@ def _is_trace(event):
 
 def without_round_trips(events):
     """``events`` without the projects' lines of to-dos moved to another
-    project whose moves ``timeline.moved_back()`` hides, as theirs
-    (decided 2026-12-14 by the user, verification round 31: "moved 1 to-do
-    to Inbox in Shop" after it came back); one of several back counts the
-    others ("moved 1 to-do", a copy). Each line's own moves are those of
+    project which came back to it within the hour, or which only passed
+    through it (``timeline.passed_through()``; decided 2026-12-14 by the
+    user, verification rounds 31 and 32: "moved 1 to-do to Inbox in Shop"
+    after it came back, kept when it moved on there); one of several back
+    counts the others ("moved 1 to-do", a copy). Each line's own moves are those of
     its actor, between the same projects into the same list, recorded
     with it (within ``WITH_CREATION``); the moves of their to-dos are read
     for the line's days, so a project's own feed, without them, hides its
     line too. Two queries, only for pages with such lines."""
-    from biwak.activity.timeline import moved_back
+    from biwak.activity.timeline import passed_through
 
     traces = [event for event in events if _is_trace(event)]
     if not traces:
@@ -1053,7 +1123,7 @@ def without_round_trips(events):
     days = [timezone.localtime(trace.created_at) for trace in traces]
     start = min(days).replace(hour=0, minute=0, second=0, microsecond=0)
     end = max(days).replace(hour=0, minute=0, second=0, microsecond=0)
-    hidden = moved_back(
+    hidden = passed_through(
         list(
             Event.objects.filter(
                 item__in={move.item_id for move in own},
@@ -1352,12 +1422,19 @@ def netted(events, *, others=None):
     )
     carried = moved_from(events, together=_together, others=others)
     for event in events:
-        event.moved_from = carried.get(event.pk)
+        # Every key, ``None`` too (back in the project it started in):
+        # ``final_state()`` asks whether there is one; none left over from
+        # an earlier netting of fewer events (``latest()``)
+        if event.pk in carried:
+            event.moved_from = carried[event.pk]
+        elif hasattr(event, "moved_from"):
+            del event.moved_from
     return without_round_trips([event for event in events if event.pk not in hidden])
 
 
-def merge(events):
-    """Entries from events newest first: comments on the same item become
+def merge(events, *, others=None):
+    """Entries from events newest first (``others`` from ``_others()``
+    unless given): comments on the same item become
     conversations (``conversations()``); consecutive events of the same
     person (``timeline.who()``: Biwak and the import are two) with the
     same action in the same list or project (reactions: on
@@ -1367,7 +1444,7 @@ def merge(events):
     day) shows as the net change (``timeline.cancelled()``)."""
     from biwak.activity.timeline import who
 
-    events = with_assignments(netted(events))
+    events = with_assignments(netted(events, others=others))
     entries = []
     for event in conversations(events):
         if isinstance(event, Conversation):

@@ -70,9 +70,14 @@
     {% blocktranslate %}assigned someone to {{ subject }}{% endblocktranslate %}
   {% endif %}
 {% elif event.action == "unassigned" %}
-  {% if what %}
+  {# Its actor alone: "gave up", as the timeline's "gave this up" (decided 2026-12-14 by the user, verification round 32) #}
+  {% if what and gave_up %}
+    {% blocktranslate %}gave up {{ what }}{% endblocktranslate %}
+  {% elif what %}
     {# The rows name them (decided 2026-12-14 by the user, verification round 31: "removed 2 to-dos" read as if the to-dos went) #}
     {% blocktranslate %}removed people from {{ what }}{% endblocktranslate %}
+  {% elif event.is_self_removal %}
+    {% blocktranslate %}gave up {{ subject }}{% endblocktranslate %}
   {% elif names %}
     {% blocktranslate %}removed {{ names }} from {{ subject }}{% endblocktranslate %}
   {% else %}

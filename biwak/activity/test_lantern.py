@@ -1667,6 +1667,78 @@ class BackAndForthTest(LanternTestCase):
             1,
         )
 
+    def test_a_visibility_switched_back_split_by_a_page(self):
+        """Switching the visibility and back cancels out across a page's
+        edge, the menu's limit and in the badge, as completing and
+        reopening (found 2026-12-14, verification round 32)"""
+        subscribe(self.bob, self.internal)
+        self.act(
+            lambda: ops.set_visibility(self.internal, visible=True, actor=self.ada)
+        )
+        self.act(
+            lambda: ops.set_visibility(self.internal, visible=False, actor=self.ada)
+        )
+        self.comment(self.secret)
+        self.assertEqual(lantern.unread_count(self.bob), 1)
+        groups, cursor = lantern.page(self.bob, size=2)
+        self.assertEqual([item.title for item, _e in groups], ["Budget"])
+        self.assertIsNone(cursor)
+        with mock.patch.object(lantern, "MENU_UNREAD", 1):
+            unread = lantern.menu(self.bob)[1]
+        self.assertEqual([item.title for item, _e in unread], ["Budget"])
+
+    def switch_back(self, by=None, *, minutes=30):
+        """A message visible to clients made internal by Ada, ``minutes``
+        before it's made visible again ``by`` her or someone else"""
+        message = self.act(
+            lambda: ops.create_message(
+                project=self.project, title="Packing", creator=self.ada, visible=True
+            )
+        )
+        for user in [self.bob, self.cleo]:
+            subscribe(user, message)
+            # Its posting read
+            lantern.read(user)
+        start = timezone.now()
+        with time_machine.travel(start, tick=False):
+            self.act(lambda: ops.set_visibility(message, visible=False, actor=self.ada))
+        with time_machine.travel(start + dt.timedelta(minutes=minutes), tick=False):
+            self.act(
+                lambda: ops.set_visibility(message, visible=True, actor=by or self.ada)
+            )
+        return start + dt.timedelta(minutes=minutes)
+
+    def client_mail(self, now):
+        mail.outbox.clear()
+        with self.captureOnCommitCallbacks(execute=True):
+            send_mails(now=now + dt.timedelta(minutes=11))
+        return [m for m in mail.outbox if m.to == [self.cleo.email]]
+
+    def test_a_client_isnt_told_of_a_switch_back(self):
+        """Made internal and visible again by the same person within the
+        hour: clients never got the switch to internal, the missing half is
+        read (decided 2026-12-14 by the user, verification round 32), as
+        staff aren't told of either"""
+        now = self.switch_back()
+        for user in [self.bob, self.cleo]:
+            with self.subTest(user=user):
+                self.assertEqual(self.items(user, unread=True), [])
+                self.assertEqual(lantern.unread_count(user), 0)
+        self.assertEqual(self.client_mail(now), [])
+
+    def test_a_client_is_told_after_the_hour(self):
+        now = self.switch_back(minutes=61)
+        self.assertEqual(self.items(self.cleo, unread=True), ["Packing"])
+        self.assertEqual(lantern.unread_count(self.cleo), 1)
+        (message,) = self.client_mail(now)
+        self.assertIn("Ada Example made it visible to clients.", message.body)
+
+    def test_a_client_is_told_when_someone_else_switched_it_back(self):
+        """Not the same person's run: both told, as staff"""
+        self.switch_back(self.bob)
+        self.assertEqual(self.items(self.cleo, unread=True), ["Packing"])
+        self.assertEqual(lantern.unread_count(self.cleo), 1)
+
     def test_marking_unread_with_only_a_pair_cancelling_out(self):
         self.act(lambda: ops.complete(self.todo, actor=self.ada))
         self.act(lambda: ops.reopen(self.todo, actor=self.ada))
@@ -1995,6 +2067,177 @@ class CreatedAndAssignedTest(LanternTestCase):
                     [Action.EDITED],
                 )
                 self.assertIn("Ada Example changed it.", self.lines(self.bob))
+
+    def bob_told(self, todo):
+        """What Bob is told of about the to-do"""
+        return sorted(
+            Notification.objects.filter(user=self.bob, event__item=todo).values_list(
+                "event__action", flat=True
+            )
+        )
+
+    def test_watching_mention_edited_out_after_the_minute(self):
+        """Watching the list, assigned and mentioned at the creation, taken
+        off within the minute and the mention edited out after it (before
+        the mail): told of the creation as without the assignment (found
+        2026-12-14 in verification round 32: the creation's minute was
+        asked at the edit's time, though ``taken_off`` said it was)"""
+        subscribe(self.bob, self.shared)
+        todo = self.act(
+            lambda: ops.create_todo(
+                todolist=self.shared,
+                title="New",
+                notes=f"Ask {mentions.syntax(self.bob)}",
+                creator=self.ada,
+                assignees=[self.bob],
+            )
+        )
+        self.act(lambda: ops.unassign(todo, [self.bob], actor=self.ada))
+        with time_machine.travel(timezone.now() + dt.timedelta(minutes=2)):
+            self.act(lambda: ops.update_todo(todo, actor=self.ada, notes="Ask"))
+        self.assertEqual(self.bob_told(todo), [Action.CREATED, Action.EDITED])
+        self.assertIn("Ada Example added it.", self.lines(self.bob))
+
+    def test_assigning_edit_mention_edited_out_after_the_minute(self):
+        """An edit within the minute assigning and mentioning Bob, Bob taken
+        off within it and the mention edited out after it: the edit tells
+        him through the subscription kept, not kept out by its ``assigned``
+        (found 2026-12-14 in verification round 32: nothing was left)"""
+        todo = self.act(
+            lambda: ops.create_todo(todolist=self.shared, title="New", creator=self.ada)
+        )
+        self.act(
+            lambda: ops.update_todo(
+                todo,
+                actor=self.ada,
+                notes=f"Ask {mentions.syntax(self.bob)}",
+                assignees=[self.bob],
+            )
+        )
+        self.act(lambda: ops.unassign(todo, [self.bob], actor=self.ada))
+        with time_machine.travel(timezone.now() + dt.timedelta(minutes=2)):
+            self.act(lambda: ops.update_todo(todo, actor=self.ada, notes="Ask"))
+        self.assertEqual(self.bob_told(todo), [Action.EDITED])
+        self.assertIn("Ada Example changed it.", self.lines(self.bob))
+
+    def replaced(self, replace, *, watching=False):
+        """Created with Bob assigned, replaced by Dan within the minute
+        through ``replace(todo, dan)``; what Bob is told of"""
+        dan = person("Dan")
+        if watching:
+            subscribe(self.bob, self.shared)
+        todo = self.act(
+            lambda: ops.create_todo(
+                todolist=self.shared,
+                title="New",
+                creator=self.ada,
+                assignees=[self.bob],
+            )
+        )
+        self.act(lambda: replace(todo, dan))
+        # Dan is told
+        self.assertTrue(
+            Notification.objects.filter(
+                user=dan, event__item=todo, event__action=Action.ASSIGNED
+            ).exists()
+        )
+        return self.bob_told(todo)
+
+    def test_replaced_by_an_edit(self):
+        """An edit replacing Bob within the creation's minute, and the
+        assignment replacing him in it, don't tell him (decided 2026-12-14
+        by the user, verification round 32: "Ada assigned Dan." and "Ada
+        changed it.", subscribed only by the assignment taken back)"""
+        self.assertEqual(self.replaced(self.edit_replacing), [])
+
+    def edit_replacing(self, todo, dan):
+        ops.update_todo(todo, actor=self.ada, title="Newer", assignees=[dan])
+
+    def test_replaced_by_an_edit_watching(self):
+        """Watching the list, told of the creation still"""
+        self.assertEqual(
+            self.replaced(self.edit_replacing, watching=True), [Action.CREATED]
+        )
+
+    def test_replaced_by_assign_instead_of(self):
+        """ "Assign…" with "Instead of" the same (decided 2026-12-14 by the
+        user, verification round 32)"""
+
+        def replace(todo, dan):
+            ops.assign_todos([todo], [dan], actor=self.ada, replace=True)
+
+        self.assertEqual(self.replaced(replace), [])
+
+    def test_replaced_after_the_minute(self):
+        """After the creation's minute the assignment tells its subscribers
+        as before"""
+
+        def replace(todo, dan):
+            with time_machine.travel(timezone.now() + dt.timedelta(minutes=2)):
+                ops.assign_todos([todo], [dan], actor=self.ada, replace=True)
+
+        self.assertEqual(
+            self.replaced(replace), [Action.ASSIGNED, Action.ASSIGNED, Action.CREATED]
+        )
+
+    def test_taken_off_after_reading(self):
+        """Read or marked unread, the notifications stay when taken off
+        within the minute, as a removed mention's (decided 2026-12-14 by
+        the user, verification round 32: they were deleted)"""
+        for seen in ["read_at", "marked_unread_at"]:
+            with self.subTest(seen=seen):
+                todo = self.act(
+                    lambda: ops.create_todo(
+                        todolist=self.shared,
+                        title="New",
+                        creator=self.ada,
+                        assignees=[self.bob],
+                    )
+                )
+                Notification.objects.filter(user=self.bob, event__item=todo).update(**{
+                    seen: timezone.now()
+                })
+                self.act(
+                    lambda todo=todo: ops.unassign(todo, [self.bob], actor=self.ada)
+                )
+                self.assertEqual(self.bob_told(todo), [Action.ASSIGNED, Action.CREATED])
+
+    def test_watching_taken_off_after_reading(self):
+        """Watching the list, assigned and mentioned at the creation, read,
+        the mention edited out and taken off within the minute (either
+        order): the read notification stays, nothing is told in its place
+        (decided 2026-12-14 by the user, verification round 32: a new
+        unread "Ada added it." came after the taking off)"""
+        subscribe(self.bob, self.shared)
+        for before in [True, False]:
+            with self.subTest(before=before):
+                todo = self.act(
+                    lambda: ops.create_todo(
+                        todolist=self.shared,
+                        title="New",
+                        notes=f"Ask {mentions.syntax(self.bob)}",
+                        creator=self.ada,
+                        assignees=[self.bob],
+                    )
+                )
+                Notification.objects.filter(user=self.bob, event__item=todo).update(
+                    read_at=timezone.now()
+                )
+                steps = [
+                    lambda todo=todo: ops.update_todo(
+                        todo, actor=self.ada, notes="Ask"
+                    ),
+                    lambda todo=todo: ops.unassign(todo, [self.bob], actor=self.ada),
+                ]
+                for step in steps if before else steps[::-1]:
+                    self.act(step)
+                self.assertEqual(self.bob_told(todo), [Action.ASSIGNED, Action.EDITED])
+                self.assertFalse(
+                    Notification.objects
+                    .filter(user=self.bob, event__item=todo, read_at=None)
+                    .exclude(event__action=Action.EDITED)
+                    .exists()
+                )
 
     def test_subscribed_before_the_assignment(self):
         """The next to-do of a repeating one, its subscribers copied before

@@ -23,7 +23,7 @@ from django.utils.translation import gettext as _, gettext_lazy, ngettext
 
 from biwak.accounts.languages import language_for
 from biwak.accounts.models import MailDelivery, User
-from biwak.activity import digest, feed, mentions
+from biwak.activity import digest, feed, mentions, timeline
 from biwak.activity.models import Action, Mention, Notification
 from biwak.activity.operations import is_subscribed
 from biwak.activity.reading import read_url
@@ -601,24 +601,30 @@ def _item(item, user):
     return context
 
 
-DONE = (Action.COMPLETED, Action.MARKED_OBSOLETE, Action.REOPENED)
+# What cancels out (``timeline.NET_TOGGLES``): completing and reopening,
+# switching the visibility (found 2026-12-14, verification round 32: a
+# switch at 23:50 and back at 00:10 was in both days' digests)
+NETTED = tuple(
+    action for actions, _state in timeline.NET_TOGGLES.values() for action in actions
+)
 
 
 def done_neighbours(queryset, notifications):
-    """The unread notifications of ``queryset`` completing or reopening the
-    items completed or reopened among the unread ``notifications``, but
-    not those: what cancels out may be split by a page's edge, a menu's
-    limit or a digest's midnight (``_deliverable(others=)``)"""
+    """The unread notifications of ``queryset`` completing, reopening or
+    switching the visibility of the items completed, reopened or switched
+    among the unread ``notifications`` (``NETTED``), but not those: what
+    cancels out may be split by a page's edge, a menu's limit or a
+    digest's midnight (``_deliverable(others=)``)"""
     items = {
         n.event.item_id
         for n in notifications
-        if n.read_at is None and n.event.action in DONE
+        if n.read_at is None and n.event.action in NETTED
     }
     if not items:
         return []
     return list(
         queryset
-        .filter(read_at__isnull=True, event__item__in=items, event__action__in=DONE)
+        .filter(read_at__isnull=True, event__item__in=items, event__action__in=NETTED)
         .exclude(pk__in=[n.pk for n in notifications])
         .select_related("event")
     )
@@ -653,9 +659,42 @@ def _move_partners(events):
     )
 
 
-def _cancelled(notifications, others):
+def _internal_switches(events):
+    """The switches to internal clients never heard of, within
+    ``feed.MERGE_WINDOW`` (an hour) before the switches back among
+    ``events``, which aren't among them: the missing half of a client's
+    "made it visible to clients" (decided 2026-12-14 by the user,
+    verification round 32), counted by ``timeline.cancelled()`` as the
+    same person's run (``timeline._unseen()``). One query, none without
+    such switches."""
+    from biwak.activity.models import Event
+
+    back = [
+        e
+        for e in events
+        if e.action == Action.VISIBILITY_CHANGED and e.data.get("visible")
+    ]
+    if not back:
+        return []
+    near = Q()
+    for event in back:
+        near |= Q(
+            item_id=event.item_id,
+            actor_id=event.actor_id,
+            created_at__range=(event.created_at - feed.MERGE_WINDOW, event.created_at),
+        )
+    return list(
+        Event.objects.filter(
+            near, action=Action.VISIBILITY_CHANGED, is_client_visible=False
+        ).exclude(pk__in=[e.pk for e in events])
+    )
+
+
+def _cancelled(notifications, others, user):
     """The events not to tell of the unread ones: completing and reopening
-    which cancel out, and moves back to where the to-do was
+    which cancel out, the visibility switched back (for clients also
+    after the same person's switch to internal they weren't told of,
+    ``_internal_switches()``), and moves back to where the to-do was
     (``timeline.moved_back()``, decided 2026-11-26), also a move into a
     list and back told to the watchers of each list (``_move_partners()``),
     whoever made them, within ``timeline.MERGE_WINDOW`` of each other
@@ -664,8 +703,9 @@ def _cancelled(notifications, others):
 
     events = [n.event for n in [*notifications, *others] if n.read_at is None]
     moves = [*events, *_move_partners(events)]
+    switches = _internal_switches(events) if user.is_client else []
     return (
-        cancelled(events)
+        cancelled(events, others=switches)
         | moved_back(moves)
         | moved_back(
             moves,
@@ -695,7 +735,7 @@ def _deliverable(notifications, user, *, others=()):
     visible = set(
         Item.objects.visible_to(user).filter(pk__in=items).values_list("pk", flat=True)
     )
-    hidden = _cancelled(notifications, others)
+    hidden = _cancelled(notifications, others, user)
     # To-dos added from text all trashed or moved away: nothing left to
     # tell of (decided 2026-12-08, the count of what the reader sees now)
     add_added_counts([n.event for n in notifications], user)
@@ -1061,7 +1101,7 @@ def _prepare(user, pks, now, build, kind):
     unwanted = answers_not_wanted(user, deliverable)
     deliverable = [n for n in deliverable if n.pk not in unwanted]
     if others:
-        hidden = _cancelled(claimed, others)
+        hidden = _cancelled(claimed, others, user)
         Notification.objects.filter(
             Q(**MAILABLE) | Q(**SKIPPED_UNREAD),
             pk__in=[n.pk for n in others if n.event_id in hidden],
@@ -1263,13 +1303,19 @@ def _send_held(unsent, now):
     files still going up isn't held any more: it waits its usual time
     (``due()``, decided 2026-11-29 by the user, verification: its first
     files went at the working time's start, the rest in a mail of their
-    own)."""
+    own). Only what is ``MERGE_AFTER`` old: a change of the last minutes
+    isn't held any more either, it waits as usual (found 2026-12-14 in
+    verification round 32: released at once, a mail went within a to-do's
+    minute, before somebody taken off in it was forgotten)."""
     count = 0
     by_user = {}
     still_uploading = []
-    for (user_id, what), group in _groups(
-        unsent.filter(held_at__isnull=False, user__mail_delivery=MailDelivery.EACH)
-    ).items():
+    held = unsent.filter(held_at__isnull=False, user__mail_delivery=MailDelivery.EACH)
+    Notification.objects.filter(
+        pk__in=held.filter(created_at__gt=now - MERGE_AFTER).values("pk"),
+        **MAILABLE,
+    ).update(held_at=None)
+    for (user_id, what), group in _groups(held).items():
         if uploading(group, now):
             still_uploading += group["pks"]
             continue

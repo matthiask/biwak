@@ -90,14 +90,16 @@ def run_project(args):
     return subprocess.run(args, check=False).returncode
 
 
-def _project_mappings():
+def _project_mappings(*, marked_deleted=False):
     """``[(Basecamp ID, Biwak project ID)]`` of the projects' mappings, not
-    deleted"""
-    return ImportedObject.objects.filter(
+    deleted (also those marked deleted with ``marked_deleted``)"""
+    mappings = ImportedObject.objects.filter(
         basecamp_type=PROJECT,
-        deleted_at=None,
         content_type=ContentType.objects.get_for_model(Project),
-    ).values_list("basecamp_id", "object_id")
+    )
+    if not marked_deleted:
+        mappings = mappings.filter(deleted_at=None)
+    return mappings.values_list("basecamp_id", "object_id")
 
 
 def _mapped_projects():
@@ -128,10 +130,14 @@ def not_listed(listed):
     """``(Basecamp ID, Biwak name)`` of the projects imported before which
     Basecamp doesn't list (archived or trashed there, or the token's owner
     isn't on them), by name (decided 2026-12-14 by the user, verification
-    round 30)"""
+    round 30); a merged one by the merge's target (``merged_end()``), as
+    ``archived_in_biwak()`` (decided 2026-12-14 by the user, verification
+    round 32)"""
+    from biwak.projects.operations import merged_end
+
     ids = {rec["id"] for rec in listed}
     return _by_name(
-        (basecamp_id, project.name)
+        (basecamp_id, merged_end(project).name)
         for basecamp_id, project in _mapped_projects().items()
         if basecamp_id not in ids
     )
@@ -159,8 +165,10 @@ def deleted_in_biwak(listed):
     """``(Basecamp ID, Basecamp name)`` of the projects ``listed`` whose
     mapping's project was deleted in Biwak, which aren't imported again
     (``Importer.run()``), by name (decided 2026-12-14 by the user,
-    verification round 31)"""
-    mappings = dict(_project_mappings())
+    verification round 31); also those a ``--project`` run marked deleted
+    (``deleted_at``), while their project is gone (decided 2026-12-14 by
+    the user, verification round 32)"""
+    mappings = dict(_project_mappings(marked_deleted=True))
     existing = set(
         Project.objects.filter(pk__in=mappings.values()).values_list("pk", flat=True)
     )

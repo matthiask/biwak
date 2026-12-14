@@ -223,7 +223,8 @@ read as a verb, binning the project).
   button. It keeps the view choices, which aren't filters: a list's
   `?view=` (both its links, the menu's and the line's), the to-dos
   page's `?grouping=` (decided 2026-12-14 by the user, verification
-  round 31; the page stores the grouping again when it loads).
+  round 31; the page stores the grouping again when it loads), also
+  after another filter was refused (verification round 32).
 - **On phones** (2026-11-22: the feed's filters took five rows before
   the first entry) a filter form with several fields sits behind a
   "Filters" button saying how many are set (`.wb-filter-disclosure`,

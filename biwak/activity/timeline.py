@@ -312,7 +312,11 @@ def moved_from(events, *, together=_always, others=()):
     """``{ID: event}``: the moves shown of each run of ``moved_back()``
     whose first move to another project it hides, and that move, whose
     source project their line keeps ("moved Open point from Website to
-    Later", decided 2026-12-14 by the user, verification round 31)"""
+    Later", decided 2026-12-14 by the user, verification round 31). A run
+    back in the project it started in is a move within it: its moves to
+    another project shown map to None, their line without the projects
+    ("moved Open point to Plans", decided 2026-12-14 by the user,
+    verification round 32: it read "from Website to Website")."""
     result = {}
     for item_runs in _move_runs(
         events, together=together, others=others, anybody=False
@@ -320,10 +324,43 @@ def moved_from(events, *, together=_always, others=()):
         for run in filter(None, item_runs):
             across = [m[0] for m in run if "from_project_id" in m[0].data]
             hidden = _net_moves(run)
-            if across and across[0].pk in hidden:
+            if across and across[-1].data.get("to_project_id") == across[0].data.get(
+                "from_project_id"
+            ):
+                result |= dict.fromkeys(
+                    (move.pk for move in across if move.pk not in hidden), None
+                )
+            elif across and across[0].pk in hidden:
                 for move in run:
                     if move[0].pk not in hidden:
                         result[move[0].pk] = across[0]
+    return result
+
+
+def passed_through(events, *, together=_always):
+    """The IDs of the moves to another project (of ``events``, in any order)
+    whose project left keeps no line for them (``feed.without_round_trips()``):
+    in each person's consecutive moves of a to-do, those followed by one
+    back into the project they left, and those out of a project it only
+    came to among them. A project's line stays unless the to-do comes back
+    to that project; the projects it only passed through keep none
+    (decided 2026-12-14 by the user, verification round 32: moved on in
+    the other project counted as come back)."""
+    result = set()
+    for item_runs in _move_runs(
+        events, together=together, others=(), anybody=False
+    ).values():
+        for run in filter(None, item_runs):
+            across = [m[0] for m in run if "from_project_id" in m[0].data]
+            if not across:
+                continue
+            start = across[0].data["from_project_id"]
+            for n, move in enumerate(across):
+                left = move.data["from_project_id"]
+                if left != start or any(
+                    later.data.get("to_project_id") == left for later in across[n + 1 :]
+                ):
+                    result.add(move.pk)
     return result
 
 
@@ -745,7 +782,8 @@ def entries_for(item, user, comments):
         .order_by("created_at", "pk")
     )
     events = relevant(events, user, comments)
-    feed.attach(events, user)
+    # The timeline tells the taking off too: those taken off still named
+    feed.attach(events, user, taken_off=True)
     add_target_folders(events, user)
     if not user.is_client:
         # "edited this" links to the history, staff only (specs/feed.md)

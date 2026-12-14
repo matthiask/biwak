@@ -360,6 +360,9 @@ def candidates(event):
         ids -= set(event.data.get("assigned", ())) - set(
             event.data.get("mentioned", ())
         )
+    # Taken off within the creation's minute by this change, or replaced
+    # by this assignment: not told of it unless mentioned (``keep_out()``)
+    ids -= set(event.data.get("replaced", ())) - set(event.data.get("mentioned", ()))
     ids.discard(event.actor_id)
     return User.objects.active().filter(pk__in=ids)
 
@@ -830,8 +833,12 @@ def forget_mentions(item, removed, *, comment=None, events=(), only=None):
 def _assignment_forgotten(event, people, own):
     """The notifications of an assignment went for ``people`` (IDs), taken
     off within the creation's minute (``forget_mentions()``): told of what
-    it told them of in place of its change's event, as without it"""
-    if people and (creation := _creation_within_the_minute(event.item)):
+    it told them of in place of its change's event, as without it. Its
+    ``taken_off`` says they were, however old the creation is when the
+    mention goes (found 2026-12-14 in verification round 32: asked at the
+    edit's time, a mention edited out after the minute told nothing
+    instead)"""
+    if people and (creation := _creation(event.item)):
         _tell_instead(event.item, creation, people, own)
 
 
@@ -846,14 +853,18 @@ def forget_taken_off(item, removed):
     it otherwise, ``_told_of_creation()``; decided 2026-12-13 by the user,
     verification round 29: no mail, no lantern entry, no push), and what
     the assignment told them of in place of its change's event tells them
-    as without it (``_tell_instead()``). The subscription stays, as a
-    removed mention's (``forget_mentions()``). A query after a creation's
-    minute, a few within it."""
+    as without it (``_tell_instead()``). Read, marked unread or pushed,
+    a notification stays, nothing told in its place (decided 2026-12-14
+    by the user, verification round 32, as ``forget_mentions()``). The
+    subscription stays, as a removed mention's. Returns the IDs of those
+    taken off (``keep_out()``). A query after a creation's minute, a few
+    within it."""
     from biwak.activity import feed
 
+    taken = set()
     creation = _creation_within_the_minute(item)
     if creation is None:
-        return
+        return taken
     assignments = Event.objects.filter(
         item=item,
         action=Action.ASSIGNED,
@@ -878,6 +889,7 @@ def forget_taken_off(item, removed):
         people = set(event.data.get("assignees", ())) & set(removed)
         if not people:
             continue
+        taken |= people
         event.data["taken_off"] = sorted(set(event.data.get("taken_off", ())) | people)
         # Told only of a mention the texts still have: one edited out while
         # they were assigned is gone (found 2026-12-14 in verification
@@ -900,18 +912,50 @@ def forget_taken_off(item, removed):
         if not people:
             continue
         # Not mailed: unsent, or marked sent without a mail (as
-        # ``forget_mentions()``)
+        # ``forget_mentions()``); nor seen: read, marked unread or pushed,
+        # it stays and nothing is told in its place, as a removed
+        # mention's (decided 2026-12-14 by the user, verification round 32:
+        # a read one went, a new unread "Ada added it." in its place)
         unmailed = Notification.objects.filter(
             Q(sent_at=None) | Q(skipped=True) | Q(mail__given_up_at__isnull=False),
             event=event,
             user__in=people,
-        )
+            read_at=None,
+            marked_unread_at=None,
+        ).exclude(pushed_at__isnull=False, push_skipped=False)
         deleted = set(unmailed.values_list("user", flat=True))
         unmailed.delete()
         live.lantern_changed(deleted, item=item, visible=event.is_client_visible)
         if event is not creation:
             forgotten |= deleted
     _tell_instead(item, creation, forgotten)
+    return taken
+
+
+def keep_out(events, people):
+    """``people`` (IDs), taken off within the creation's minute
+    (``forget_taken_off()``), aren't told of ``events``: the change taking
+    them off (an edit replacing them, "Assign…" with "Instead of") and the
+    assignment replacing them in it (``replaced``, unless they mention them;
+    decided 2026-12-14 by the user, verification round 32: subscribed by
+    the assignment taken back, they got "Ada assigned Dan."). Read again
+    first: ``_tell_instead()`` may have changed them."""
+    if not people:
+        return
+    for event in events:
+        event.data = Event.objects.values_list("data", flat=True).get(pk=event.pk)
+        event.data["replaced"] = sorted(set(event.data.get("replaced", ())) | people)
+        event.save(update_fields=["data"])
+
+
+def _creation(item):
+    """The to-do's creation event, or None"""
+    return (
+        Event.objects
+        .filter(item=item, action=Action.CREATED)
+        .order_by("created_at", "pk")
+        .first()
+    )
 
 
 def _creation_within_the_minute(item):
@@ -919,12 +963,7 @@ def _creation_within_the_minute(item):
     (``feed.WITH_CREATION``), else None"""
     from biwak.activity import feed
 
-    creation = (
-        Event.objects
-        .filter(item=item, action=Action.CREATED)
-        .order_by("created_at", "pk")
-        .first()
-    )
+    creation = _creation(item)
     if creation is None or timezone.now() - creation.created_at > feed.WITH_CREATION:
         return None
     return creation

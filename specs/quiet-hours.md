@@ -109,7 +109,10 @@ own time zone per question goes (`checkins.md`, decided 2026-11-22).
   and `away_note` "" for people the reader may not know (`known_ids()`,
   looked up once per request as for `{% avatar %}`; decided 2026-12-14
   by the user, verification round 31: comments, the feed, reactions,
-  answers and `completed_by` carried the notes of staff).
+  answers and `completed_by` carried the notes of staff). Neither for
+  people who left: deactivating keeps the away time and note, the
+  pages and the API leave them out (`person_out()` checks `is_active`,
+  verification round 32).
   The live editor's presence carries no away note at all: one message
   goes to everybody in the doc, clients too (decided 2026-12-14 by the
   user, verification round 30).
@@ -124,7 +127,11 @@ own time zone per question goes (`checkins.md`, decided 2026-11-22).
   leaves those people out. Once they may get mail again, what's held
   goes at once: one digest-form mail (`digest_mail()`, kind `digest`),
   or the usual item or batch mail when it's one mail's worth (one item
-  or one batch). Nothing depends on remembering when the quiet time
+  or one batch). Only what is `MERGE_AFTER` (10 minutes) old: newer
+  changes aren't held any more and wait as usual (`due()`; found
+  2026-12-14 in verification round 32: released at once, a mail went
+  within a to-do's first minute, before somebody taken off in it was
+  forgotten). Nothing depends on remembering when the quiet time
   started, so "I'm back", turning quiet hours off and changing the days
   all just work. Notifications read in the lantern meanwhile aren't
   mailed, as before; switching to "No mails" keeps them unsent, and

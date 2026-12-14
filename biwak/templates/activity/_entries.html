@@ -26,7 +26,8 @@
               further and further to the left; the viewer's own in front only
               when nobody else took part. Pointed at, up to eight faces open
               up around the front one like a petal, each with its name as the
-              title, beyond that "+N" (wb-feed-face-petal: only then). A face,
+              title, beyond that "+N" (wb-feed-face-petal: only then), never
+              standing for the viewer (verification round 32). A face,
               not an icon, where the others have one, the comment icon in the
               gutter as every kind's (decided 2026-12-13 by the user)
             {% endcomment %}
@@ -77,7 +78,7 @@
                 </ul>
               {% elif entry.is_merged %}
                 <div class="wb-feed-headline">
-                  {% include "activity/_event.html" with what=entry.what where=entry.where contents=entry.contents took_on=entry.took_on own_excerpt=True %}
+                  {% include "activity/_event.html" with what=entry.what where=entry.where contents=entry.contents took_on=entry.took_on gave_up=entry.gave_up own_excerpt=True %}
                 </div>
                 {% include "activity/_excerpt.html" with what=entry.what %}
                 <ul class="list-unstyled wb-feed-rows">

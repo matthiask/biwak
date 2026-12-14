@@ -92,7 +92,14 @@ verification round 2).
   round 30: one on "only what concerns me" kept "Dan added it."), the
   creation's notification go as they're taken off
   (`notify.forget_taken_off()`; the
-  subscription stays, as a removed mention's). Assigned and mentioned
+  subscription stays, as a removed mention's), unless read, marked
+  unread or pushed already: then it stays and nothing is told in its
+  place, in either order with a mention edited out (decided 2026-12-14
+  by the user, verification round 32). Nor are they told of the change
+  taking them off (an edit replacing them, "Assign…" with "Instead
+  of") or of the assignment replacing them in it ("Ada assigned Dan.",
+  `notify.keep_out()`, decided 2026-12-14 by the user, verification
+  round 32). Assigned and mentioned
   by the same change, the assignment had told them in its place: told
   of the assignment no more, that change tells them as without it, the
   creation those it tells otherwise ("Dan added it." for a watcher), an
@@ -117,7 +124,8 @@ verification round 2).
   tooltip and screen-reader text and `/lantern/count/`
   (`unread_count()`; `unread_counts()` gives both, counted in the
   database since 2026-11-28: only what needs the order of events, the
-  items with completing, reopening or moves and batches, is loaded; also
+  items with completing, reopening, visibility switches (verification
+  round 32) or moves and batches, is loaded; also
   the to-dos added from text, whose "added N to-dos" with nothing left
   the menu hides: found 2026-12-08, verification round 21, the badge
   counted it; emptied by trashing or moving its to-dos away, the
@@ -150,7 +158,14 @@ verification round 2).
   only the last shows (`mails._deliverable()`, `notifications.md`).
   Read ones show as they were. The item's other unread completing and
   reopening count too (`mails.done_neighbours()`, decided 2026-11-22), so
-  the page's edges and the menu's limit don't split a pair. They cancel
+  the page's edges and the menu's limit don't split a pair. The same
+  for switching the visibility and back (`timeline.NET_TOGGLES`,
+  `mails.NETTED`; found 2026-12-14, verification round 32: the
+  neighbours were only completing and reopening); a client's "made it
+  visible to clients" after the same person's switch to internal within
+  the hour, which they weren't told of, doesn't show either
+  (`notifications.md`, decided 2026-12-14 by the user, verification
+  round 32). They cancel
   out also when one was mailed already: someone may have got both mails
   while the lantern shows neither, by design (`notifications.md`).
 - **The page** `/lantern/`: the same, paginated like the feed, filters

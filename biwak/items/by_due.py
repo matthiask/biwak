@@ -162,7 +162,9 @@ def todos_by_due(request, project=None):
     if not valid:
         todos = todos.none()
     todos = glance.with_signals(todos)
-    grouping = data.get("grouping") or TodoGrouping.PROJECT
+    # A refused filter keeps the valid grouping, for the reset too
+    # (verification round 32)
+    grouping = form.cleaned_data.get("grouping") or TodoGrouping.PROJECT
     # "Assigned to me" in the header: the same filters with me as the
     # assignee (specs/todos.md, "The to-dos page")
     mine = query.copy()

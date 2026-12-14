@@ -964,6 +964,13 @@ class HeaderAndResetTest(TestCase):
         response = self.client.get("/todos/?state=completed&grouping=project")
         self.assertEqual(response.context["reset_url"], "/todos/")
 
+    def test_reset_keeps_the_grouping_after_a_refused_filter(self):
+        """A filter refused (somebody no longer offered) keeps the valid
+        grouping, in the reset and the page (verification round 32)"""
+        response = self.client.get("/todos/?assignee=999999&grouping=due")
+        self.assertEqual(response.context["grouping"], "due")
+        self.assertEqual(response.context["reset_url"], "/todos/?grouping=due")
+
     def test_assigned_to_me_keeps_the_other_filters(self):
         response = self.client.get(
             "/todos/?assignee=anybody&state=completed&grouping=due&page=2"

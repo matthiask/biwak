@@ -395,7 +395,12 @@ outside changed nothing but fields the batch changed (decided
   the mention was all it told, so it goes with a mention edited out,
   before the taking off (`notify.forget_taken_off()` asks the texts) or
   after it (found 2026-12-14 in verification round 30: "Ada added it
-  (and mentioned you)." stayed).
+  (and mentioned you)." stayed), also after the creation's minute: what
+  the assignment told them of in place of its change's event tells them
+  then (`_tell_instead()`; found 2026-12-14 in verification round 32: a
+  mention edited out later left a list's watcher without "Ada added
+  it.", and one assigned and mentioned by an edit without "Ada changed
+  it.").
   Those whose notification went are the event's `unmentioned`, which
   `candidates()` leaves out unless mentioned again: a merged edit
   telling its subscribers doesn't bring it back. Only while the mention
@@ -785,7 +790,18 @@ large).
   the assignment, nor about the creation when only the assignment's
   subscription told them; mentioned by the to-do, "Ada added it (and
   mentioned you)." (`notify.forget_taken_off()`, decided 2026-12-13 by
-  the user, verification round 29, `lantern.md`). Told of the creation
+  the user, verification round 29, `lantern.md`). Read, marked unread
+  or pushed already, a notification stays and nothing is told in its
+  place, taken off before a mention is edited out or after it, as for a
+  removed mention (decided 2026-12-14 by the user, verification round
+  32: the read one went, a new unread "Ada added it." in its place).
+  The change taking them off within the minute (an edit replacing them,
+  "Assign…" with "Instead of") and the assignment replacing them in it
+  don't tell them either, unless they mention them: no lantern entry,
+  mail or push (`notify.keep_out()`, `replaced` on those events, which
+  `operations.bring_back()` clears like `unmentioned`; decided
+  2026-12-14 by the user, verification round 32: subscribed only by the
+  assignment taken back, they got "Ada assigned Dan."). Told of the creation
   otherwise: mentioned by it, or subscribed to the to-do no later than
   its creation (its list's watchers are subscribed before its event, a
   repeating one's next to-do copies the subscribers before assigning),
@@ -822,7 +838,9 @@ large).
   the mail count too (`mails.done_neighbours()`, decided 2026-11-22): a
   to-do completed in the evening and reopened before the 07:00 digest is
   in no digest, and the cancelled ones after midnight are deleted with
-  the others. A completion already mailed is
+  the others; a visibility switched at 23:50 and back at 00:10 the same
+  (`mails.NETTED`, every action of `timeline.NET_TOGGLES`; found
+  2026-12-14, verification round 32). A completion already mailed is
   followed by a mail of the reopening, so the inbox ends up right. One
   marked sent without a mail (`skipped`, e.g. while the address
   bounced) and still unread counts as not mailed: its reopening cancels
@@ -832,6 +850,17 @@ large).
   one of them was mailed already: someone may get both mails while the
   lantern shows neither, by design (the inbox ends up right, the lantern
   shows what's left to see).
+- **Switching the visibility and back** cancels out the same way
+  (`timeline.NET_TOGGLES`, decided 2026-12-14 by the user, verification
+  round 31). Clients are never told of the switch to internal (an
+  internal event), so they'd hold only "Ada made it visible to
+  clients.": their "made it visible to clients" is left out when the
+  same person made it internal within the hour before
+  (`feed.MERGE_WINDOW`), the missing half read as `_move_partners()`
+  does for moves (`mails._internal_switches()`, counted as that
+  person's run by `timeline._unseen()`; decided 2026-12-14 by the user,
+  verification round 32). Made visible again by someone else, or after
+  the hour, they're told.
 - **Checked again when sending:** inactive people and people who can't
   see the item any more get nothing, and read ones are left out
   (`lantern.md`). Inactive people's notifications are deleted, and so

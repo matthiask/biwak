@@ -78,6 +78,11 @@ From the events (`biwak/activity/`, `notifications.md`);
 - **Taking it on** (decided 2026-12-13 by the user, UI review): an
   assignment of its actor alone reads "Ada took on Sitemap", merged
   "Ada took on 4 to-dos", the wording of "created … and took it on";
+  removing oneself alone "Ada gave up Sitemap", merged "Ada gave up 4
+  to-dos" (a row of a merged entry not all given up "Sitemap – given
+  up"; `feed.is_self_removal()`, decided 2026-12-14 by the user,
+  verification round 32: "Ada removed Ada from Pack", the timeline's
+  "Ada gave this up");
   the mails and the lantern "Ada took it on." It stays in the feed: it
   tells the others who's doing it. Home's "assign me" source leaves out
   my own assigning (`dashboard.md`).
@@ -106,7 +111,11 @@ From the events (`biwak/activity/`, `notifications.md`);
   hides the move to the other project, `timeline.moved_from()`; each
   named only where the viewer may see it, so a client never reads more
   than staff; decided 2026-12-14 by the user, verification round 31: it
-  read "from Website", the column lost), assignments, removals and shares everybody
+  read "from Website", the column lost; out and back into another list
+  of the same project within the hour reads as the move within it, "Ada
+  moved Open point to Plans", `moved_from` None, decided 2026-12-14 by
+  the user, verification round 32: it read "from Website to Website"),
+  assignments, removals and shares everybody
   once, oldest first ("Pack – assigned to Bob, Dan", "taken on" only
   where its actor alone is assigned; merged removals of assignees
   "Ada removed people from 2 to-dos", decided 2026-12-14 by the user,
@@ -126,7 +135,12 @@ From the events (`biwak/activity/`, `notifications.md`);
   project"; to-dos moved back within the hour, their moves hidden, are
   out of it too, the line gone when none is left,
   `feed.without_round_trips()`, decided 2026-12-14 by the user,
-  verification round 31); projects merged into this one "merged 2 projects", each
+  verification round 31; only those back in that project: moved on
+  there, to another list or a third project, the line stays, and the
+  project a to-do only passed through keeps none,
+  `timeline.passed_through()`, decided 2026-12-14 by the user,
+  verification round 32: moving on there counted as coming back);
+  projects merged into this one "merged 2 projects", each
   row the project they came from. The project's own events (edited,
   archived, created from a template …) are one row, the project's: no
   merged entry. The rows say what the single line says beyond the item
@@ -137,7 +151,10 @@ From the events (`biwak/activity/`, `notifications.md`);
   "into Shared" or "from Internal" (each merge a row of its own: two
   lists merged into the same one within the hour read "Ada merged 2
   lists", "Shared – from Plans", "Shared – from Drafts"; found
-  2026-12-14, verification round 31: the later merge alone showed), a
+  2026-12-14, verification round 31: the later merge alone showed; a
+  row per pair of lists, so a list merged and restored within the hour,
+  its event in both lists shown, is one line, "Ada merged Plans into
+  Shared", decided 2026-12-14 by the user, verification round 32), a
   column move "to another group" or
   "out of its group". What the
   viewer may see is decided per event as before (`attach()`): a target
@@ -237,7 +254,10 @@ From the events (`biwak/activity/`, `notifications.md`);
     up to eight in all, clockwise from the left 45 degrees apart, then
     "+N" as the last petal, each with the person's name as its title,
     "+N" with the names of those it stands for (decided 2026-12-14 by
-    the user, verification round 31),
+    the user, verification round 31), people who left marked
+    "(inactive)" as in their avatars' titles; the viewer's own face is
+    always among the eight, behind the others, "+N" never stands for
+    them (both decided 2026-12-14 by the user, verification round 32),
     above the text around it, in 200 ms (without motion they just
     appear); pure CSS. One face doesn't open. The headline is "Conversation on …" again
     (decided 2026-12-14 by the user: naming the others left the viewer
@@ -396,7 +416,14 @@ Decisions (2026-11-20 unless dated):
   to Shared", staff nothing): the same person's moves and switches out
   of clients' sight are part of their run (`timeline._runs()`, read by
   `feed._others()` from an hour before the page's first one), so a
-  client never sees one staff see cancelled out. Another
+  client never sees one staff see cancelled out; a page's edge doesn't
+  split them either, `feed._edge()` linking a person's moves and
+  switches of an item through those the viewer doesn't get (found
+  2026-12-14, verification round 32: "moved … to Shared" on one page,
+  "to Plans" on the next, staff nothing). Where a list is cut instead
+  of paged (a person's page, Home, the project page), the client's cut,
+  of fewer events, is never newer than staff's: the newest part shows as
+  for staff, its other half beyond the cut for both. Another
   person's completing, reopening or move breaks it up in the activity
   filtered by a person (and their page's entries) too, where that
   person's events are left out (`feed._others()`, 2026-11-22): it shows

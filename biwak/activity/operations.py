@@ -331,14 +331,19 @@ def bring_back(user, item):
     ``notify.forget_mentions()``) only while the removed mention was their
     one reason to be told: subscribing, being assigned or commenting later
     brings them back (decided 2026-12-02 by the user, verification round
-    12)"""
-    for event in Event.objects.filter(item=item, data__unmentioned__contains=[user.pk]):
-        rest = [pk for pk in event.data["unmentioned"] if pk != user.pk]
-        if rest:
-            event.data["unmentioned"] = rest
-        else:
-            del event.data["unmentioned"]
-        event.save(update_fields=["data"])
+    12). The same for those a change took off within the creation's
+    minute (``replaced``, ``notify.keep_out()``): a merged edit tells them
+    again."""
+    for key in ["unmentioned", "replaced"]:
+        for event in Event.objects.filter(
+            item=item, **{f"data__{key}__contains": [user.pk]}
+        ):
+            rest = [pk for pk in event.data[key] if pk != user.pk]
+            if rest:
+                event.data[key] = rest
+            else:
+                del event.data[key]
+            event.save(update_fields=["data"])
 
 
 def locked_seen(user, item):

@@ -5793,6 +5793,75 @@ viewer's face always among the faces, behind (10); "+N" marks people
 who left "(inactive)" (11); the not-listed line names the merge's
 target (12).
 
+Built (2026-12-14, `fix49-misc`): to fix 7 with decision 2, a client's
+"made it visible to clients" is left out when the same person made it
+internal within the hour before: `mails._internal_switches()` reads
+the switches to internal they were never told of (the missing half, as
+`_move_partners()` for moves), which `timeline.cancelled()` counts as
+that person's run (`_unseen()`), in the lantern and mails alike; made
+visible again by someone else or after the hour, they're told. To fix
+8, `done_neighbours()` reads every action of `timeline.NET_TOGGLES`
+(`mails.NETTED`), so a switch at 23:50 and back at 00:10 is in no
+digest and a page's edge or the menu's limit doesn't split it; found
+on the way, the badge (`unread_counts()`) counted such a pair as one
+unread for staff, now loaded with the others that may cancel out. To
+fix 13, the to-dos page reads the grouping from `form.cleaned_data`, so
+a refused filter keeps it, in "Reset filters" and the page. To fix 14,
+`person_out()` gives no away time or note for people who left. Decision
+9, `--imported` names a mapping marked deleted by a `--project` run
+while its project is gone (one marked deleted whose project exists
+isn't). Decision 10, `{% conversation_faces %}` puts the viewer's own
+face last among the eight shown when there are more, "+N" standing for
+the others only. Decision 11, "+N"'s title marks people who left
+"(inactive)". Decision 12, the not-listed line names a merged source by
+`merged_end()`.
+
+Built (2026-12-14, `fix49-notify`): to fix 1, `_assignment_forgotten()`
+tells instead for an assignment's `taken_off` whatever the creation's
+age (`_creation()`), so a mention edited out after the minute leaves a
+list's watcher "Ada added it." and one assigned and mentioned by an edit
+within the minute "Ada changed it."; to fix 2 with decision 6,
+`forget_taken_off()` keeps notifications read, marked unread or pushed
+(the seen of `forget_mentions()`, pushes counted as there) and tells
+nothing in their place; to fix 3, `_send_held()` releases only what is
+`MERGE_AFTER` old, newer notifications stop being held and wait for
+`due()`; decision 5, the change taking someone off within the
+creation's minute (the edit's event in `update_todo()`) and the
+assignment replacing them there or in "Assign…" with "Instead of" carry
+`replaced` (`notify.keep_out()`, from what `forget_taken_off()` returns
+through `items.operations._unassign()`), which `candidates()` leaves
+out unless the event mentions them and `bring_back()` clears like
+`unmentioned`; the API drops it.
+
+Built (2026-12-14, `fix49-feed`): to fix 4 with decision 1, a project's
+line for to-dos moved to another project goes only when the to-do comes
+back to that project within the hour; moved on there (another list, a
+third project) the line stays, and the project a to-do only passed
+through keeps none (`timeline.passed_through()`, in
+`feed.without_round_trips()`: a person's consecutive moves of the
+to-do, a move to another project hidden when a later one goes back into
+the project it left, or when it leaves a project the to-do only came to
+among them); to fix 5 with decision 1, out to another project and back
+into another list of the first within the hour reads as the move within
+it, "Ada moved Open point to Plans" (`timeline.moved_from()` maps the
+shown moves of such a run to None, `final_state()` drops their
+projects; its signature unchanged, its values may be None now); to fix
+6, `feed._edge()` links a person's moves and switches of an item
+through those the viewer doesn't get (`_others()`, read once and passed
+to `merge()`, which takes `others=` now), so a client's moves through an
+internal list and back stay on one page and cancel out as for staff;
+decision 3, a list merge's rows are per pair of lists (`_row_key()`), so
+merged and restored within the hour reads "Ada merged Plans into
+Shared"; decision 4, removing oneself reads "Ada gave up Pack", merged
+"Ada gave up 3 to-dos", a row among other removals "given up"
+(`feed.is_self_removal()`, `Entry.gave_up`; German "hat … abgegeben",
+the row's "abgegeben" with the context "to-do", the outbox's "given up"
+being "aufgegeben"). Decided on the way: where a list is cut instead of
+paged (a person's page, Home, the project page), nothing more is read:
+the client's events being a part of staff's, their cut is never newer,
+so the newest half shows (or hides) for both alike, the other half
+beyond the cut.
+
 Built (2026-12-14, `fix49-latest`): to fix 9, the project page's latest
 events go through what the activity does before joining
 (`feed.netted()`, which `merge()` now calls too: netting with the
@@ -5806,8 +5875,8 @@ half of a toggle or move a loaded one may cancel out with (the same item
 and person within the hour, from `_others()`, `_paired_below()`), still
 at most `LATEST_AT_MOST`; to fix 12 with decision 7, an assignment alone
 names only `feed.assigned_ids()` (its assignees without `taken_off`),
-also for "took on" (`is_self_assigned()`, which the mails use too: a
-watcher's "Ada took it on." where everybody else was taken off), and with
+also for "took on" (`took_it_on()`; the timeline, which tells the
+taking off, still names them: `attach(…, taken_off=True)`), and with
 everybody taken off it reads as the creation, "Ada created Asked" (chosen
 while building it, to be confirmed); to fix 15 with decision 8,
 `archive_project()` says whether it archived, the page sets the Undo's
