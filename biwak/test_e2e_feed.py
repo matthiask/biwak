@@ -95,3 +95,30 @@ class FeedScrollTest(E2ETestCase):
         self.assertEqual(len(days), len(set(days)))
         expect(page).to_have_url(re.compile(rf"/feed/\?person={self.cleo.pk}&before="))
         self.assertEqual(self.errors, [])
+
+    def test_a_ring_turns_while_the_next_page_loads(self):
+        """ "Older" shows a turning ring while its page loads (decided
+        2026-12-14 by the user): the request held until it's checked"""
+        page = self.page
+        held = []
+
+        def hold(route):
+            # A function of our own: Playwright marks handlers, which a
+            # builtin method (held.append) can't be
+            held.append(route)
+
+        page.route(re.compile(r"/feed/\?(.*&)?before="), hold)
+        self.goto(page, "/feed/")
+        older = page.locator("[data-feed-older]")
+        older.scroll_into_view_if_needed()
+        expect(older).to_have_attribute("aria-busy", "true")
+        self.assertEqual(
+            older.evaluate("el => getComputedStyle(el, '::before').animationName"),
+            "wb-spin",
+        )
+        while not held:
+            page.wait_for_timeout(50)
+        held[0].continue_()
+        page.unroute_all()
+        expect(page.locator(".wb-feed-entry")).to_have_count(2 * feed.PAGE_SIZE)
+        self.assertEqual(self.errors, [])

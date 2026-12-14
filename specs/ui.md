@@ -419,6 +419,9 @@ read as a verb, binning the project).
   burst of dots, no slide-in beside the highlight, scaling to 1.15 at
   most). Group headings in the palette are in normal case, not
   capitals.
+- **Waiting shows a turning ring** for as long as it waits, the one
+  animation outside 150 to 600 ms (the feed's "Older" loading in place,
+  decided 2026-12-14 by the user).
 - **`prefers-reduced-motion: reduce` turns every animation off;** the
   scripts then don't intercept at all.
 - **A save that failed shakes** what was changed, side to side for 0.4 s

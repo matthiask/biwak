@@ -721,6 +721,38 @@ h3,
   --bs-btn-active-bg: var(--bs-secondary-bg);
 }
 
+/* The feed's "Older" while its page loads in place (frontend/feed.js sets
+   aria-busy; decided 2026-12-14 by the user): a small ring turning before
+   the label, for as long as it loads; still under reduced motion */
+[data-feed-older][aria-busy="true"] {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  cursor: progress;
+}
+
+[data-feed-older][aria-busy="true"]::before {
+  content: "";
+  width: 1em;
+  height: 1em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: wb-spin 0.8s linear infinite;
+}
+
+@keyframes wb-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-feed-older][aria-busy="true"]::before {
+    animation: none;
+  }
+}
+
 /* The chosen part of a switch (a list's view, the board's order, the people
    page's filter): the accent's tint, not a primary button (decided
    2026-12-13 by the user, UI review; specs/ui.md, "One primary button") */

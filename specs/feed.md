@@ -332,8 +332,10 @@ From the events (`biwak/activity/`, `notifications.md`);
   between) shows nothing, not "Nothing yet." under the entries. At the
   seam a day already shown goes on in its section (`data-feed-day`), no
   second heading; merged lines a page's edge split stay two, as across
-  pages. Activated, the focus goes to the first new entry; a failed fetch
-  leaves "Older" (activated: it opens the page). The address becomes the
+  pages. While it loads, "Older" shows a small turning ring before its
+  label (`aria-busy`, CSS only; still under reduced motion; decided
+  2026-12-14 by the user). Activated, the focus goes to the first new
+  entry; a failed fetch leaves "Older" (activated: it opens the page). The address becomes the
   appended page's (`history.replaceState`), the filters in it as in the
   cursor's URL, so reloading and Back land on that page, at its top
   (`history.scrollRestoration = "manual"` once something was appended:
