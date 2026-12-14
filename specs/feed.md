@@ -77,7 +77,7 @@ From the events (`biwak/activity/`, `notifications.md`);
   move): a merged entry has a row per item (`Entry.rows`; a project's
   member, or the project's settings, for events without an item), at the
   place of its newest event, saying what the item's events did
-  together (`feed.final_state()`): a move its last target (the line's
+  together (`feed.final_state()`): a move its last target (its
   source the first move's), assignments, removals and shares everybody
   once, oldest first ("Pack – assigned to Bob, Dan", "taken on" only
   where its actor alone is assigned), a check-in's people asked from
