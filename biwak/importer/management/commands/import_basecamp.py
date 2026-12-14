@@ -130,10 +130,14 @@ def not_listed(listed):
     """``(Basecamp ID, Biwak name)`` of the projects imported before which
     Basecamp doesn't list (archived or trashed there, or the token's owner
     isn't on them), by name (decided 2026-12-14 by the user, verification
-    round 30)"""
+    round 30); a merged one by the merge's target (``merged_end()``), as
+    ``archived_in_biwak()`` (decided 2026-12-14 by the user, verification
+    round 32)"""
+    from biwak.projects.operations import merged_end
+
     ids = {rec["id"] for rec in listed}
     return _by_name(
-        (basecamp_id, project.name)
+        (basecamp_id, merged_end(project).name)
         for basecamp_id, project in _mapped_projects().items()
         if basecamp_id not in ids
     )

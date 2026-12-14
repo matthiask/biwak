@@ -46,8 +46,9 @@ verification round 8: the dry run crashed).
   (archived or trashed there, or the token's owner isn't on them) are
   named on stderr before the run, by name, also with `-v 0`: "3 imported
   projects not listed by Basecamp (archived or trashed, or you aren't
-  on them): Name (ID), …", the Biwak project's name and the Basecamp ID
-  (`not_listed()`; decided 2026-12-14 by the user, verification round
+  on them): Name (ID), …", the Biwak project's name (a merged one's
+  target's, as the archived line: decided 2026-12-14 by the user,
+  verification round 32) and the Basecamp ID (`not_listed()`; decided 2026-12-14 by the user, verification round
   30: they were left out silently; "or trashed" decided 2026-12-14 by
   the user, verification round 31). Two more lines the same way
   (decided 2026-12-14 by the user, verification round 31): the listed

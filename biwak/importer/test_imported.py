@@ -123,6 +123,21 @@ class ImportedTest(TestCase):
             self.err.getvalue(),
         )
 
+    def test_not_listed_after_a_merge(self):
+        """A merged source is named by the merge's target, as the archived
+        line (decided 2026-12-14 by the user, verification round 32)"""
+        from biwak.projects import operations as project_ops
+
+        old_camp = Project.objects.get(name="Old camp")
+        barn = project("Barn", members=[self.ada])
+        project_ops.merge_project(old_camp, into=barn, actor=self.ada)
+        self.call("-v", "0")
+        self.assertEqual(
+            self.err.getvalue(),
+            "1 imported project not listed by Basecamp (archived or trashed,"
+            " or you aren't on it): Barn (103)\n",
+        )
+
     def test_archived_in_biwak_reported(self):
         """Projects archived in Biwak which it still updates are named
         (decided 2026-12-14 by the user, verification round 31), by the
