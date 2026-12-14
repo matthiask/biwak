@@ -1303,13 +1303,19 @@ def _send_held(unsent, now):
     files still going up isn't held any more: it waits its usual time
     (``due()``, decided 2026-11-29 by the user, verification: its first
     files went at the working time's start, the rest in a mail of their
-    own)."""
+    own). Only what is ``MERGE_AFTER`` old: a change of the last minutes
+    isn't held any more either, it waits as usual (found 2026-12-14 in
+    verification round 32: released at once, a mail went within a to-do's
+    minute, before somebody taken off in it was forgotten)."""
     count = 0
     by_user = {}
     still_uploading = []
-    for (user_id, what), group in _groups(
-        unsent.filter(held_at__isnull=False, user__mail_delivery=MailDelivery.EACH)
-    ).items():
+    held = unsent.filter(held_at__isnull=False, user__mail_delivery=MailDelivery.EACH)
+    Notification.objects.filter(
+        pk__in=held.filter(created_at__gt=now - MERGE_AFTER).values("pk"),
+        **MAILABLE,
+    ).update(held_at=None)
+    for (user_id, what), group in _groups(held).items():
         if uploading(group, now):
             still_uploading += group["pks"]
             continue

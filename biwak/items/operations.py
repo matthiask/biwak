@@ -31,6 +31,7 @@ from biwak.activity.models import Action, Event, LevelOverride, Subscription
 from biwak.activity.notify import (
     forget_left,
     forget_taken_off,
+    keep_out,
     notify_people,
     watchers,
     who_can_see,
@@ -1549,13 +1550,14 @@ def assign_todos(items, users, *, actor, replace=False):
     done = {}
     keep = {user.pk for user in users}
     removed = {}
+    taken = {}
     # All removals first, then the assignments: each merges in the feed
     # ("Ada removed people from 3 to-dos", "Ada took on 3 to-dos"; decided
     # 2026-12-14 by the user, verification round 31)
     for item in items if replace else ():
         # Those the actor may not know stay (``unknown_to()``)
         hidden = set(unknown_to(actor, item.project, item.todo.assignees.all()))
-        removed[item] = unassign(
+        removed[item], taken[item] = _unassign(
             item,
             [
                 u
@@ -1566,6 +1568,11 @@ def assign_todos(items, users, *, actor, replace=False):
         )
     for item in items:
         done[item] = assign(item, users, actor=actor, batch=batch)
+        if done[item]:
+            # Taken off within the creation's minute: the assignment
+            # replacing them doesn't tell them (decided 2026-12-14 by the
+            # user, verification round 32)
+            keep_out([_last_assignment(item)], taken.get(item, set()))
         if removed.get(item) or done[item]:
             # Reading by acting, like "Due date…" (specs/lantern.md)
             read_by_acting(actor, item)
@@ -1580,11 +1587,23 @@ def unassign(item, users, *, actor, incidental=False):
     moved, hidden) or of the person's membership or access, not of the
     to-do: no activity for stale to-dos (``stale._activity()``, decided
     2026-12-03 by the user, verification round 14)"""
+    return _unassign(item, users, actor=actor, incidental=incidental)[0]
+
+
+def _last_assignment(item):
+    """The to-do's newest assignment event (``assign()`` just recorded it)"""
+    return Event.objects.filter(item=item, action=Action.ASSIGNED).latest("pk")
+
+
+def _unassign(item, users, *, actor, incidental=False):
+    """``unassign()`` inside the caller's transaction; also returns the IDs
+    of those taken off within the creation's minute
+    (``notify.forget_taken_off()``), for ``notify.keep_out()``"""
     lock_projects_of(item)
     todo = item.todo
     removed = [u for u in users if todo.assignees.filter(pk=u.pk).exists()]
     if not removed:
-        return []
+        return [], set()
     todo.assignees.remove(*removed)
     record(
         actor=actor,
@@ -1596,8 +1615,7 @@ def unassign(item, users, *, actor, incidental=False):
     )
     # Taken off again within the creation's minute: not told of the
     # assignment (decided 2026-12-13 by the user, verification round 29)
-    forget_taken_off(item, {u.pk for u in removed})
-    return removed
+    return removed, forget_taken_off(item, {u.pk for u in removed})
 
 
 def unassign_dropped(user, *, actor, project=None):
@@ -1828,13 +1846,23 @@ def update_todo(
         old = set(todo.assignees.all())
         # Those the actor may not know stay: not shown, not dropped
         new = set(assignees) | set(unknown_to(actor, item.project, old))
-        assign(
+        added = assign(
             item,
             list(new - old),
             actor=actor,
             mentioned=(event, mentioned) if edited or fields else None,
         )
-        unassign(item, list(old - new), actor=actor)
+        _removed, taken = _unassign(item, list(old - new), actor=actor)
+        # Taken off within the creation's minute: neither this edit nor the
+        # assignment replacing them tells them (decided 2026-12-14 by the
+        # user, verification round 32)
+        keep_out(
+            [
+                *([event] if edited or fields else []),
+                *([_last_assignment(item)] if added else []),
+            ],
+            taken,
+        )
     if edited or fields or (assignees is not _UNCHANGED and new != old):
         read_by_acting(actor, item)
     return item

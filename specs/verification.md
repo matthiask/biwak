@@ -5815,3 +5815,20 @@ face last among the eight shown when there are more, "+N" standing for
 the others only. Decision 11, "+N"'s title marks people who left
 "(inactive)". Decision 12, the not-listed line names a merged source by
 `merged_end()`.
+
+Built (2026-12-14, `fix49-notify`): to fix 1, `_assignment_forgotten()`
+tells instead for an assignment's `taken_off` whatever the creation's
+age (`_creation()`), so a mention edited out after the minute leaves a
+list's watcher "Ada added it." and one assigned and mentioned by an edit
+within the minute "Ada changed it."; to fix 2 with decision 6,
+`forget_taken_off()` keeps notifications read, marked unread or pushed
+(the seen of `forget_mentions()`, pushes counted as there) and tells
+nothing in their place; to fix 3, `_send_held()` releases only what is
+`MERGE_AFTER` old, newer notifications stop being held and wait for
+`due()`; decision 5, the change taking someone off within the
+creation's minute (the edit's event in `update_todo()`) and the
+assignment replacing them there or in "Assign…" with "Instead of" carry
+`replaced` (`notify.keep_out()`, from what `forget_taken_off()` returns
+through `items.operations._unassign()`), which `candidates()` leaves
+out unless the event mentions them and `bring_back()` clears like
+`unmentioned`; the API drops it.

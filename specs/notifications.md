@@ -395,7 +395,12 @@ outside changed nothing but fields the batch changed (decided
   the mention was all it told, so it goes with a mention edited out,
   before the taking off (`notify.forget_taken_off()` asks the texts) or
   after it (found 2026-12-14 in verification round 30: "Ada added it
-  (and mentioned you)." stayed).
+  (and mentioned you)." stayed), also after the creation's minute: what
+  the assignment told them of in place of its change's event tells them
+  then (`_tell_instead()`; found 2026-12-14 in verification round 32: a
+  mention edited out later left a list's watcher without "Ada added
+  it.", and one assigned and mentioned by an edit without "Ada changed
+  it.").
   Those whose notification went are the event's `unmentioned`, which
   `candidates()` leaves out unless mentioned again: a merged edit
   telling its subscribers doesn't bring it back. Only while the mention
@@ -785,7 +790,18 @@ large).
   the assignment, nor about the creation when only the assignment's
   subscription told them; mentioned by the to-do, "Ada added it (and
   mentioned you)." (`notify.forget_taken_off()`, decided 2026-12-13 by
-  the user, verification round 29, `lantern.md`). Told of the creation
+  the user, verification round 29, `lantern.md`). Read, marked unread
+  or pushed already, a notification stays and nothing is told in its
+  place, taken off before a mention is edited out or after it, as for a
+  removed mention (decided 2026-12-14 by the user, verification round
+  32: the read one went, a new unread "Ada added it." in its place).
+  The change taking them off within the minute (an edit replacing them,
+  "Assign…" with "Instead of") and the assignment replacing them in it
+  don't tell them either, unless they mention them: no lantern entry,
+  mail or push (`notify.keep_out()`, `replaced` on those events, which
+  `operations.bring_back()` clears like `unmentioned`; decided
+  2026-12-14 by the user, verification round 32: subscribed only by the
+  assignment taken back, they got "Ada assigned Dan."). Told of the creation
   otherwise: mentioned by it, or subscribed to the to-do no later than
   its creation (its list's watchers are subscribed before its event, a
   repeating one's next to-do copies the subscribers before assigning),
