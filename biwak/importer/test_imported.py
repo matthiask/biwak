@@ -108,19 +108,72 @@ class ImportedTest(TestCase):
         self.call("-v", "0")
         self.assertEqual(
             self.err.getvalue(),
-            "1 imported project not listed by Basecamp (archived, or you"
-            " aren't on it): Old camp (103)\n",
+            "1 imported project not listed by Basecamp (archived or trashed,"
+            " or you aren't on it): Old camp (103)\n",
         )
         mapped(107, project("Barn"))
         self.err = io.StringIO()
         self.call()
         self.assertTrue(
             self.err.getvalue().startswith(
-                "2 imported projects not listed by Basecamp (archived, or you"
-                " aren't on them): Barn (107), Old camp (103)\n[1/2] Tents (102)"
+                "2 imported projects not listed by Basecamp (archived or"
+                " trashed, or you aren't on them): Barn (107), Old camp"
+                " (103)\n[1/2] Tents (102)"
             ),
             self.err.getvalue(),
         )
+
+    def test_archived_in_biwak_reported(self):
+        """Projects archived in Biwak which it still updates are named
+        (decided 2026-12-14 by the user, verification round 31), by the
+        name of the project the updates go to"""
+        Project.objects.filter(name__in=["Tents", "Kitchen"]).update(
+            archived_at="2026-12-01T09:00:00Z"
+        )
+        self.client_.data["/projects.json"].append({"id": 103, "name": "Old camp"})
+        runs = self.call("-v", "0")
+        self.assertEqual(self.projects(runs), ["102", "101", "103"])
+        self.assertEqual(
+            self.err.getvalue(),
+            "2 imported projects archived in Biwak, still updated: Kitchen"
+            " (101), Tents (102)\n",
+        )
+
+    def test_archived_after_a_merge(self):
+        """Merged into another project, the updates go there: only that
+        one archived counts"""
+        from biwak.projects import operations as project_ops
+
+        self.client_.data["/projects.json"].append({"id": 103, "name": "Old camp"})
+        tents = Project.objects.get(name="Tents")
+        barn = project("Barn", members=[self.ada])
+        project_ops.merge_project(tents, into=barn, actor=self.ada)
+        self.call("-v", "0")
+        self.assertEqual(self.err.getvalue(), "")
+        project_ops.archive_project(barn, actor=self.ada)
+        self.call("-v", "0")
+        self.assertEqual(
+            self.err.getvalue(),
+            "1 imported project archived in Biwak, still updated: Barn (102)\n",
+        )
+
+    def test_deleted_in_biwak_reported(self):
+        """Mappings whose project was deleted in Biwak are named with
+        Basecamp's name when Basecamp lists them (decided 2026-12-14 by the
+        user, verification round 31): not imported again"""
+        self.client_.data["/projects.json"].append({"id": 103, "name": "Old camp"})
+        Project.objects.filter(name="Old camp").delete()
+        runs = self.call("-v", "0")
+        self.assertEqual(self.projects(runs), ["102", "101"])
+        self.assertEqual(
+            self.err.getvalue(),
+            "1 imported project deleted in Biwak, not imported again: Old camp (103)\n",
+        )
+        # Not listed by Basecamp either: nothing to say
+        self.client_.data["/projects.json"].pop()
+        self.err = io.StringIO()
+        self.call("-v", "0")
+        self.assertEqual(self.err.getvalue(), "")
 
     def test_all_listed_nothing_reported(self):
         self.client_.data["/projects.json"].append({"id": 103, "name": "Old camp"})

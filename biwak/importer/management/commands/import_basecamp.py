@@ -90,16 +90,22 @@ def run_project(args):
     return subprocess.run(args, check=False).returncode
 
 
+def _project_mappings():
+    """``[(Basecamp ID, Biwak project ID)]`` of the projects' mappings, not
+    deleted"""
+    return ImportedObject.objects.filter(
+        basecamp_type=PROJECT,
+        deleted_at=None,
+        content_type=ContentType.objects.get_for_model(Project),
+    ).values_list("basecamp_id", "object_id")
+
+
 def _mapped_projects():
     """``{Basecamp ID: Biwak project}`` of the projects imported before: a
     project's mapping, not deleted, of a Biwak project which isn't a
     template (none are imported while Basecamp and Biwak run in
     parallel)"""
-    mappings = ImportedObject.objects.filter(
-        basecamp_type=PROJECT,
-        deleted_at=None,
-        content_type=ContentType.objects.get_for_model(Project),
-    ).values_list("basecamp_id", "object_id")
+    mappings = _project_mappings()
     projects = Project.objects.filter(
         is_template=False, pk__in=[pk for _id, pk in mappings]
     ).in_bulk()
@@ -114,36 +120,86 @@ def imported_projects(listed):
     return [(rec["id"], rec["name"]) for rec in listed if rec["id"] in mapped]
 
 
+def _by_name(projects):
+    return sorted(projects, key=lambda pair: (pair[1].casefold(), pair[0]))
+
+
 def not_listed(listed):
     """``(Basecamp ID, Biwak name)`` of the projects imported before which
-    Basecamp doesn't list (archived there, or the token's owner isn't on
-    them), by name (decided 2026-12-14 by the user, verification round
-    30)"""
+    Basecamp doesn't list (archived or trashed there, or the token's owner
+    isn't on them), by name (decided 2026-12-14 by the user, verification
+    round 30)"""
     ids = {rec["id"] for rec in listed}
-    return sorted(
-        (
-            (basecamp_id, project.name)
-            for basecamp_id, project in _mapped_projects().items()
-            if basecamp_id not in ids
-        ),
-        key=lambda pair: (pair[1].casefold(), pair[0]),
+    return _by_name(
+        (basecamp_id, project.name)
+        for basecamp_id, project in _mapped_projects().items()
+        if basecamp_id not in ids
     )
+
+
+def archived_in_biwak(listed):
+    """``(Basecamp ID, Biwak name)`` of the projects ``listed`` imported
+    before which are archived in Biwak, updated all the same: the project
+    the updates go to (``merged_end()``, a merged one's target), by name
+    (decided 2026-12-14 by the user, verification round 31)"""
+    from biwak.projects.operations import merged_end
+
+    mapped = _mapped_projects()
+    ends = (
+        (rec["id"], merged_end(mapped[rec["id"]]))
+        for rec in listed
+        if rec["id"] in mapped
+    )
+    return _by_name(
+        (basecamp_id, end.name) for basecamp_id, end in ends if end.archived_at
+    )
+
+
+def deleted_in_biwak(listed):
+    """``(Basecamp ID, Basecamp name)`` of the projects ``listed`` whose
+    mapping's project was deleted in Biwak, which aren't imported again
+    (``Importer.run()``), by name (decided 2026-12-14 by the user,
+    verification round 31)"""
+    mappings = dict(_project_mappings())
+    existing = set(
+        Project.objects.filter(pk__in=mappings.values()).values_list("pk", flat=True)
+    )
+    return _by_name(
+        (rec["id"], rec["name"])
+        for rec in listed
+        if rec["id"] in mappings and mappings[rec["id"]] not in existing
+    )
+
+
+def _line(projects, what):
+    """``projects`` named after "N imported project(s) <what>", or ``""``;
+    ``what`` is ``(one, several)``"""
+    if not projects:
+        return ""
+    if len(projects) == 1:
+        head = f"1 imported project {what[0]}"
+    else:
+        head = f"{len(projects)} imported projects {what[1]}"
+    return head + ": " + ", ".join(f"{name} ({pk})" for pk, name in projects)
 
 
 def not_listed_line(projects):
     """The line naming them, or ``""``"""
-    if not projects:
-        return ""
-    if len(projects) == 1:
-        head = (
-            "1 imported project not listed by Basecamp (archived, or you aren't on it)"
-        )
-    else:
-        head = (
-            f"{len(projects)} imported projects not listed by Basecamp"
-            " (archived, or you aren't on them)"
-        )
-    return head + ": " + ", ".join(f"{name} ({pk})" for pk, name in projects)
+    return _line(
+        projects,
+        (
+            "not listed by Basecamp (archived or trashed, or you aren't on it)",
+            "not listed by Basecamp (archived or trashed, or you aren't on them)",
+        ),
+    )
+
+
+def archived_line(projects):
+    return _line(projects, ("archived in Biwak, still updated",) * 2)
+
+
+def deleted_line(projects):
+    return _line(projects, ("deleted in Biwak, not imported again",) * 2)
 
 
 class Command(BaseCommand):
@@ -303,11 +359,7 @@ class Command(BaseCommand):
                 listed = list(client.paginate("/projects.json", fresh=True))
             except api.Unauthorized as exc:
                 raise CommandError(_refused(token_command)) from exc
-            # Before the run, also with -v 0: they're left out (decided
-            # 2026-12-14 by the user, verification round 30)
-            if line := not_listed_line(not_listed(listed)):
-                self.stderr.write(line)
-                self.stderr.flush()
+            self._before_imported(listed)
             self._run_imported(
                 imported_projects(listed),
                 progress,
@@ -355,6 +407,19 @@ class Command(BaseCommand):
         except api.Unauthorized as exc:
             raise CommandError(_refused(token_command)) from exc
         self.stdout.write(importer.report.as_text())
+
+    def _before_imported(self, listed):
+        """Before the run, also with -v 0: the projects left out (decided
+        2026-12-14 by the user, verification round 30), those archived in
+        Biwak it still updates and those deleted in Biwak (round 31)"""
+        for line in [
+            not_listed_line(not_listed(listed)),
+            archived_line(archived_in_biwak(listed)),
+            deleted_line(deleted_in_biwak(listed)),
+        ]:
+            if line:
+                self.stderr.write(line)
+                self.stderr.flush()
 
     def _run_imported(self, projects, progress, *, account, options, **passed):
         """Each project in its own process (``manage.py import_basecamp
