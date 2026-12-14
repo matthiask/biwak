@@ -92,7 +92,10 @@ verification round 2).
   round 30: one on "only what concerns me" kept "Dan added it."), the
   creation's notification go as they're taken off
   (`notify.forget_taken_off()`; the
-  subscription stays, as a removed mention's). Assigned and mentioned
+  subscription stays, as a removed mention's), unless read, marked
+  unread or pushed already: then it stays and nothing is told in its
+  place, in either order with a mention edited out (decided 2026-12-14
+  by the user, verification round 32). Assigned and mentioned
   by the same change, the assignment had told them in its place: told
   of the assignment no more, that change tells them as without it, the
   creation those it tells otherwise ("Dan added it." for a watcher), an

@@ -850,9 +850,11 @@ def forget_taken_off(item, removed):
     it otherwise, ``_told_of_creation()``; decided 2026-12-13 by the user,
     verification round 29: no mail, no lantern entry, no push), and what
     the assignment told them of in place of its change's event tells them
-    as without it (``_tell_instead()``). The subscription stays, as a
-    removed mention's (``forget_mentions()``). A query after a creation's
-    minute, a few within it."""
+    as without it (``_tell_instead()``). Read, marked unread or pushed,
+    a notification stays, nothing told in its place (decided 2026-12-14
+    by the user, verification round 32, as ``forget_mentions()``). The
+    subscription stays, as a removed mention's. A query after a
+    creation's minute, a few within it."""
     from biwak.activity import feed
 
     creation = _creation_within_the_minute(item)
@@ -904,12 +906,17 @@ def forget_taken_off(item, removed):
         if not people:
             continue
         # Not mailed: unsent, or marked sent without a mail (as
-        # ``forget_mentions()``)
+        # ``forget_mentions()``); nor seen: read, marked unread or pushed,
+        # it stays and nothing is told in its place, as a removed
+        # mention's (decided 2026-12-14 by the user, verification round 32:
+        # a read one went, a new unread "Ada added it." in its place)
         unmailed = Notification.objects.filter(
             Q(sent_at=None) | Q(skipped=True) | Q(mail__given_up_at__isnull=False),
             event=event,
             user__in=people,
-        )
+            read_at=None,
+            marked_unread_at=None,
+        ).exclude(pushed_at__isnull=False, push_skipped=False)
         deleted = set(unmailed.values_list("user", flat=True))
         unmailed.delete()
         live.lantern_changed(deleted, item=item, visible=event.is_client_visible)

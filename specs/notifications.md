@@ -790,7 +790,11 @@ large).
   the assignment, nor about the creation when only the assignment's
   subscription told them; mentioned by the to-do, "Ada added it (and
   mentioned you)." (`notify.forget_taken_off()`, decided 2026-12-13 by
-  the user, verification round 29, `lantern.md`). Told of the creation
+  the user, verification round 29, `lantern.md`). Read, marked unread
+  or pushed already, a notification stays and nothing is told in its
+  place, taken off before a mention is edited out or after it, as for a
+  removed mention (decided 2026-12-14 by the user, verification round
+  32: the read one went, a new unread "Ada added it." in its place). Told of the creation
   otherwise: mentioned by it, or subscribed to the to-do no later than
   its creation (its list's watchers are subscribed before its event, a
   repeating one's next to-do copies the subscribers before assigning),

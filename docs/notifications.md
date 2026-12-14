@@ -77,7 +77,8 @@ latest read ones. The page "All notifications" has the whole list, with
   Dan.", in mails, digests and push notifications too. Someone taken
   off again right away isn't named and isn't told about the assignment:
   no lantern entry, mail or push notification about it, only "Ada added
-  it (and mentioned you)." when the to-do mentions them.
+  it (and mentioned you)." when the to-do mentions them. What they
+  read already stays.
 - Bookmarked items with notifications stay in a "Bookmarked" section,
   and rows on Home with unread notifications are marked.
 - Settings has an option for a dot on the browser tab's icon.

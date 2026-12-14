@@ -86,7 +86,8 @@ und „Nur Erwähnungen“.
   entfernt wurde, wird nicht genannt und erfährt nichts von der
   Zuweisung: kein Eintrag in der Laterne, keine Mail und keine
   Push-Benachrichtigung dazu, nur „Ada hat es hinzugefügt (und dich
-  erwähnt).“, wenn das To-do dich erwähnt.
+  erwähnt).“, wenn das To-do dich erwähnt. Was du schon gelesen hast,
+  bleibt.
 - Einträge mit Lesezeichen und Benachrichtigungen bleiben in einem
   Abschnitt „Lesezeichen“, und Zeilen auf dem Start mit ungelesenen
   Benachrichtigungen sind markiert.

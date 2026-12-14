@@ -2048,6 +2048,65 @@ class CreatedAndAssignedTest(LanternTestCase):
         self.assertEqual(self.bob_told(todo), [Action.EDITED])
         self.assertIn("Ada Example changed it.", self.lines(self.bob))
 
+    def test_taken_off_after_reading(self):
+        """Read or marked unread, the notifications stay when taken off
+        within the minute, as a removed mention's (decided 2026-12-14 by
+        the user, verification round 32: they were deleted)"""
+        for seen in ["read_at", "marked_unread_at"]:
+            with self.subTest(seen=seen):
+                todo = self.act(
+                    lambda: ops.create_todo(
+                        todolist=self.shared,
+                        title="New",
+                        creator=self.ada,
+                        assignees=[self.bob],
+                    )
+                )
+                Notification.objects.filter(user=self.bob, event__item=todo).update(**{
+                    seen: timezone.now()
+                })
+                self.act(
+                    lambda todo=todo: ops.unassign(todo, [self.bob], actor=self.ada)
+                )
+                self.assertEqual(self.bob_told(todo), [Action.ASSIGNED, Action.CREATED])
+
+    def test_watching_taken_off_after_reading(self):
+        """Watching the list, assigned and mentioned at the creation, read,
+        the mention edited out and taken off within the minute (either
+        order): the read notification stays, nothing is told in its place
+        (decided 2026-12-14 by the user, verification round 32: a new
+        unread "Ada added it." came after the taking off)"""
+        subscribe(self.bob, self.shared)
+        for before in [True, False]:
+            with self.subTest(before=before):
+                todo = self.act(
+                    lambda: ops.create_todo(
+                        todolist=self.shared,
+                        title="New",
+                        notes=f"Ask {mentions.syntax(self.bob)}",
+                        creator=self.ada,
+                        assignees=[self.bob],
+                    )
+                )
+                Notification.objects.filter(user=self.bob, event__item=todo).update(
+                    read_at=timezone.now()
+                )
+                steps = [
+                    lambda todo=todo: ops.update_todo(
+                        todo, actor=self.ada, notes="Ask"
+                    ),
+                    lambda todo=todo: ops.unassign(todo, [self.bob], actor=self.ada),
+                ]
+                for step in steps if before else steps[::-1]:
+                    self.act(step)
+                self.assertEqual(self.bob_told(todo), [Action.ASSIGNED, Action.EDITED])
+                self.assertFalse(
+                    Notification.objects
+                    .filter(user=self.bob, event__item=todo, read_at=None)
+                    .exclude(event__action=Action.EDITED)
+                    .exists()
+                )
+
     def test_subscribed_before_the_assignment(self):
         """The next to-do of a repeating one, its subscribers copied before
         Bob is assigned again: taken off within the minute, still told of
