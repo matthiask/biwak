@@ -942,7 +942,14 @@ def _edge(events, size):
     """Where a page of ``events`` (newest first) ends: after ``size``
     events or later, where no entry of ``merge()`` and nothing cancelling
     out would be split; ``len(events)`` if there's no such place.
-    Conversations don't count: ``page()`` completes them."""
+    Conversations don't count: ``page()`` completes them. What may cancel
+    out links a person's toggles and moves of an item each within the
+    hour of the one before, through those the viewer doesn't get
+    (``timeline._unseen()``): a client's moves through an internal list
+    and back stay on one page, as staff's (found 2026-12-14, verification
+    round 32: "moved … to Shared" on one page, "to Plans" on the next)."""
+    from biwak.activity.timeline import _unseen
+
     position = {event.pk: n for n, event in enumerate(events)}
     reach = list(range(len(events)))  # the furthest partner of each event
 
@@ -950,20 +957,33 @@ def _edge(events, size):
         a, b = sorted((position[a.pk], position[b.pk]))
         reach[a] = max(reach[a], b)
 
-    for entry in merge(events):
+    others = _others(events)
+    for entry in merge(events, others=others):
         if entry.is_conversation:
             continue
         for newer, older in itertools.pairwise(entry.events):
             link(newer, older)
     for assigned, created in _created_with(events)[0].items():
         link(assigned, created)
-    last = {}  # item ID and actor -> the older event of what may cancel
-    for event in reversed(events):
-        if event.action in NET_CHANGES and event.item_id:
-            key = (event.item_id, event.actor_id)
-            if key in last and _together(last[key], event):
-                link(last[key], event)
-            last[key] = event
+    changes = sorted(
+        [
+            *((e, False) for e in events if e.action in NET_CHANGES and e.item_id),
+            *((e, True) for e in others if _unseen(e)),
+        ],
+        key=lambda pair: (pair[0].created_at, pair[0].pk),
+    )
+    # Item ID and actor -> the last event of what may cancel, and the last
+    # of those on the page (None after a gap)
+    last, shown = {}, {}
+    for event, unseen in changes:
+        key = (event.item_id, event.actor_id)
+        if key not in last or not _together(last[key], event):
+            shown[key] = None
+        if not unseen:
+            if shown[key] is not None:
+                link(shown[key], event)
+            shown[key] = event
+        last[key] = event
     furthest = -1
     for n, partner in enumerate(reach):
         furthest = max(furthest, partner)
@@ -1323,8 +1343,9 @@ def netted(events, *, others=None):
     return [event for event in events if event.pk not in hidden]
 
 
-def merge(events):
-    """Entries from events newest first: comments on the same item become
+def merge(events, *, others=None):
+    """Entries from events newest first (``others`` from ``_others()``
+    unless given): comments on the same item become
     conversations (``conversations()``); consecutive events of the same
     person (``timeline.who()``: Biwak and the import are two) with the
     same action in the same list or project (reactions: on
@@ -1334,7 +1355,8 @@ def merge(events):
     day) shows as the net change (``timeline.cancelled()``)."""
     from biwak.activity.timeline import cancelled, moved_back, moved_from, who
 
-    others = _others(events)
+    if others is None:
+        others = _others(events)
     hidden = cancelled(events, together=_together, others=others) | moved_back(
         events, together=_together, others=others
     )

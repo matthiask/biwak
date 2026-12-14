@@ -398,7 +398,14 @@ Decisions (2026-11-20 unless dated):
   to Shared", staff nothing): the same person's moves and switches out
   of clients' sight are part of their run (`timeline._runs()`, read by
   `feed._others()` from an hour before the page's first one), so a
-  client never sees one staff see cancelled out. Another
+  client never sees one staff see cancelled out; a page's edge doesn't
+  split them either, `feed._edge()` linking a person's moves and
+  switches of an item through those the viewer doesn't get (found
+  2026-12-14, verification round 32: "moved … to Shared" on one page,
+  "to Plans" on the next, staff nothing). Where a list is cut instead
+  of paged (a person's page, Home, the project page), the client's cut,
+  of fewer events, is never newer than staff's: the newest part shows as
+  for staff, its other half beyond the cut for both. Another
   person's completing, reopening or move breaks it up in the activity
   filtered by a person (and their page's entries) too, where that
   person's events are left out (`feed._others()`, 2026-11-22): it shows

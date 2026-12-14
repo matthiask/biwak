@@ -2651,6 +2651,53 @@ class PageEdgeTest(FeedBase):
         self.assertIsNone(first.context["older"])
 
 
+@time_machine.travel(NOW, tick=False)
+class UnseenAtThePagesEdgeTest(FeedBase):
+    """A client's moves through an internal list and back, split by a page's
+    edge: the client sees none of them, as staff (found 2026-12-14,
+    verification round 32: "moved Open point to Shared" on one page, "to
+    Plans" on the next, staff nothing)"""
+
+    def setUp(self):
+        super().setUp()
+        self.plans = ops.create_list(
+            project=self.project, title="Plans", creator=self.ada, visible=True
+        )
+        fillers = self.todos(self.shared, 4)
+        start = NOW - dt.timedelta(hours=3)
+        moves = [
+            (self.plans, start),
+            (self.internal, start + dt.timedelta(minutes=50)),
+            (self.shared, start + dt.timedelta(minutes=100)),
+        ]
+        for todolist, when in moves:
+            ops.move_todo(self.todo, todolist=todolist, actor=self.ada)
+            Event.objects.filter(action=Action.MOVED).filter(
+                created_at__gt=when
+            ).update(created_at=when)
+        # Between the move into the internal list and back, which a client
+        # doesn't get: a page of Bob's, none merging with the next
+        for n, todo in enumerate(fillers):
+            action = Action.EDITED if n % 2 else Action.COMPLETED
+            event_at(self.bob, action, todo, start + dt.timedelta(minutes=99 - n))
+
+    def pages(self, user):
+        self.client.force_login(user)
+        texts, url = [], "/feed/"
+        while url:
+            response = self.client.get(url)
+            texts.append(page_text(response).split(" Filter ")[-1])
+            url = response.context["older"]
+        return texts
+
+    @mock.patch.object(feed, "PAGE_SIZE", 5)
+    def test_neither_half_shows(self):
+        for user in [self.ada, self.cleo]:
+            with self.subTest(user=user):
+                pages = self.pages(user)
+                self.assertNotIn("moved Open point", " ".join(pages))
+
+
 class GoneAssigneesTest(TestCase):
     """Assigned and unassigned after a withdrawn invitation's account was
     deleted read without a hole, old events too (found 2026-11-28,
