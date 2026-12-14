@@ -202,6 +202,8 @@ From the events (`biwak/activity/`, `notifications.md`);
     around the front one like a petal (decided 2026-12-14 by the user):
     up to eight in all, clockwise from the left 45 degrees apart, then
     "+N" as the last petal, each with the person's name as its title,
+    "+N" with the names of those it stands for (decided 2026-12-14 by
+    the user, verification round 31),
     above the text around it, in 200 ms (without motion they just
     appear); pure CSS. One face doesn't open. The headline is "Conversation on …" again
     (decided 2026-12-14 by the user: naming the others left the viewer
