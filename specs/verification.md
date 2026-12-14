@@ -8,7 +8,7 @@ decided 2026-11-28 by the user).
 **Status:** spec written (2026-11-28); rounds 1, 2 and 3 run on
 2026-11-28; round 2's questions were answered and built the same day,
 round 3's too; rounds 4 and 5 and a second check of the risks run,
-decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run, decided and built on 2026-12-03, its risks checked, decided and built the same day; round 15 run, decided and built on 2026-12-04; rounds 16 and 17 and their risks run, decided and built the same day; round 18 run, decided and built on 2026-12-05; round 19 run, decided and built on 2026-12-07; round 20 run, decided and built on 2026-12-08; round 21 run, decided and built on 2026-12-08; round 22 run, decided and built on 2026-12-09; round 23 run, decided and built on 2026-12-09, its risks checked the same day, decided and built on 2026-12-10; round 24 run, decided and built on 2026-12-10; round 25 run, decided and built on 2026-12-11; round 26 run, decided and built on 2026-12-11; round 27 run, decided and built on 2026-12-13; round 28 run, decided and built on 2026-12-13; round 29 run, decided and built on 2026-12-13. What's open now is under "Open now";
+decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run, decided and built on 2026-12-03, its risks checked, decided and built the same day; round 15 run, decided and built on 2026-12-04; rounds 16 and 17 and their risks run, decided and built the same day; round 18 run, decided and built on 2026-12-05; round 19 run, decided and built on 2026-12-07; round 20 run, decided and built on 2026-12-08; round 21 run, decided and built on 2026-12-08; round 22 run, decided and built on 2026-12-09; round 23 run, decided and built on 2026-12-09, its risks checked the same day, decided and built on 2026-12-10; round 24 run, decided and built on 2026-12-10; round 25 run, decided and built on 2026-12-11; round 26 run, decided and built on 2026-12-11; round 27 run, decided and built on 2026-12-13; round 28 run, decided and built on 2026-12-13; round 29 run, decided and built on 2026-12-13; round 30 run on 2026-12-14. What's open now is under "Open now";
 the rounds below are the history (each open list says where it was
 settled).
 
@@ -5248,3 +5248,88 @@ next to-do's mentions as built.
 Also built (2026-12-13, decided by the user): `import_basecamp --imported`
 updates every imported project still active in Basecamp, one process
 each, never templates (`specs/import-basecamp.md`).
+
+### Round 30 (2026-12-14): round 29's fixes and the feed's new layout
+
+Four areas, an agent each, read-only in the `biwak-verify-*` worktrees
+at `21b0e5fc` (`main`): notifications and the joined lines; to-dos,
+merges and check-ins; mentions, API titles and the importer; the
+reworked feed and Home templates. Every bug shown with a throwaway test
+by the agents; the lines read again in this session. Held: only
+unmailed notifications deleted, `taken_off` stripped from the API,
+`unassign()` the one way assignees go; `feed.latest()`'s cut never
+leaving an assignment alone; `WAITING_FOR`'s boundary and chained
+merges, single moves refused, "All done." against the server,
+`placeAsServed()` with filters and groupings (read); `skipped()` across
+time zones and DST, schedule edits while paused; the next to-do's and
+answers' mentions, questions' API titles, the importer's pause on later
+runs; `--imported` (excluded mappings, options, the token, exit codes,
+`--dry-run --archive`); rows' details for clients (shares, removed
+people, move targets), conversations' avatars, translations and CSS.
+Found on the way and fixed in this session: a merged move's rows had
+lost where each came from ("from Website to Shop", `92c5d771`).
+
+**To fix**
+
+1. Notifications: someone at the default level subscribed to the list,
+   taken off within the minute, keeps "Ada added it.":
+   `forget_taken_off()` counts every subscriber of the list as told of
+   the creation (`activity/notify.py:856-862`), though only watchers
+   ("everything") are (`notify.py:256-266`).
+2. Notifications: a mention edited out of the notes within the minute
+   (before or after the taking off) keeps the assignment's notification
+   ("added it (and mentioned you)"): `forget_mentions()` skips ASSIGNED
+   events (`notify.py:891`), whose `mentioned` stays.
+3. Notifications: a to-do moved to another list within the minute and
+   then taken off deletes the creation's notification of the old list's
+   subscriber: the list is read as it is now (`notify.py:858`).
+4. Check-ins: a date skipped while paused, archived or trashed doesn't
+   count when the importer brought Basecamp's occurrence for it:
+   `skipped()` counts imported occurrences (`checkins/operations.py:
+   426-428`), `due()` doesn't.
+5. Check-ins: `skipped()` walks every date since the pause, parsing the
+   rule again each time: up to 2 seconds a question for old daily
+   schedules, under the project's lock (`resume_all()`,
+   `unarchive_project()`, `_restore()`).
+6. API: a folder made inside a folder resolves its title's mentions for
+   the request's switch, not the parent's visibility it takes
+   (`files/api.py:636-640`; docs and files use `visible_in()`).
+7. Feed rows: merged entries without an item ("added Dan", "added Eve",
+   "removed", "edited the project") read "Untitled"; merged bulk moves
+   to another project lose their counts ("Untitled to Other"); merged
+   visibility changes don't say which way each went
+   (`activity/_row.html`, no branches for them).
+8. Avatars: a client sees the away note of staff they may not know, now
+   on every entry (`templatetags/biwak.py:562-564`;
+   `quiet-hours.md`).
+
+**Risks** (not shown): the project page reading every event of a huge
+minute (an "Assign…" of 150 to-dos: 302 events for 8 lines, until 16
+newer ones); the lantern page's `_to_creations()` growing with to-dos
+created and assigned interleaved; a removal committed before the
+creation's `notify()` runs; a push shown or a digest mailed within the
+minute, the lantern then saying "added it"; bulk "Assign…" with replace
+one query per to-do; `--imported` silently skipping projects the
+token's owner isn't on, and every project failing after the token
+expires without `--token-command`; `--pythonpath` not passed on;
+`update_answer()` reading the title before the lock; `placeAsServed()`
+taking a staying completed row along, two reopens' fetches racing;
+`_read_again()` answering 400 for a to-do completed and trashed; rows
+copying `_event.html`'s branches.
+
+**Questions**
+
+1. Edits and comments made within the minute before the taking off still
+   tell the person through the subscription kept: accepted?
+   Recommended: yes.
+2. Merged entries without an item: the line says "added 2 people",
+   "removed 2 people", "moved 3 to-dos", and the rows name each?
+   Recommended: yes.
+3. The project page reads at most a fixed number of events (say 100):
+   past that, an assignment may show without its creation? Recommended:
+   yes, the number yours.
+4. `--imported` reports imported projects Basecamp doesn't list
+   ("3 imported projects not listed: archived, or you aren't on them")?
+   Recommended: yes.
+5. A row's move into a list: "nach Erledigt" or "in Erledigt"?
+   Recommended: as the single line says it.
