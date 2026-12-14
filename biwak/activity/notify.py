@@ -508,14 +508,20 @@ def told_anyway(event, user_id, since):
     no later than the mention (not by it: the subscription a mention made
     stays, decided 2026-12-02) or, about a new item, through its container
     as ``wanting()`` says (on "everything"; a check-in's answers to those
-    wanting a mail each). Assignments tell by themselves and aren't
-    asked. A comment's mention added by an edit is later than its event:
+    wanting a mail each). Assignments tell those they assigned by
+    themselves, unless taken off again within the minute. A comment's mention added by an edit is later than its event:
     subscribed after the comment was posted, the person was never told of
     it, so it's the event's time that counts (found 2026-12-02,
     verification round 12). Other events move forward when edits merge,
     and posting subscribes those told by default after its event but
     before the mentions: the mention's time."""
     item = event.item
+    if event.action == Action.ASSIGNED:
+        # Those it assigned, unless taken off again within the creation's
+        # minute (``forget_taken_off()``)
+        return user_id in set(event.data.get("assignees", ())) - set(
+            event.data.get("taken_off", ())
+        )
     if event.action == Action.ADDED_TODOS:
         # The list's watchers (``wanting()``), watching before the mention;
         # carried by a merge, those of the lists it was carried from (the
@@ -708,8 +714,8 @@ def forget_mentions(item, removed, *, comment=None, events=(), only=None):
     ``mentions.update()``) from the item's texts or from ``comment``: what
     waits to tell them about it goes, nothing is mailed (decided
     2026-12-02 by the user). The events telling of them (the comment's
-    ``commented``; else the item's events but comments and assignments,
-    which tell by themselves): unless their notification has been seen
+    ``commented``; else the item's events but comments, assignments too,
+    which tell those still assigned anyway): unless their notification has been seen
     since the mention (mailed, pushed, read or marked unread in the
     lantern: it stays, and so does "mentioned"; decided 2026-12-02 by the
     user, verification round 12), they're no longer "mentioned", and their
@@ -814,7 +820,7 @@ def forget_taken_off(item, removed):
     them, "Ada added it (and mentioned you)." (``mails._assignment()``);
     else their unmailed notifications of them go, and of the creation too
     when only the assignment's subscription told them of it (not its
-    list's subscribers, not mentioned; decided 2026-12-13 by the user,
+    list's watchers, ``watchers()``, not mentioned; decided 2026-12-13 by the user,
     verification round 29: no mail, no lantern entry, no push). The
     subscription stays, as a removed mention's (``forget_mentions()``). A
     query after a creation's minute, a few within it."""
@@ -852,14 +858,13 @@ def forget_taken_off(item, removed):
         gone[event] = people - set(event.data.get("mentioned", ()))
     untold = set().union(*gone.values()) if gone else set()
     if untold:
-        # Told of the creation otherwise: its list's subscribers, mentioned
+        # Told of the creation otherwise: mentioned, or watching its list
+        # (``wanting()``: its subscribers on "everything", not those on
+        # "only what concerns me"; found 2026-12-14 in verification round
+        # 30)
         untold -= set(creation.data.get("mentioned", ()))
-        if item.parent_id:
-            untold -= set(
-                Subscription.objects.filter(
-                    item=item.parent_id, user__in=untold
-                ).values_list("user", flat=True)
-            )
+        if untold and (todolist := _created_in(item, creation)):
+            untold -= {user.pk for user in watchers(todolist)}
         gone[creation] = untold
     for event, people in gone.items():
         if not people:
@@ -876,6 +881,27 @@ def forget_taken_off(item, removed):
         live.lantern_changed(deleted, item=item, visible=event.is_client_visible)
 
 
+def _created_in(item, creation):
+    """The list the to-do was created in, whose watchers its creation told:
+    where its first move since took it from (``to_was``, kept by merged
+    moves), else where it is (found 2026-12-14 in verification round 30:
+    moved within the minute, the list it's in now was read)"""
+    was = (
+        Event.objects
+        .filter(item=item, action=Action.MOVED, data__has_key="to_was")
+        .filter(
+            Q(created_at__gt=creation.created_at)
+            | Q(created_at=creation.created_at, pk__gt=creation.pk)
+        )
+        .order_by("created_at", "pk")
+        .values_list("data__to_was", flat=True)
+        .first()
+    )
+    if was is None:
+        return item.parent
+    return Item.objects.filter(pk=was).first()
+
+
 def _telling(item, comment, only):
     """The events telling of the mentions ``forget_mentions()`` forgets"""
     if only is not None:
@@ -883,13 +909,15 @@ def _telling(item, comment, only):
     found = Event.objects.filter(item=item, data__has_key="mentioned")
     if comment is not None:
         return found.filter(action=Action.COMMENTED, data__comment=comment.pk)
-    # Nor a list's ``added_todos``: it tells of its to-dos' mentions, not
+    # Assignments too: those taken off again within the creation's minute
+    # are told by the mention alone (``forget_taken_off()``), those still
+    # assigned no longer "and mentioned" (found 2026-12-14 in verification
+    # round 30: skipped, "Ada added it (and mentioned you)." stayed). Nor a
+    # list's ``added_todos``: it tells of its to-dos' mentions, not
     # of the description's (found 2026-12-11, verification round 25: the
     # description's mention removed forgot the adding's, a to-do still
     # mentioning them; a carried adding's, the target's description)
-    found = found.exclude(
-        action__in=[Action.COMMENTED, Action.ASSIGNED, Action.ADDED_TODOS]
-    )
+    found = found.exclude(action__in=[Action.COMMENTED, Action.ADDED_TODOS])
     if item.kind == Kind.TODO:
         # A to-do added from text: the event of the list it was added to
         # told of its mentions (``event_mentions()``), wherever it is now

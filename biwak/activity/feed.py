@@ -1059,6 +1059,13 @@ def _unjoined(events):
     ]
 
 
+# The most events ``latest()`` reads: a busy minute (an "Assign…" of 150
+# to-dos, 302 events for 8 lines) isn't read whole; past it an assignment
+# may show without its creation (decided 2026-12-14 by the user,
+# verification round 30)
+LATEST_AT_MOST = 100
+
+
 def latest(events, count):
     """The latest of ``events`` (a queryset, newest first) for ``count``
     lines after ``with_assignments()``: read on until that many are left
@@ -1069,26 +1076,28 @@ def latest(events, count):
     only where joining left fewer lines than ``count`` from twice as many
     events: the first reads those and the minute below them at once
     (found 2026-12-13 in CI: a second query whenever the events were
-    within a minute, the project page's queries growing)."""
+    within a minute, the project page's queries growing). Never more than
+    ``LATEST_AT_MOST`` events."""
     size = count * 2
     nth = events.order_by("-created_at", "-pk").values("created_at")[size - 1 : size]
     bound = Coalesce(Subquery(nth), Value(EARLIEST)) - WITH_CREATION
-    loaded = list(events.filter(created_at__gte=bound))
-    more = len(loaded) >= size
+    loaded = list(events.filter(created_at__gte=bound)[:LATEST_AT_MOST])
+    more = size <= len(loaded) < LATEST_AT_MOST
     floor = loaded[size - 1].created_at - WITH_CREATION if more else None
     while more:
         last = loaded[-1]
         below = events.filter(cursors.older("created_at", last.created_at, last.pk))
+        room = LATEST_AT_MOST - len(loaded)
         lines = _unjoined(loaded)
         if len(lines) >= count:
             edge = lines[count - 1].created_at - WITH_CREATION
             if last.created_at < edge or edge >= floor:
                 break
-            loaded += below.filter(created_at__gte=edge)
+            loaded += below.filter(created_at__gte=edge)[:room]
             break
-        batch = list(below[:size])
+        batch = list(below[: min(size, room)])
         loaded += batch
-        more = len(batch) == size
+        more = len(batch) == size and len(loaded) < LATEST_AT_MOST
     return loaded
 
 

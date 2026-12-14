@@ -14,7 +14,7 @@ from django.utils import timezone
 from biwak.accounts.models import APIToken, MailDelivery, NotificationLevel
 from biwak.activity import lantern, mentions
 from biwak.activity.mails import send_mails
-from biwak.activity.models import Event, Notification
+from biwak.activity.models import Action, Event, Notification
 from biwak.activity.operations import (
     set_level_override,
     set_notification_settings,
@@ -1810,6 +1810,127 @@ class CreatedAndAssignedTest(LanternTestCase):
         self.assertEqual(lantern.page(self.bob), ([], None))
         # Dan is still told
         self.assertIn("Ada Example added it and assigned you.", self.lines(dan))
+
+    def test_taken_off_again_subscribed_to_the_list(self):
+        """Subscribed to the list on "only what concerns me": the creation
+        told them through the assignment only, so nothing is left (found
+        2026-12-14 in verification round 30: every subscriber of the list
+        counted as told of the creation, "Ada added it." stayed)"""
+        self.bob.notification_level = NotificationLevel.CONCERNS_ME
+        self.bob.save()
+        subscribe(self.bob, self.shared)
+        todo = self.act(
+            lambda: ops.create_todo(
+                todolist=self.shared,
+                title="New",
+                creator=self.ada,
+                assignees=[self.bob],
+            )
+        )
+        self.act(lambda: ops.unassign(todo, [self.bob], actor=self.ada))
+        self.assertEqual(lantern.unread_count(self.bob), 0)
+
+    def test_taken_off_again_watching_the_list(self):
+        """Watching the list ("everything"), the creation stays"""
+        subscribe(self.bob, self.shared)
+        todo = self.act(
+            lambda: ops.create_todo(
+                todolist=self.shared,
+                title="New",
+                creator=self.ada,
+                assignees=[self.bob],
+            )
+        )
+        self.act(lambda: ops.unassign(todo, [self.bob], actor=self.ada))
+        self.assertIn("Ada Example added it.", self.lines(self.bob))
+
+    def taken_off_after_a_move(self, watched):
+        """Created in Shared with Bob assigned, moved to Other and Bob
+        taken off within the minute; whether Bob is still told of the
+        creation"""
+        other = ops.create_list(
+            project=self.project, title="Other", creator=self.ada, visible=True
+        )
+        subscribe(self.bob, other if watched == "other" else self.shared)
+        todo = self.act(
+            lambda: ops.create_todo(
+                todolist=self.shared,
+                title="New",
+                creator=self.ada,
+                assignees=[self.bob],
+            )
+        )
+        self.act(lambda: ops.move_todo(todo, todolist=other, actor=self.ada))
+        self.act(lambda: ops.unassign(todo, [self.bob], actor=self.ada))
+        return Notification.objects.filter(
+            user=self.bob, event__item=todo, event__action=Action.CREATED
+        ).exists()
+
+    def test_taken_off_after_a_move_watching_the_first_list(self):
+        """Moved to another list within the minute: the list it was created
+        in is the one whose watchers were told of the creation, not the one
+        it's in now (found 2026-12-14 in verification round 30)"""
+        self.assertTrue(self.taken_off_after_a_move("shared"))
+
+    def test_taken_off_after_a_move_watching_the_second_list(self):
+        """The other way: watching only the list it moved into, told of the
+        creation by the assignment only"""
+        self.assertFalse(self.taken_off_after_a_move("other"))
+
+    def mention_edited_out(self, *, before):
+        """Created mentioning and assigning Bob, the mention edited out of
+        the notes and Bob taken off within the minute, the edit ``before``
+        the taking off or after it"""
+        todo = self.act(
+            lambda: ops.create_todo(
+                todolist=self.shared,
+                title="New",
+                notes=f"Ask {mentions.syntax(self.bob)}",
+                creator=self.ada,
+                assignees=[self.bob],
+            )
+        )
+        steps = [
+            lambda: ops.update_todo(todo, actor=self.ada, notes="Ask"),
+            lambda: ops.unassign(todo, [self.bob], actor=self.ada),
+        ]
+        for step in steps if before else steps[::-1]:
+            self.act(step)
+        # The edit tells through the subscription kept (decided 2026-12-14
+        # by the user, verification round 30)
+        self.assertIn("Ada Example changed it.", self.lines(self.bob))
+        return Notification.objects.filter(
+            user=self.bob,
+            event__item=todo,
+            event__action__in=[Action.CREATED, Action.ASSIGNED],
+        )
+
+    def test_taken_off_after_the_mention_was_edited_out(self):
+        """Neither assigned nor mentioned any more: not told of the creation
+        or the assignment (found 2026-12-14 in verification round 30: "Ada
+        added it (and mentioned you)." stayed, ``forget_mentions()``
+        skipping assignments)"""
+        self.assertFalse(self.mention_edited_out(before=True).exists())
+
+    def test_mention_edited_out_after_the_taking_off(self):
+        """The other order, the same"""
+        self.assertFalse(self.mention_edited_out(before=False).exists())
+
+    def test_mention_edited_out_still_assigned(self):
+        """Still assigned, the assignment tells, without the mention"""
+        todo = self.act(
+            lambda: ops.create_todo(
+                todolist=self.shared,
+                title="New",
+                notes=f"Ask {mentions.syntax(self.bob)}",
+                creator=self.ada,
+                assignees=[self.bob],
+            )
+        )
+        self.act(lambda: ops.update_todo(todo, actor=self.ada, notes="Ask"))
+        page = self.lines(self.bob)
+        self.assertIn("Ada Example assigned you.", page)
+        self.assertNotIn("mentioned you", page)
 
     def test_all_assignments_of_the_minute_join(self):
         """Every assignment by the creator within the minute joins the one

@@ -83,12 +83,18 @@ verification round 2).
   2026-12-13 by the user, verification round 28). Somebody taken off
   again within the minute isn't told of the assignment at all: the
   assignment's and, when only the assignment's subscription told them of
-  it (not its list's subscribers, not mentioned), the creation's
-  notification go as they're taken off (`notify.forget_taken_off()`; the
+  it (not watching the list it was created in, "everything", not
+  mentioned; moved within the minute, the list it's in now was read
+  until found 2026-12-14 in verification round 30; any
+  subscriber of the list counted until found 2026-12-14 in verification
+  round 30: one on "only what concerns me" kept "Dan added it."), the
+  creation's notification go as they're taken off
+  (`notify.forget_taken_off()`; the
   subscription stays, as a removed mention's); mentioned by the to-do,
   the assignment's notification stays and says "Dan added it (and
-  mentioned you)." (decided 2026-12-13 by the user, verification round
-  29: it read "Dan assigned you (and mentioned you).", and those told
+  mentioned you)." until the mention is edited out (found 2026-12-14
+  in verification round 30, `notifications.md`; decided 2026-12-13 by
+  the user, verification round 29: it read "Dan assigned you (and mentioned you).", and those told
   only by the assignment kept "Dan added it."). "You were mentioned." follows it
   when the to-do or one of the assignments mentions the person; the
   API's `mentioned` stays each notification's own, as `?mentions=true`
