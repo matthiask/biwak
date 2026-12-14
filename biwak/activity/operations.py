@@ -334,16 +334,21 @@ def bring_back(user, item):
     12). The same for those a change took off within the creation's
     minute (``replaced``, ``notify.keep_out()``): a merged edit tells them
     again."""
-    for key in ["unmentioned", "replaced"]:
-        for event in Event.objects.filter(
-            item=item, **{f"data__{key}__contains": [user.pk]}
-        ):
+    keys = ["unmentioned", "replaced"]
+    # One query for both keys (the importer's budget, ``QueriesTest``)
+    found = Q()
+    for key in keys:
+        found |= Q(**{f"data__{key}__contains": [user.pk]})
+    for event in Event.objects.filter(found, item=item):
+        for key in keys:
+            if user.pk not in event.data.get(key, ()):
+                continue
             rest = [pk for pk in event.data[key] if pk != user.pk]
             if rest:
                 event.data[key] = rest
             else:
                 del event.data[key]
-            event.save(update_fields=["data"])
+        event.save(update_fields=["data"])
 
 
 def locked_seen(user, item):
