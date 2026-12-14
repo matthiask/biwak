@@ -3823,8 +3823,14 @@ main:has([data-hide-title]) [data-edit-open] {
   border-bottom: 1px solid var(--bs-border-color);
 }
 
+/* The first day right under the section's rule: no second rule (decided
+   2026-12-13 by the user), like the groups by date above */
 .wb-section-title + .wb-feed-day > .wb-feed-day-heading {
   margin-top: 1rem;
+}
+
+.wb-section-title + .wb-feed-day > .wb-feed-day-heading::after {
+  content: none;
 }
 
 /* A project's row on Home (projects/_home_row.html): the name, my counts */
