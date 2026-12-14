@@ -5882,5 +5882,7 @@ everybody taken off it reads as the creation, "Ada created Asked"
 `archive_project()` says whether it archived, the page sets the Undo's
 session key only then, the CLI reads the project before the change, as
 `todos obsolete` does, and says "#4 Website is archived already." (CLI
-0.102.10); to fix 16, `dashboard.md` says Home reads the newest 100 events
+0.102.10), and, decided afterwards by the user, `projects unarchive` "#4
+Website isn't archived." (CLI 0.102.11; the page's bringing back says
+nothing anyway, now tested); to fix 16, `dashboard.md` says Home reads the newest 100 events
 in one query, `latest(events, 50)` never reading on.

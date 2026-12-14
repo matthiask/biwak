@@ -56,6 +56,17 @@ class ArchivePageTest(TestCase):
         self.assertNotContains(response, 'name="undo"')
         self.assertNotIn("archived_project", self.client.session)
 
+    def test_bringing_back_one_not_archived_says_nothing(self):
+        """A stale page bringing it back again: it goes to the project, no
+        message, no event (decided 2026-12-14 by the user, verification
+        round 32)"""
+        response = self.client.post(self.url, {"unarchive": 1}, follow=True)
+        self.assertRedirects(response, self.camp.get_absolute_url())
+        self.assertEqual(list(response.context["messages"]), [])
+        self.assertFalse(
+            Event.objects.filter(project=self.camp, action=Action.UNARCHIVED).exists()
+        )
+
     def test_undo_restores_without_a_message(self):
         self.client.post(self.url)
         response = self.client.post(self.url, {"unarchive": 1, "undo": 1}, follow=True)

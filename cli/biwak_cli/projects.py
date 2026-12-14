@@ -280,10 +280,16 @@ def project_archive(project_id, as_json):
 @json_option
 def project_unarchive(project_id, as_json):
     """Bring the project ID back from the archive (staff)"""
+    # What it was, to say only what changed (decided 2026-12-14 by the
+    # user, verification round 32)
+    before = (peek(f"projects/{project_id}/") or {}).get("archived_at")
     data = request("PATCH", f"projects/{project_id}/", json={"archived": False})
     if as_json:
         return echo_json(data)
-    click.echo(f"Brought #{data['id']} {data['name']} back from the archive.")
+    if before is None:
+        click.echo(f"#{data['id']} {data['name']} isn't archived.")
+    else:
+        click.echo(f"Brought #{data['id']} {data['name']} back from the archive.")
     return None
 
 
