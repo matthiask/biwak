@@ -1804,6 +1804,43 @@ class ProjectPageNetTest(FeedBase):
         self.assertEqual([e.action for e in lines], [Action.COMMENTED] * 8)
 
 
+class ProjectPageMovesAcrossTest(FeedBase):
+    """The project page's latest lines of moves to another project as the
+    activity's: a round trip leaves no line in the project it left, a move
+    on there keeps "from Website" (found 2026-12-14 in verification round
+    32)"""
+
+    def setUp(self):
+        super().setUp()
+        self.shop = project("Shop", members=[self.ada, self.cleo])
+        self.inbox = ops.create_list(
+            project=self.shop, title="Inbox", creator=self.ada, visible=True
+        )
+        self.later = ops.create_list(
+            project=self.shop, title="Later", creator=self.ada, visible=True
+        )
+        Event.objects.all().delete()
+
+    def text(self, user, project):
+        self.client.force_login(user)
+        return page_text(self.client.get(project.get_absolute_url()))
+
+    def test_there_and_back_leaves_no_line(self):
+        ops.move_todos_to([self.todo], todolist=self.inbox, actor=self.ada)
+        ops.move_todos_to([self.todo], todolist=self.shared, actor=self.ada)
+        self.assertNotIn("moved", self.text(self.ada, self.project))
+
+    def test_moved_on_there_keeps_the_source(self):
+        ops.move_todos_to([self.todo], todolist=self.inbox, actor=self.ada)
+        ops.move_todo(self.todo, todolist=self.later, actor=self.ada)
+        for user in [self.ada, self.cleo]:
+            with self.subTest(user=user):
+                self.assertIn(
+                    "Ada moved Open point from Website to Later",
+                    self.text(user, self.shop),
+                )
+
+
 class MoveBackTest(FeedBase):
     """A to-do moved into another column or list and back shows nothing,
     like completing and reopening (decision B, specs/feed.md)"""

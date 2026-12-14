@@ -1273,20 +1273,26 @@ def latest(events, count):
 
 
 def netted(events, *, others=None):
-    """``events`` (newest first) without the completing, reopening and
-    moves a later one cancels out (``timeline.cancelled()``,
-    ``moved_back()``), as ``merge()`` leaves them out: the project page's
-    latest events (found 2026-12-14 in verification round 31: they showed
-    every one). ``others`` from ``_others()`` unless given, a query where
-    there are any."""
-    from biwak.activity.timeline import cancelled, moved_back
+    """``events`` (newest first) as ``merge()`` takes them before joining:
+    without the completing, reopening and moves a later one cancels out
+    (``timeline.cancelled()``, ``moved_back()``), the moves shown carrying
+    the move to another project they hid (``moved_from``), without the
+    projects' lines of round trips (``without_round_trips()``). Also the
+    project page's latest events (found 2026-12-14 in verification rounds
+    31 and 32: they showed every one, the line "moved 1 to-do to Inbox in
+    Shop" after it came back, and no "from Website"). ``others`` from
+    ``_others()`` unless given, a query where there are any."""
+    from biwak.activity.timeline import cancelled, moved_back, moved_from
 
     if others is None:
         others = _others(events)
     hidden = cancelled(events, together=_together, others=others) | moved_back(
         events, together=_together, others=others
     )
-    return [event for event in events if event.pk not in hidden]
+    carried = moved_from(events, together=_together, others=others)
+    for event in events:
+        event.moved_from = carried.get(event.pk)
+    return without_round_trips([event for event in events if event.pk not in hidden])
 
 
 def merge(events):
@@ -1298,19 +1304,9 @@ def merge(events):
     day, become one entry. A person's completing and reopening an item
     back and forth (each within an hour of the one before, on the same
     day) shows as the net change (``timeline.cancelled()``)."""
-    from biwak.activity.timeline import cancelled, moved_back, moved_from, who
+    from biwak.activity.timeline import who
 
-    others = _others(events)
-    hidden = cancelled(events, together=_together, others=others) | moved_back(
-        events, together=_together, others=others
-    )
-    carried = moved_from(events, together=_together, others=others)
-    for event in events:
-        if event.pk in carried:
-            event.moved_from = carried[event.pk]
-    events = [event for event in events if event.pk not in hidden]
-    events = without_round_trips(events)
-    events = with_assignments(events)
+    events = with_assignments(netted(events))
     entries = []
     for event in conversations(events):
         if isinstance(event, Conversation):

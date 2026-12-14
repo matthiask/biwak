@@ -839,8 +839,14 @@ def project_detail(request, pk):
     # A to-do created and assigned is one line, as in the activity (decided
     # 2026-12-13 by the user, UI review: "Ada assigned Ada to …" below
     # "Ada created …"); completing and reopening, moves back and forth net
-    # out as in the activity (found 2026-12-14 in verification round 31)
-    events = feed.with_assignments(feed.netted(events))[:FRONT_EVENTS]
+    # out as in the activity (found 2026-12-14 in verification round 31);
+    # round trips leave no line in the project they left, a move on there
+    # says "from Website" (``final_state()``, found 2026-12-14 in
+    # verification round 32)
+    events = [
+        feed.final_state([event])
+        for event in feed.with_assignments(feed.netted(events))[:FRONT_EVENTS]
+    ]
     return render(
         request,
         "projects/project_detail.html",
