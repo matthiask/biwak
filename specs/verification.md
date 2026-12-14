@@ -5532,3 +5532,23 @@ they were out of office carried Basecamp's "OUT" banner; replaced by
 hand with their image from Basecamp (the importer never overwrites an
 image). Idea: the importer leaves out Basecamp's out-of-office images,
 as generated ones.
+
+Built (2026-12-14, `fix48-notify`): to fix 1 and 2 with decision 6,
+one model for those taken off within the creation's minute: told as if
+the assignment hadn't been made. Told of the creation otherwise means
+mentioned by it, or subscribed to the to-do no later than its creation
+(`notify._told_of_creation()`): its list's watchers, now subscribed
+before the creation's event (`create_todo()`), and the subscribers a
+repeating one's next to-do copies before assigning; not those the
+assignment or a mention subscribed (a subscription older than the
+assignment, as decided, read against the creation so that a creation's
+mention edited out doesn't count through its subscription, as
+`told_anyway()`'s "not by it"). The list's watchers aren't read when
+taken off any more (`_created_in()` gone): who stopped watching within
+the minute keeps the creation, who started doesn't get it. Assigned and
+mentioned by the same change, the assignment had told them in that
+change's place (`assigned`): once its notification goes, in either
+order (`forget_taken_off()`, `forget_mentions()`), the change's event
+tells them as without it (`_tell_instead()`, after the commit), the
+creation those told of it otherwise, an edit through the subscription
+kept ("changed it", round 30's decision 1).
