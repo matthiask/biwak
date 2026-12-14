@@ -90,20 +90,60 @@ def run_project(args):
     return subprocess.run(args, check=False).returncode
 
 
+def _mapped_projects():
+    """``{Basecamp ID: Biwak project}`` of the projects imported before: a
+    project's mapping, not deleted, of a Biwak project which isn't a
+    template (none are imported while Basecamp and Biwak run in
+    parallel)"""
+    mappings = ImportedObject.objects.filter(
+        basecamp_type=PROJECT,
+        deleted_at=None,
+        content_type=ContentType.objects.get_for_model(Project),
+    ).values_list("basecamp_id", "object_id")
+    projects = Project.objects.filter(
+        is_template=False, pk__in=[pk for _id, pk in mappings]
+    ).in_bulk()
+    return {basecamp_id: projects[pk] for basecamp_id, pk in mappings if pk in projects}
+
+
 def imported_projects(listed):
     """``(Basecamp ID, name)`` of the active Basecamp projects ``listed``
-    (``/projects.json``) imported before: a project's mapping, not
-    deleted, of a Biwak project which isn't a template (none are imported
-    while Basecamp and Biwak run in parallel), in the listing's order"""
-    mapped = set(
-        ImportedObject.objects.filter(
-            basecamp_type=PROJECT,
-            deleted_at=None,
-            content_type=ContentType.objects.get_for_model(Project),
-            object_id__in=Project.objects.filter(is_template=False).values("pk"),
-        ).values_list("basecamp_id", flat=True)
-    )
+    (``/projects.json``) imported before (``_mapped_projects()``), in the
+    listing's order"""
+    mapped = _mapped_projects()
     return [(rec["id"], rec["name"]) for rec in listed if rec["id"] in mapped]
+
+
+def not_listed(listed):
+    """``(Basecamp ID, Biwak name)`` of the projects imported before which
+    Basecamp doesn't list (archived there, or the token's owner isn't on
+    them), by name (decided 2026-12-14 by the user, verification round
+    30)"""
+    ids = {rec["id"] for rec in listed}
+    return sorted(
+        (
+            (basecamp_id, project.name)
+            for basecamp_id, project in _mapped_projects().items()
+            if basecamp_id not in ids
+        ),
+        key=lambda pair: (pair[1].casefold(), pair[0]),
+    )
+
+
+def not_listed_line(projects):
+    """The line naming them, or ``""``"""
+    if not projects:
+        return ""
+    if len(projects) == 1:
+        head = (
+            "1 imported project not listed by Basecamp (archived, or you aren't on it)"
+        )
+    else:
+        head = (
+            f"{len(projects)} imported projects not listed by Basecamp"
+            " (archived, or you aren't on them)"
+        )
+    return head + ": " + ", ".join(f"{name} ({pk})" for pk, name in projects)
 
 
 class Command(BaseCommand):
@@ -263,6 +303,11 @@ class Command(BaseCommand):
                 listed = list(client.paginate("/projects.json", fresh=True))
             except api.Unauthorized as exc:
                 raise CommandError(_refused(token_command)) from exc
+            # Before the run, also with -v 0: they're left out (decided
+            # 2026-12-14 by the user, verification round 30)
+            if line := not_listed_line(not_listed(listed)):
+                self.stderr.write(line)
+                self.stderr.flush()
             self._run_imported(
                 imported_projects(listed),
                 progress,

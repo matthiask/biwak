@@ -632,9 +632,11 @@ def folder_create(request, project_id: int, data: FolderIn):
     _staff_creates(request, Kind.FOLDER)
     refuse_client_switch(project, data.visible_to_clients)
     # Mentions resolved, labels safe, as other titles (decided 2026-12-13
-    # by the user, verification round 29: ``@Bob`` stayed text)
+    # by the user, verification round 29: ``@Bob`` stayed text), for the
+    # visibility it gets: in a folder its parent's (found 2026-12-14 in
+    # verification round 30)
     title = mention_title(
-        new_item(project, data.visible_to_clients),
+        new_item(project, visible_in(folder, data.visible_to_clients)),
         clean_title(data.title),
         author=request.user,
     )

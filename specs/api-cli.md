@@ -64,7 +64,10 @@ API first: everything the web interface does is possible through the API
   (`api_conventions.mention_title()`; questions' and folders' decided
   2026-12-13 by the user, verification round 29: questions' were stored
   as sent, folders' only had their labels made safe, `@Bob` staying
-  text); a doc's title, the heading of its text, as Markdown, cut to
+  text; a folder made inside a folder resolves them for its parent's
+  visibility, which it takes, as docs and files do, `visible_in()`:
+  found 2026-12-14 in verification round 30, it went by the request's
+  `visible_to_clients`); a doc's title, the heading of its text, as Markdown, cut to
   the field's length as before (copied lists' had their labels made
   safe only until
   2026-12-11: since then they resolve `@Ada` for who sees the copy and

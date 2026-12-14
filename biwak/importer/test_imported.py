@@ -100,6 +100,33 @@ class ImportedTest(TestCase):
         self.assertIn("[2/2] Kitchen (101)", progress)
         self.assertIn("2 of 2 projects updated", self.out.getvalue())
 
+    def test_not_listed_reported(self):
+        """Imported projects Basecamp doesn't list (archived there, or the
+        token's owner isn't on them) are named before the run, also with
+        ``-v 0`` (decided 2026-12-14 by the user, verification round 30:
+        they were left out silently)"""
+        self.call("-v", "0")
+        self.assertEqual(
+            self.err.getvalue(),
+            "1 imported project not listed by Basecamp (archived, or you"
+            " aren't on it): Old camp (103)\n",
+        )
+        mapped(107, project("Barn"))
+        self.err = io.StringIO()
+        self.call()
+        self.assertTrue(
+            self.err.getvalue().startswith(
+                "2 imported projects not listed by Basecamp (archived, or you"
+                " aren't on them): Barn (107), Old camp (103)\n[1/2] Tents (102)"
+            ),
+            self.err.getvalue(),
+        )
+
+    def test_all_listed_nothing_reported(self):
+        self.client_.data["/projects.json"].append({"id": 103, "name": "Old camp"})
+        self.call("-v", "0")
+        self.assertEqual(self.err.getvalue(), "")
+
     def test_options_passed_on(self):
         runs = self.call(
             "--dry-run",
