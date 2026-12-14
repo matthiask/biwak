@@ -6,6 +6,7 @@ import datetime as dt
 
 from django.core import mail
 from django.utils import timezone
+from django.utils.html import strip_tags
 
 from biwak.accounts.models import APIToken
 from biwak.activity.mails import send_mails
@@ -85,9 +86,12 @@ class MovedTest(Moving):
         self.client.force_login(self.ada)
         old = self.client.get(f"/projects/{self.project.pk}/feed/")
         self.assertNotContains(old, "Giraffe")
-        # The trace of the moves (decided 2026-11-22)
-        self.assertContains(old, "moved Zebra notes to Shop")
-        self.assertContains(old, "moved Shared to Shop")
+        # The trace of the moves (decided 2026-11-22), one entry whose rows
+        # are the titles with where they went (decided 2026-12-13)
+        text = " ".join(strip_tags(old.content.decode()).split())
+        self.assertIn("moved 2 items in Website", text)
+        self.assertIn("Zebra notes to Shop", text)
+        self.assertIn("Shared to Shop", text)
         new = self.client.get(f"/projects/{self.shop.pk}/feed/")
         self.assertContains(new, "Giraffe")
         self.assertContains(new, "Zebra notes")
