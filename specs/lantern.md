@@ -117,7 +117,8 @@ verification round 2).
   tooltip and screen-reader text and `/lantern/count/`
   (`unread_count()`; `unread_counts()` gives both, counted in the
   database since 2026-11-28: only what needs the order of events, the
-  items with completing, reopening or moves and batches, is loaded; also
+  items with completing, reopening, visibility switches (verification
+  round 32) or moves and batches, is loaded; also
   the to-dos added from text, whose "added N to-dos" with nothing left
   the menu hides: found 2026-12-08, verification round 21, the badge
   counted it; emptied by trashing or moving its to-dos away, the
@@ -150,7 +151,10 @@ verification round 2).
   only the last shows (`mails._deliverable()`, `notifications.md`).
   Read ones show as they were. The item's other unread completing and
   reopening count too (`mails.done_neighbours()`, decided 2026-11-22), so
-  the page's edges and the menu's limit don't split a pair. They cancel
+  the page's edges and the menu's limit don't split a pair. The same
+  for switching the visibility and back (`timeline.NET_TOGGLES`,
+  `mails.NETTED`; found 2026-12-14, verification round 32: the
+  neighbours were only completing and reopening). They cancel
   out also when one was mailed already: someone may have got both mails
   while the lantern shows neither, by design (`notifications.md`).
 - **The page** `/lantern/`: the same, paginated like the feed, filters

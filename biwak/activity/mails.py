@@ -23,7 +23,7 @@ from django.utils.translation import gettext as _, gettext_lazy, ngettext
 
 from biwak.accounts.languages import language_for
 from biwak.accounts.models import MailDelivery, User
-from biwak.activity import digest, feed, mentions
+from biwak.activity import digest, feed, mentions, timeline
 from biwak.activity.models import Action, Mention, Notification
 from biwak.activity.operations import is_subscribed
 from biwak.activity.reading import read_url
@@ -601,24 +601,30 @@ def _item(item, user):
     return context
 
 
-DONE = (Action.COMPLETED, Action.MARKED_OBSOLETE, Action.REOPENED)
+# What cancels out (``timeline.NET_TOGGLES``): completing and reopening,
+# switching the visibility (found 2026-12-14, verification round 32: a
+# switch at 23:50 and back at 00:10 was in both days' digests)
+NETTED = tuple(
+    action for actions, _state in timeline.NET_TOGGLES.values() for action in actions
+)
 
 
 def done_neighbours(queryset, notifications):
-    """The unread notifications of ``queryset`` completing or reopening the
-    items completed or reopened among the unread ``notifications``, but
-    not those: what cancels out may be split by a page's edge, a menu's
-    limit or a digest's midnight (``_deliverable(others=)``)"""
+    """The unread notifications of ``queryset`` completing, reopening or
+    switching the visibility of the items completed, reopened or switched
+    among the unread ``notifications`` (``NETTED``), but not those: what
+    cancels out may be split by a page's edge, a menu's limit or a
+    digest's midnight (``_deliverable(others=)``)"""
     items = {
         n.event.item_id
         for n in notifications
-        if n.read_at is None and n.event.action in DONE
+        if n.read_at is None and n.event.action in NETTED
     }
     if not items:
         return []
     return list(
         queryset
-        .filter(read_at__isnull=True, event__item__in=items, event__action__in=DONE)
+        .filter(read_at__isnull=True, event__item__in=items, event__action__in=NETTED)
         .exclude(pk__in=[n.pk for n in notifications])
         .select_related("event")
     )

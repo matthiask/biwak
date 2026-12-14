@@ -822,7 +822,9 @@ large).
   the mail count too (`mails.done_neighbours()`, decided 2026-11-22): a
   to-do completed in the evening and reopened before the 07:00 digest is
   in no digest, and the cancelled ones after midnight are deleted with
-  the others. A completion already mailed is
+  the others; a visibility switched at 23:50 and back at 00:10 the same
+  (`mails.NETTED`, every action of `timeline.NET_TOGGLES`; found
+  2026-12-14, verification round 32). A completion already mailed is
   followed by a mail of the reopening, so the inbox ends up right. One
   marked sent without a mail (`skipped`, e.g. while the address
   bounced) and still unread counts as not mailed: its reopening cancels

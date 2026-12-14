@@ -1667,6 +1667,26 @@ class BackAndForthTest(LanternTestCase):
             1,
         )
 
+    def test_a_visibility_switched_back_split_by_a_page(self):
+        """Switching the visibility and back cancels out across a page's
+        edge, the menu's limit and in the badge, as completing and
+        reopening (found 2026-12-14, verification round 32)"""
+        subscribe(self.bob, self.internal)
+        self.act(
+            lambda: ops.set_visibility(self.internal, visible=True, actor=self.ada)
+        )
+        self.act(
+            lambda: ops.set_visibility(self.internal, visible=False, actor=self.ada)
+        )
+        self.comment(self.secret)
+        self.assertEqual(lantern.unread_count(self.bob), 1)
+        groups, cursor = lantern.page(self.bob, size=2)
+        self.assertEqual([item.title for item, _e in groups], ["Budget"])
+        self.assertIsNone(cursor)
+        with mock.patch.object(lantern, "MENU_UNREAD", 1):
+            unread = lantern.menu(self.bob)[1]
+        self.assertEqual([item.title for item, _e in unread], ["Budget"])
+
     def test_marking_unread_with_only_a_pair_cancelling_out(self):
         self.act(lambda: ops.complete(self.todo, actor=self.ada))
         self.act(lambda: ops.reopen(self.todo, actor=self.ada))

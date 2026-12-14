@@ -243,20 +243,20 @@ def unread_counts(user):
     person has, and about how many items (the menu groups by item, and a
     batch of files is one entry). Counted in the database (consistent,
     2026-11-28): only what needs the order of events is loaded, the
-    notifications of items with completing, reopening or moves among them
-    (which may cancel out, ``wanted()``), those of batches
+    notifications of items with completing, reopening, visibility switches
+    or moves among them (which may cancel out, ``wanted()``), those of batches
     (``group_batches()``) and of to-dos added from text (whose count of
     what the person sees now may be none, ``mails.added_count()``; found
     2026-12-08, verification round 21: the badge counted them, the menu
     hid them); the same numbers as the menu's."""
-    from biwak.activity.mails import DONE, _deliverable
+    from biwak.activity.mails import NETTED, _deliverable
 
     unread = notifications_for(user, unread=True).order_by()
     batched = models.Q(event__data__has_key="batch") & models.Q(
         event__action__in=[*TODO_BATCHES, Action.CREATED]
     )
     ordered = models.Q(
-        event__item__in=unread.filter(event__action__in=[*DONE, Action.MOVED]).values(
+        event__item__in=unread.filter(event__action__in=[*NETTED, Action.MOVED]).values(
             "event__item"
         )
     )
