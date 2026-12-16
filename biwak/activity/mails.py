@@ -1150,7 +1150,7 @@ def _groups(notifications):
     (specs/files.md) chained as the lantern does (``lantern.chain()``);
     ``{(user ID, ("item" or "batch", key)): {"pks", "newest", "oldest",
     "more", "created"}}``, ``oldest`` the earliest ``waiting_since``,
-    ``created`` when its newest item was created"""
+    ``created`` when its items were created"""
     from biwak.activity.lantern import chain, todo_batch
 
     groups = {}
@@ -1199,12 +1199,12 @@ def _groups(notifications):
                 "newest": (created_at, pk),
                 "oldest": waiting_since,
                 "more": False,
-                "created": item_created_at,
+                "created": set(),
             },
         )
         group["pks"].append(pk)
         group["oldest"] = min(group["oldest"], waiting_since)
-        group["created"] = max(group["created"], item_created_at)
+        group["created"].add(item_created_at)
         if (created_at, pk) >= group["newest"]:
             group["newest"], group["more"] = (created_at, pk), bool(more)
     return groups
@@ -1224,8 +1224,14 @@ def due(group, now):
     newest = group["newest"][0]
     return newest <= now - MERGE_AFTER or (
         group["oldest"] <= now - WAIT_AT_MOST
-        and group["created"] <= now - feed.WITH_CREATION
+        and not any(within_creations_minute(at, now) for at in group["created"])
     )
+
+
+def within_creations_minute(created_at, now):
+    """Whether an item created then is within its creation's minute now
+    (``feed.WITH_CREATION``)"""
+    return now - feed.WITH_CREATION < created_at <= now
 
 
 def uploading(group, now):
@@ -1399,6 +1405,25 @@ def _whole_batches(unsent, pks, now):
     return sorted(pks)
 
 
+def _not_too_new(pks, now):
+    """The digest's notifications but those about an item within its
+    creation's minute (``feed.WITH_CREATION``, as ``due()``), which wait
+    for the next digest as held after this one (``held_at``; found
+    2026-12-16 in verification round 33: held, a to-do of the last seconds
+    was in the digest at the start of the working time, before somebody
+    taken off in it was forgotten)"""
+    newer = Notification.objects.filter(
+        pk__in=pks,
+        event__item__created_at__gt=now - feed.WITH_CREATION,
+        event__item__created_at__lte=now,
+        **MAILABLE,
+    )
+    left_out = set(newer.values_list("pk", flat=True))
+    if left_out:
+        Notification.objects.filter(pk__in=left_out).update(held_at=now)
+    return [pk for pk in pks if pk not in left_out]
+
+
 def send_mails(*, now=None):
     """Sends what's due; returns how many mails. Notifications read in the
     lantern before they're due are left out (and kept, the lantern lists
@@ -1462,8 +1487,9 @@ def send_mails(*, now=None):
             release = _last_release(user, now)
             later = {pk for pk, held_at in held[user_id] if held_at >= release}
             pks = [pk for pk in found if pk not in later]
-            if not pks:
-                continue
+        pks = _not_too_new(pks, now)
+        if not pks:
+            continue
         pks = _whole_batches(unsent.filter(user=user), pks, now)
         if pks is None:
             continue

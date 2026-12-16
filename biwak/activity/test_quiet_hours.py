@@ -380,6 +380,33 @@ class QuietDigestTest(QuietBase):
         self.send("2026-11-20 10:30")
         self.assertEqual(self.to_bob(), [])
 
+    def test_a_creations_minute_waits_for_the_next(self):
+        """A to-do within its creation's minute goes with the next digest,
+        as a mail per change waits for it (``due()``; found 2026-12-16 in
+        verification round 33: it was in the digest before somebody taken
+        off in it was forgotten)"""
+        self.comment("2026-11-19 14:00", content="Yesterday")
+        with time_machine.travel(at("2026-11-20 09:29:20"), tick=False):
+            self.act(
+                lambda: ops.create_todo(
+                    todolist=self.shared,
+                    title="Fresh",
+                    creator=self.ada,
+                    assignees=[self.bob],
+                )
+            )
+        self.send("2026-11-20 09:29:30")
+        self.send("2026-11-20 09:30")
+        (message,) = self.to_bob()
+        self.assertIn("1 comment by Ada Example.", message.body)
+        self.assertNotIn("Fresh", message.body)
+        self.send("2026-11-20 09:45")
+        self.send("2026-11-20 20:00")
+        self.assertEqual(self.to_bob(), [])
+        self.send("2026-11-23 09:30")
+        (message,) = self.to_bob()
+        self.assertIn("Fresh", message.body)
+
     def test_the_days_the_clocks_change(self):
         self.bob.working_days = list(range(7))
         self.bob.save()

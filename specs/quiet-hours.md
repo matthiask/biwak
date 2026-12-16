@@ -162,7 +162,13 @@ own time zone per question goes (`checkins.md`, decided 2026-11-22).
   (decided 2026-11-29 by the user, verification round 5): `hold()`
   moves `held_at` past each start of their working time it still holds
   it (`quiet.last_working_start()`, `mails._last_release()`), and the
-  digest leaves out what was held since the last start. This doesn't
+  digest leaves out what was held since the last start. Nor does a
+  digest take what is about an item within its creation's minute
+  (`feed.WITH_CREATION`, as `mails.due()`): held after the digest
+  (`mails._not_too_new()`), it goes with the next one (found 2026-12-16
+  in verification round 33: a to-do of the last seconds, held, was in
+  the digest at the start of the working time before somebody taken off
+  in it was forgotten). This doesn't
   depend on a `send_mails` run having held it since the last release
   (found 2026-11-29, verification round 5: with cron down, it went at
   once): "I'm back" (`end_away()`) and changing the quiet hours or the
