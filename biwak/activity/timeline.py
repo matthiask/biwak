@@ -142,6 +142,14 @@ NET_TOGGLES = {
         {Action.VISIBILITY_CHANGED},
         lambda event: bool(event.data.get("visible")),
     ),
+    # Trashed and restored, an Undo, as ``TOGGLES`` combine them (decided
+    # 2026-12-16 by the user, verification round 33). Trashing tells
+    # nobody (the item is in the trash), so the lantern and mails only
+    # ever have the restoring.
+    "trash": (
+        {Action.TRASHED, Action.RESTORED},
+        lambda event: event.action == Action.TRASHED,
+    ),
 }
 
 

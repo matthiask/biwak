@@ -205,7 +205,8 @@ Verschiebung darunter mit ihrem Ziel. Was eine Person innerhalb einer
 Stunde rückgängig macht, wird nicht gezeigt, auch gefiltert nicht: ein To-do erledigt und
 wieder geöffnet, irgendwohin verschoben und zurück, eine Liste oder
 eine Mitteilung in ein anderes Projekt verschoben und zurück, eine
-Liste für Kund:innen sichtbar und wieder intern gemacht. Ein To-do, das in ein
+Liste für Kund:innen sichtbar und wieder intern gemacht, etwas in den
+Papierkorb gelegt und wiederhergestellt. Ein To-do, das in ein
 anderes Projekt und dort weiter verschoben wurde, nennt beides, „Ada
 hat Offener Punkt von Website nach In Arbeit verschoben“; das Projekt,
 das es verlassen hat, behält seine Zeile, „Ada hat 1 To-do nach Inbox in

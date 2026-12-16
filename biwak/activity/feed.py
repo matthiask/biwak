@@ -984,6 +984,8 @@ NET_CHANGES = {
     Action.REOPENED,
     Action.MOVED,
     Action.VISIBILITY_CHANGED,
+    Action.TRASHED,
+    Action.RESTORED,
 }
 
 

@@ -259,3 +259,46 @@ class ItemsMovedBackTest(FeedBase):
         self.assertEqual(text.count("moved Kick-off"), 2)
         self.assertIn("Ada moved Kick-off from Website to Third", text)
         self.assertIn("Ada moved Kick-off to Shop", text)
+
+
+@time_machine.travel(NOW, tick=False)
+class TrashedAndRestoredTest(FeedBase):
+    """Trashed and restored within the hour (an Undo) nets out in the feed,
+    as the timeline combines them (decided 2026-12-16 by the user,
+    verification round 33)"""
+
+    def text(self, user, url="/feed/"):
+        self.client.force_login(user)
+        return activity(page_text(self.client.get(url)))
+
+    def test_within_the_hour(self):
+        at(NOW - dt.timedelta(minutes=30), ops.trash, self.todo, actor=self.ada)
+        at(NOW - dt.timedelta(minutes=20), ops.restore, self.todo, actor=self.ada)
+        for user in [self.ada, self.cleo]:
+            for url in [
+                "/feed/",
+                f"/feed/?person={self.ada.pk}",
+                "/feed/?action=restored",
+                self.project.get_absolute_url(),
+            ]:
+                with self.subTest(user=user, url=url):
+                    text = self.text(user, url)
+                    self.assertNotIn("trashed Open point", text)
+                    self.assertNotIn("restored Open point", text)
+
+    def test_trashed_again_shows_the_last(self):
+        at(NOW - dt.timedelta(minutes=30), ops.trash, self.todo, actor=self.ada)
+        at(NOW - dt.timedelta(minutes=20), ops.restore, self.todo, actor=self.ada)
+        at(NOW - dt.timedelta(minutes=10), ops.trash, self.todo, actor=self.ada)
+        at(NOW - dt.timedelta(minutes=5), ops.restore, self.todo, actor=self.bob)
+        text = self.text(self.ada)
+        self.assertEqual(text.count("Open point"), 2)
+        self.assertIn("Bob restored Open point", text)
+        self.assertIn("Ada trashed Open point", text)
+
+    def test_more_than_an_hour_apart_shows(self):
+        at(NOW - dt.timedelta(minutes=90), ops.trash, self.todo, actor=self.ada)
+        at(NOW - dt.timedelta(minutes=20), ops.restore, self.todo, actor=self.ada)
+        text = self.text(self.ada)
+        self.assertIn("Ada restored Open point", text)
+        self.assertIn("Ada trashed Open point", text)
