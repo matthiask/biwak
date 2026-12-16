@@ -59,3 +59,48 @@ class HiddenChainTest(FeedBase):
         for url in [self.project.get_absolute_url(), "/"]:
             with self.subTest(url=url):
                 self.assertNotIn("moved Open point", self.text(self.cleo, url))
+
+
+@time_machine.travel(NOW, tick=False)
+class ActionFilterTest(FeedBase):
+    """Under the action filter a completion the same person reopened within
+    the hour shows nothing, as unfiltered, whatever the to-do's visibility
+    (decided 2026-12-16 by the user, verification round 33: it showed for
+    a visible to-do, not for an internal one, and only with something
+    newer on the page)"""
+
+    def completed(self, user):
+        self.client.force_login(user)
+        return activity(page_text(self.client.get("/feed/?action=completed")))
+
+    def test_reopened_within_the_hour(self):
+        for todo in [self.todo, self.secret]:
+            at(NOW - dt.timedelta(minutes=30), ops.complete, todo, actor=self.ada)
+            at(NOW - dt.timedelta(minutes=20), ops.reopen, todo, actor=self.ada)
+        self.assertNotIn("completed", self.completed(self.ada))
+        # Something newer on the page changes nothing
+        other = ops.create_todo(todolist=self.shared, title="Other", creator=self.bob)
+        ops.complete(other, actor=self.bob)
+        text = self.completed(self.ada)
+        self.assertIn("Bob completed Other", text)
+        self.assertNotIn("Ada completed", text)
+        self.assertNotIn("Ada completed", self.completed(self.cleo))
+
+    def test_reopened_by_somebody_else_shows(self):
+        at(NOW - dt.timedelta(minutes=30), ops.complete, self.todo, actor=self.ada)
+        at(NOW - dt.timedelta(minutes=20), ops.reopen, self.todo, actor=self.bob)
+        self.assertIn("Ada completed Open point", self.completed(self.ada))
+
+    def test_reopened_after_more_than_an_hour_shows(self):
+        at(NOW - dt.timedelta(minutes=90), ops.complete, self.todo, actor=self.ada)
+        at(NOW - dt.timedelta(minutes=20), ops.reopen, self.todo, actor=self.ada)
+        self.assertIn("Ada completed Open point", self.completed(self.ada))
+
+    def test_along_a_chain(self):
+        # Completed, reopened, completed and reopened, each within the hour
+        # of the one before: back where it started
+        for minutes, change in [(150, ops.complete), (100, ops.reopen)]:
+            at(NOW - dt.timedelta(minutes=minutes), change, self.todo, actor=self.ada)
+        for minutes, change in [(50, ops.complete), (0, ops.reopen)]:
+            at(NOW - dt.timedelta(minutes=minutes), change, self.todo, actor=self.ada)
+        self.assertNotIn("completed", self.completed(self.ada))

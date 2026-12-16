@@ -145,30 +145,21 @@ NET_TOGGLES = {
 }
 
 
-def _unseen(event):
-    """An event left out (one of ``others``) which the viewer doesn't get
-    because it happened out of clients' sight: for a client, the same
-    person's moves and switches through what they don't see, still part of
-    that person's run (verification round 31: a move into an internal list
-    and back showed the client "moved … to Shared", staff nothing). Staff
-    get those, so for them it's one beyond the page."""
-    return getattr(event, "is_client_visible", True) is False
-
-
 def _runs(pairs, together):
     """Each person's consecutive events of an item (``_in_order()``'s
-    pairs): ``{item ID: [run, …]}``, a run oldest first. Another person's
-    event left out breaks a run up; the same person's left out ones the
-    viewer doesn't get (``_unseen()``) are part of it."""
+    pairs): ``{item ID: [run, …]}``, a run oldest first. Those left out
+    (``others``) count as the viewer's: another person's breaks a run up,
+    the same person's are part of it, whether the viewer doesn't get them
+    because they happened out of clients' sight (verification round 31: a
+    move into an internal list and back showed the client "moved … to
+    Shared", staff nothing), because a filter leaves them out (decided
+    2026-12-16 by the user, verification round 33: under the action filter
+    a completion reopened within the hour showed) or because they're on
+    another page."""
     runs = {}
-    for event, other in pairs:
+    for event, _other in pairs:
         item_runs = runs.setdefault(event.item_id, [])
-        last = item_runs[-1][-1] if item_runs and item_runs[-1] else None
-        if other and not _unseen(event):
-            # Another person's event left out ends the run before it
-            if last is not None and who(last) != who(event):
-                item_runs.append([])
-            continue
+        last = item_runs[-1][-1] if item_runs else None
         if last is not None and who(last) == who(event) and together(last, event):
             item_runs[-1].append(event)
         else:

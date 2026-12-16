@@ -447,7 +447,14 @@ Decisions (2026-11-20 unless dated):
   midnight; found 2026-12-16 in verification round 33: a client saw
   "moved … to Shared" after moves through two internal lists begun more
   than an hour before, staff nothing), so a
-  client never sees one staff see cancelled out; a page's edge doesn't
+  client never sees one staff see cancelled out. So are the same
+  person's a filter leaves out, or another page shows (decided
+  2026-12-16 by the user, verification round 33: filtered by
+  "completed", a completion reopened within the hour showed for a
+  visible to-do, not for an internal one, and only with something newer
+  on the page): `_others()` reads up to an hour after the page's newest
+  too, on along a run, and `timeline._runs()` takes every event left out
+  as its person's. A page's edge doesn't
   split them either, `feed._edge()` linking a person's moves and
   switches of an item through those the viewer doesn't get (found
   2026-12-14, verification round 32: "moved … to Shared" on one page,
