@@ -337,8 +337,12 @@ From the events (`biwak/activity/`, `notifications.md`);
   pages. While it loads, "Older" shows a small turning ring before its
   label (`aria-busy`, CSS only; still under reduced motion; decided
   2026-12-14 by the user). Activated, the focus goes to the first new
-  entry; a failed fetch leaves "Older" (activated: it opens the page),
-  a redirect too: signed out (or sent to set up a second factor) between
+  entry; activated while scrolling's fetch of the same page runs, it
+  applies when that ends; an activated page coming back empty puts it on
+  the new "Older" or else the last entry (found 2026-12-16 in
+  verification round 33: nothing happened, the focus was lost); a
+  failed fetch leaves "Older" (activated: it opens the page), a redirect
+  too: signed out (or sent to set up a second factor) between
   two pages, the sign-in page isn't appended (`response.redirected`, as
   `live.js`; found 2026-12-16 in verification round 33).
   A filter refused on an appended page (the filtered person or team

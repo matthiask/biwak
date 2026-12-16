@@ -13,6 +13,9 @@
 const AHEAD = "600px"
 
 let loading = false
+// "Older" activated (a click, Enter), also while a scroll's fetch of its
+// page runs: applied when that ends
+let activated = false
 // The pages appended, in order: their address and first entry
 const pages = []
 // The address the page was opened at, and the one shown now
@@ -52,8 +55,22 @@ function append(more, fragment) {
   more.replaceWith(fragment)
 }
 
+// The focus after an activated page: its first entry, or, without one
+// (trashed meanwhile), the next "Older" or the last entry
+function focusAfter(next) {
+  const target =
+    next ??
+    document.querySelector("[data-feed-pages] [data-feed-older]") ??
+    [...document.querySelectorAll("[data-feed-pages] [data-kb-open]")].at(-1)
+  target?.focus()
+}
+
 async function load(link, { focus = false } = {}) {
-  if (loading || !link.isConnected) return
+  if (!link.isConnected) return
+  // Activated while its page loads: not lost (found 2026-12-16 in
+  // verification round 33)
+  if (focus) activated = true
+  if (loading) return
   loading = true
   link.setAttribute("aria-busy", "true")
   const url = link.href
@@ -75,15 +92,16 @@ async function load(link, { focus = false } = {}) {
     const entry = fragment.querySelector("[data-feed-entries] > *")
     if (entry) pages.push({ url, entry })
     append(link.closest("[data-feed-more]"), fragment)
-    if (focus) next?.focus()
+    if (activated) focusAfter(next)
   } catch {
     link.removeAttribute("aria-busy")
     // Offline, refused or signed out: activated, it's the page (the form's
     // error, the sign-in); scrolled to, the link stays for that
-    if (focus) window.location.assign(url)
+    if (activated) window.location.assign(url)
     return
   } finally {
     loading = false
+    activated = false
   }
   watch()
 }

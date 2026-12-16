@@ -229,3 +229,45 @@ class FeedScrollTest(E2ETestCase):
         expect(page.get_by_role("link", name="Newest")).to_be_visible()
         expect(entries.first).to_be_in_viewport()
         self.assertEqual(self.errors, [])
+
+    def test_activated_while_its_page_loads(self):
+        """ "Older" activated while scrolling's fetch of its page runs: the
+        activation applies when it ends, the focus on the first new entry
+        (found 2026-12-16 in verification round 33: nothing, the focus
+        lost)"""
+        page = self.page
+        held = self.hold_pages(page)
+        self.goto(page, "/feed/")
+        entries = page.locator(".wb-feed-entry")
+        older = page.locator("[data-feed-older]")
+        older.scroll_into_view_if_needed()
+        self.wait_for(page, held)
+        expect(older).to_have_attribute("aria-busy", "true")
+        older.focus()
+        page.keyboard.press("Enter")
+        held[0].continue_()
+        page.unroute_all()
+        expect(entries).to_have_count(2 * feed.PAGE_SIZE)
+        expect(entries.nth(feed.PAGE_SIZE).locator("[data-kb-open]")).to_be_focused()
+        # One request, the scroll's
+        self.assertEqual(len(held), 1)
+        self.assertEqual(self.errors, [])
+
+    def test_an_activated_empty_page_keeps_the_focus(self):
+        """An activated page coming back empty (everything below trashed
+        meanwhile): the focus on the last entry, not lost with "Older"
+        (found 2026-12-16 in verification round 33)"""
+        page = self.page
+        held = self.hold_pages(page)
+        self.goto(page, "/feed/")
+        entries = page.locator(".wb-feed-entry")
+        older = page.locator("[data-feed-older]")
+        older.click()
+        self.wait_for(page, held)
+        Event.objects.all().delete()
+        held[0].continue_()
+        page.unroute_all()
+        expect(older).to_have_count(0)
+        expect(entries).to_have_count(feed.PAGE_SIZE)
+        expect(entries.last.locator("[data-kb-open]")).to_be_focused()
+        self.assertEqual(self.errors, [])
