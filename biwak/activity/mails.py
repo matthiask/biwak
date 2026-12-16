@@ -1149,7 +1149,8 @@ def _groups(notifications):
     per person and item, or one person's files uploaded into one folder
     (specs/files.md) chained as the lantern does (``lantern.chain()``);
     ``{(user ID, ("item" or "batch", key)): {"pks", "newest", "oldest",
-    "more"}}``, ``oldest`` the earliest ``waiting_since``"""
+    "more", "created"}}``, ``oldest`` the earliest ``waiting_since``,
+    ``created`` when its newest item was created"""
     from biwak.activity.lantern import chain, todo_batch
 
     groups = {}
@@ -1167,6 +1168,7 @@ def _groups(notifications):
         to_id,
         created_at,
         waiting_since,
+        item_created_at,
     ) in notifications.order_by("created_at", "pk").values_list(
         "pk",
         "user",
@@ -1180,6 +1182,7 @@ def _groups(notifications):
         "event__data__to_id",
         "created_at",
         "waiting_since",
+        "event__item__created_at",
     ):
         todos = todo_batch(action, actor, to_id) if batch else None
         if todos or (batch and action == Action.CREATED):
@@ -1196,10 +1199,12 @@ def _groups(notifications):
                 "newest": (created_at, pk),
                 "oldest": waiting_since,
                 "more": False,
+                "created": item_created_at,
             },
         )
         group["pks"].append(pk)
         group["oldest"] = min(group["oldest"], waiting_since)
+        group["created"] = max(group["created"], item_created_at)
         if (created_at, pk) >= group["newest"]:
             group["newest"], group["more"] = (created_at, pk), bool(more)
     return groups
@@ -1208,12 +1213,19 @@ def _groups(notifications):
 def due(group, now):
     """Whether the mail (or push) of a group (``_groups()``) goes now: the
     newest change is ``MERGE_AFTER`` old, or the oldest waiting one
-    ``WAIT_AT_MOST`` (a busy thread); a batch of files still going up
-    waits up to ``BATCH_WAIT`` after its newest file"""
+    ``WAIT_AT_MOST`` (a busy thread) and no item of it within its
+    creation's minute (``feed.WITH_CREATION``: somebody taken off in it
+    is forgotten then; found 2026-12-16 in verification round 33, a chain
+    of "Assign…" batches mailed a to-do created seconds before); a batch
+    of files still going up waits up to ``BATCH_WAIT`` after its newest
+    file"""
     if uploading(group, now):
         return False
     newest = group["newest"][0]
-    return newest <= now - MERGE_AFTER or group["oldest"] <= now - WAIT_AT_MOST
+    return newest <= now - MERGE_AFTER or (
+        group["oldest"] <= now - WAIT_AT_MOST
+        and group["created"] <= now - feed.WITH_CREATION
+    )
 
 
 def uploading(group, now):

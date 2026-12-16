@@ -755,7 +755,11 @@ large).
   waiting change** (`WAIT_AT_MOST`, `Notification.waiting_since`, which
   a merged edit doesn't move forward and being read starts again;
   `mails.due()`; decided 2026-11-28 by the user, verification round 2:
-  it waited without an upper bound). Pushes go by the same rule. **A batch of
+  it waited without an upper bound), unless an item of it is within its
+  creation's minute (`feed.WITH_CREATION`): then it waits until that has
+  passed, so somebody taken off in it is forgotten first (found
+  2026-12-16 in verification round 33: a chain of "Assign…" batches due
+  that way mailed a to-do created seconds before). Pushes go by the same rule. **A batch of
   uploaded files is one mail** (`batch_mail()`, `mails/batch.*`,
   `files.md`), whose unsubscribe link is the settings page (there's no
   one item); one person's uploads into one folder (or the top level)
