@@ -6171,3 +6171,9 @@ as the reader mentioned, in the activity filtered by "assigned" as on
 Home. Open: after an Undo of trashing, should the lantern and mails
 still say "Ada restored it from the trash."? `latest()`'s comment still
 names `timeline._unseen()` (left alone for the branch working on it).
+
+**Decided afterwards** (2026-12-16, the user, from what came up while
+building): the lantern and mails don't tell "restored it from the
+trash" when the same person trashed it within the hour before, as the
+feed nets them out; a filter refused on the activity's page shows a
+short error text by its field, not only `aria-invalid`.
