@@ -813,8 +813,10 @@ large).
   "Assign…" with "Instead of") and the assignment replacing them in it
   don't tell them either, unless they mention them: no lantern entry,
   mail or push (`notify.keep_out()`, `replaced` on those events, which
-  `operations.bring_back()` clears like `unmentioned`; decided
-  2026-12-14 by the user, verification round 32: subscribed only by the
+  `operations.bring_back()` clears like `unmentioned`, and only it, so
+  a later edit merged into one doesn't tell them though they hold the
+  subscription, decided 2026-12-16 by the user, verification round 33;
+  the rest decided 2026-12-14 by the user, verification round 32: subscribed only by the
   assignment taken back, they got "Ada assigned Dan."). What only the
   assignment's subscription told them meanwhile (a comment, an edit,
   another assignment) goes too, unless seen: not what an event tells

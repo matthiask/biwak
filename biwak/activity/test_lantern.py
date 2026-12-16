@@ -2240,6 +2240,40 @@ class CreatedAndAssignedTest(LanternTestCase):
         )
         self.assertEqual(self.bob_told(todo), [])
 
+    def test_replaced_until_brought_back(self):
+        """``replaced`` stays on a merged edit until ``bring_back()``, as
+        ``unmentioned`` does: a later edit by Ada merged into it doesn't
+        tell Bob, who holds the subscription; assigned again, it does
+        (decided 2026-12-16 by the user, verification round 33)"""
+        dan = person("Dan")
+        todo = self.act(
+            lambda: ops.create_todo(
+                todolist=self.shared,
+                title="New",
+                creator=self.ada,
+                assignees=[self.bob],
+            )
+        )
+        self.act(
+            lambda: ops.update_todo(
+                todo, actor=self.ada, title="Newer", assignees=[dan]
+            )
+        )
+        edit = Event.objects.get(item=todo, action=Action.EDITED)
+        with time_machine.travel(timezone.now() + dt.timedelta(minutes=3)):
+            self.act(lambda: ops.update_todo(todo, actor=self.ada, title="Newest"))
+            edit.refresh_from_db()
+            self.assertEqual(edit.data["replaced"], [self.bob.pk])
+            self.assertEqual(self.bob_told(todo), [])
+            self.act(lambda: ops.assign(todo, [self.bob], actor=self.ada))
+            edit.refresh_from_db()
+            self.assertNotIn("replaced", edit.data)
+            self.act(lambda: ops.update_todo(todo, actor=self.ada, title="Last"))
+        self.assertEqual(
+            Event.objects.filter(item=todo, action=Action.EDITED).count(), 1
+        )
+        self.assertEqual(self.bob_told(todo), [Action.ASSIGNED, Action.EDITED])
+
     def test_read_then_assigned_and_mentioned_again(self):
         """Assigned and mentioned at the creation, taken off within the
         minute, read, the mention edited out; twenty minutes later an edit
