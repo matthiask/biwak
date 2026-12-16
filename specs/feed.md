@@ -108,14 +108,20 @@ From the events (`biwak/activity/`, `notifications.md`);
   source project the first move to another project's: moved to another
   project and on into a column or list there within the hour reads "Ada
   moved Open point from Website to Doing", also when `moved_back()`
-  hides the move to the other project, `timeline.moved_from()`; each
+  hides the move to the other project, `timeline.run_spans()`; each
   named only where the viewer may see it, so a client never reads more
   than staff; decided 2026-12-14 by the user, verification round 31: it
   read "from Website", the column lost; out and back into another list
   of the same project within the hour reads as the move within it, "Ada
-  moved Open point to Plans", `moved_from` None, decided 2026-12-14 by
-  the user, verification round 32: it read "from Website to Website"),
-  assignments, removals and shares everybody
+  moved Open point to Plans", decided 2026-12-14 by
+  the user, verification round 32: it read "from Website to Website");
+  across two runs of `moved_back()` (another person's move between them
+  left out: filtered by the person, a client who doesn't see it) from
+  where the first began to where the last ended, the move within it when
+  that's the same project (`timeline.run_spans()`; found 2026-12-16 in
+  verification round 33: "Ada moved Open point from Website to Website",
+  and a round trip followed by a move to a third project read without a
+  project); assignments, removals and shares everybody
   once, oldest first ("Pack – assigned to Bob, Dan", "taken on" only
   where its actor alone is assigned; merged removals of assignees
   "Ada removed people from 2 to-dos", decided 2026-12-14 by the user,

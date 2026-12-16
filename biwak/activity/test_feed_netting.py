@@ -9,6 +9,7 @@ from biwak.activity.models import Event
 from biwak.activity.test_feed import NOW, FeedBase, page_text
 from biwak.bookmarks.operations import add_bookmark
 from biwak.items import operations as ops
+from biwak.test_utils import project
 
 
 def at(when, change, *args, **kwargs):
@@ -104,3 +105,79 @@ class ActionFilterTest(FeedBase):
         for minutes, change in [(50, ops.complete), (0, ops.reopen)]:
             at(NOW - dt.timedelta(minutes=minutes), change, self.todo, actor=self.ada)
         self.assertNotIn("completed", self.completed(self.ada))
+
+
+@time_machine.travel(NOW, tick=False)
+class MovesOfTwoRunsTest(FeedBase):
+    """A person's moves of a to-do another person's move breaks up, one row
+    where that move is left out (filtered by the person, a client): from
+    where the first began to where the last ended (found 2026-12-16 in
+    verification round 33: "Ada moved Open point from Website to
+    Website")"""
+
+    def setUp(self):
+        super().setUp()
+        self.shop = project("Shop", members=[self.ada, self.bob, self.cleo])
+        self.inbox = ops.create_list(
+            project=self.shop, title="Inbox", creator=self.ada, visible=True
+        )
+        self.later = ops.create_list(project=self.shop, title="Later", creator=self.ada)
+        Event.objects.all().delete()
+
+    def move(self, minutes, actor, todolist):
+        at(
+            NOW - dt.timedelta(minutes=minutes),
+            ops.move_todos_to,
+            [self.todo],
+            todolist=todolist,
+            actor=actor,
+        )
+
+    def text(self, user, url):
+        self.client.force_login(user)
+        return activity(page_text(self.client.get(url)))
+
+    def test_there_and_back_with_somebody_elses_move_between(self):
+        self.move(30, self.ada, self.inbox)
+        self.move(20, self.bob, self.later)
+        self.move(10, self.ada, self.shared)
+        whole = self.text(self.ada, "/feed/")
+        self.assertEqual(whole.count("moved Open point"), 3)
+        # Back in Website: the move within it
+        for user, url in [
+            (self.ada, f"/feed/?person={self.ada.pk}&kind=todo"),
+            (self.cleo, "/feed/"),
+        ]:
+            with self.subTest(user=user, url=url):
+                text = self.text(user, url)
+                self.assertEqual(text.count("moved Open point"), 1)
+                self.assertIn("Ada moved Open point to Shared", text)
+                self.assertNotIn("Website to Website", text)
+
+    def test_back_then_on_to_a_third_project(self):
+        plans = ops.create_list(
+            project=self.project, title="Plans", creator=self.ada, visible=True
+        )
+        third = project("Third", members=[self.ada, self.cleo])
+        backlog = ops.create_list(
+            project=third, title="Backlog", creator=self.ada, visible=True
+        )
+        Event.objects.all().delete()
+        self.move(40, self.ada, self.inbox)
+        self.move(35, self.ada, plans)
+        at(
+            NOW - dt.timedelta(minutes=30),
+            ops.move_todo,
+            self.todo,
+            todolist=self.internal,
+            actor=self.bob,
+        )
+        self.move(20, self.ada, backlog)
+        for user, url in [
+            (self.ada, f"/feed/?person={self.ada.pk}"),
+            (self.cleo, "/feed/"),
+        ]:
+            with self.subTest(user=user, url=url):
+                text = self.text(user, url)
+                self.assertEqual(text.count("moved Open point"), 1)
+                self.assertIn("Ada moved Open point from Website to Third", text)

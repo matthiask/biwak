@@ -299,32 +299,31 @@ def moved_back(events, *, together=_always, others=(), anybody=False):
     return result
 
 
-def moved_from(events, *, together=_always, others=()):
-    """``{ID: event}``: the moves shown of each run of ``moved_back()``
-    whose first move to another project it hides, and that move, whose
-    source project their line keeps ("moved Open point from Website to
-    Later", decided 2026-12-14 by the user, verification round 31). A run
-    back in the project it started in is a move within it: its moves to
-    another project shown map to None, their line without the projects
-    ("moved Open point to Plans", decided 2026-12-14 by the user,
-    verification round 32: it read "from Website to Website")."""
+def run_spans(events, *, together=_always, others=()):
+    """``{ID: (start, end, first)}``: for the moves of each run of
+    ``moved_back()`` with a move to another project, the project the run
+    started in and the one it ended in, and its first move to another
+    project, also one ``moved_back()`` hides, whose source project the
+    line keeps ("moved Open point from Website to Later", decided
+    2026-12-14 by the user, verification round 31). A run back in the
+    project it started in is a move within it, its line without the
+    projects ("moved Open point to Plans", decided 2026-12-14 by the user,
+    verification round 32: it read "from Website to Website");
+    ``feed.final_state()`` puts runs one after another (found 2026-12-16
+    in verification round 33)."""
     result = {}
     for item_runs in _move_runs(
         events, together=together, others=others, anybody=False
     ).values():
         for run in filter(None, item_runs):
             across = [m[0] for m in run if "from_project_id" in m[0].data]
-            hidden = _net_moves(run)
-            if across and across[-1].data.get("to_project_id") == across[0].data.get(
-                "from_project_id"
-            ):
-                result |= dict.fromkeys(
-                    (move.pk for move in across if move.pk not in hidden), None
+            if across:
+                span = (
+                    across[0].data["from_project_id"],
+                    across[-1].data.get("to_project_id"),
+                    across[0],
                 )
-            elif across and across[0].pk in hidden:
-                for move in run:
-                    if move[0].pk not in hidden:
-                        result[move[0].pk] = across[0]
+                result |= dict.fromkeys((move[0].pk for move in run), span)
     return result
 
 

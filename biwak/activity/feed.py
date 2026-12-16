@@ -837,16 +837,16 @@ def final_state(events):
     """One event saying what the ``events`` (of one item in one entry,
     newest first) did together (decided 2026-12-14 by the user): the newest,
     a move's target the last one's and its source project the first move
-    to another project's, also one ``moved_back()`` hid (``moved_from``),
-    none for moves back into the project they started from (``moved_from``
-    None: a move within it);
+    to another project's, also one ``moved_back()`` hid (``run_span``),
+    none for moves back into the project they started from (a move within
+    it), also across runs (found 2026-12-16 in verification round 33);
     assignments, removals and shares naming everybody once, oldest first;
     a check-in's people asked from before the first change to after the
     last; to-dos added summed up. A copy where it differs from the newest,
     with what ``attach()`` added for the viewer, so it says nothing the
     events wouldn't."""
     latest = events[0]
-    if len(events) == 1 and not hasattr(latest, "moved_from"):
+    if len(events) == 1 and not getattr(latest, "run_span", None):
         return latest
     oldest = events[-1]
     row = copy.copy(latest)
@@ -872,29 +872,33 @@ def final_state(events):
         row.assignee_names = list(row.assignee_links.values())
         row.is_self_assigned = took_it_on(row)
         row.is_self_removal = is_self_removal(row)
-    elif latest.action == Action.MOVED and any(
-        getattr(event, "moved_from", False) is None for event in events
+    elif latest.action == Action.MOVED and (
+        spans := [e.run_span for e in reversed(events) if getattr(e, "run_span", None)]
     ):
-        # Out to another project and back into another list of this one
-        # within the hour: the move within it (decided 2026-12-14 by the
-        # user, verification round 32: "from Website to Website")
-        for key in ("from_project", "from_project_id", "to_project", "to_project_id"):
-            row.data.pop(key, None)
-        row.source_project = row.target_project = ""
-    elif latest.action == Action.MOVED:
-        # From the first move to another project, also one ``moved_back()``
-        # hid (``timeline.moved_from()``), the target the last move's
-        # (decided 2026-12-14 by the user, verification round 31: "moved
-        # Open point from Website", the column it went on into lost)
-        across = [
-            move
-            for event in reversed(events)
-            for move in (getattr(event, "moved_from", None), event)
-            if move is not None and "from_project_id" in move.data
-        ]
-        row.source_project = getattr(across[0], "source_project", "") if across else ""
-        if across:
-            row.data["from_project_id"] = across[0].data["from_project_id"]
+        # Runs to another project one after another (found 2026-12-16 in
+        # verification round 33: two runs, another person's move between
+        # them left out, read "from Website to Website"): from where the
+        # first began to where the last ended
+        start, first = spans[0][0], spans[0][2]
+        if start == spans[-1][1]:
+            # Back in the project it started in: the move within it
+            # (decided 2026-12-14 by the user, verification round 32:
+            # "from Website to Website")
+            for key in (
+                "from_project",
+                "from_project_id",
+                "to_project",
+                "to_project_id",
+            ):
+                row.data.pop(key, None)
+            row.source_project = row.target_project = ""
+        else:
+            # From the first move to another project, also one
+            # ``moved_back()`` hid, the target the last move's (decided
+            # 2026-12-14 by the user, verification round 31: "moved Open
+            # point from Website", the column it went on into lost)
+            row.source_project = getattr(first, "source_project", "")
+            row.data["from_project_id"] = start
     elif latest.action == Action.EDITED:
         if all("people_was" in event.data for event in events):
             row.data["people_was"] = oldest.data["people_was"]
@@ -1506,28 +1510,25 @@ def netted(events, *, others=None):
     """``events`` (newest first) as ``merge()`` takes them before joining:
     without the completing, reopening and moves a later one cancels out
     (``timeline.cancelled()``, ``moved_back()``), the moves shown carrying
-    the move to another project they hid (``moved_from``), without the
+    where their run to another project began and ended (``run_span``,
+    ``timeline.run_spans()``), without the
     projects' lines of round trips (``without_round_trips()``). Also the
     project page's latest events (found 2026-12-14 in verification rounds
     31 and 32: they showed every one, the line "moved 1 to-do to Inbox in
     Shop" after it came back, and no "from Website"). ``others`` from
     ``_others()`` unless given, a query where there are any."""
-    from biwak.activity.timeline import cancelled, moved_back, moved_from
+    from biwak.activity.timeline import cancelled, moved_back, run_spans
 
     if others is None:
         others = _others(events)
     hidden = cancelled(events, together=_together, others=others) | moved_back(
         events, together=_together, others=others
     )
-    carried = moved_from(events, together=_together, others=others)
+    spans = run_spans(events, together=_together, others=others)
     for event in events:
-        # Every key, ``None`` too (back in the project it started in):
-        # ``final_state()`` asks whether there is one; none left over from
-        # an earlier netting of fewer events (``latest()``)
-        if event.pk in carried:
-            event.moved_from = carried[event.pk]
-        elif hasattr(event, "moved_from"):
-            del event.moved_from
+        # None where there's none: none left over from an earlier netting
+        # of fewer events (``latest()``)
+        event.run_span = spans.get(event.pk)
     return without_round_trips([event for event in events if event.pk not in hidden])
 
 
