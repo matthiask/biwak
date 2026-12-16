@@ -346,11 +346,18 @@ From the events (`biwak/activity/`, `notifications.md`);
   not everybody's entries under the filtered ones: "Older" stays and,
   activated, opens the page with the form's error (decided 2026-12-16 by
   the user, verification round 33; the page alone ignores invalid
-  filters, as before). The address becomes the
-  appended page's (`history.replaceState`), the filters in it as in the
-  cursor's URL, so reloading and Back land on that page, at its top
-  (`history.scrollRestoration = "manual"` once something was appended:
-  the browser's position on the longer page would land below it). A page
+  filters, as before). The address follows the page whose entries are
+  in view (`history.replaceState`): an appended page's once its first
+  entry reaches the top of the window, the earlier page's again when
+  scrolling up past it, only as the reader scrolls (decided 2026-12-16 by
+  the user, verification round 33: it followed the page fetched, 600 px
+  ahead, so a short first page changed it before any scrolling, and
+  reloading or Back after opening an entry near a page's end skipped
+  what was read). The filters are in it as in the cursor's URL, so
+  reloading and Back land on that page, at its top
+  (`history.scrollRestoration = "manual"` at an appended page's address:
+  the browser's position on the longer page would land below it; back at
+  the address the page was opened at, the browser's way again). A page
   opened at `?before=` offers a quiet "Newest" at its top, the same
   filters without the cursor (there was no way back but the navigation).
   Only the activity and a project's activity page this way; Home, a

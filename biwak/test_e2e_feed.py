@@ -61,7 +61,7 @@ class FeedScrollTest(E2ETestCase):
         expect(entries).to_have_count(EVENTS)
         expect(page.locator(".wb-feed-day-heading")).to_have_count(1)
         expect(page.locator("[data-feed-day]")).to_have_count(1)
-        # The address is the last page's
+        # The address is the page's in view, further down
         expect(page).to_have_url(re.compile(r"/feed/\?before="))
         self.assertEqual(self.errors, [])
 
@@ -188,4 +188,44 @@ class FeedScrollTest(E2ETestCase):
 
         older.click()
         expect(page).to_have_url(re.compile(r"/accounts/login/"))
+        self.assertEqual(self.errors, [])
+
+    def test_the_address_follows_the_page_in_view(self):
+        """The address is the page's whose entries are in view: an appended
+        page's once its first entry reaches the top, the earlier one's
+        again above it, never before the reader scrolls (decided
+        2026-12-16 by the user, verification round 33)"""
+        # On top, a page of Ada's edits in one line, two hours after the
+        # others: the next page comes in at once, without scrolling
+        plan = Item.objects.get(title="Plan")
+        newest = Event.objects.latest("created_at").created_at
+        for n in range(feed.PAGE_SIZE):
+            event = record(
+                actor=self.ada, action=Action.EDITED, project=self.project, item=plan
+            )
+            Event.objects.filter(pk=event.pk).update(
+                created_at=newest + dt.timedelta(hours=2, minutes=n)
+            )
+        page = self.page
+        self.goto(page, "/feed/")
+        entries = page.locator(".wb-feed-entry")
+        start = entries.nth(1)
+        expect(start).to_be_attached()
+        self.assertTrue(page.url.endswith("/feed/"), page.url)
+
+        # The appended page's first entry at the top: its address
+        to_top = "(el, by) => window.scrollBy(0, el.getBoundingClientRect().top + by)"
+        start.evaluate(to_top, 1)
+        expect(page).to_have_url(re.compile(r"/feed/\?before="))
+        second = page.url
+        # Above it again: the first page's
+        start.evaluate(to_top, -20)
+        expect(page).to_have_url(re.compile(r"/feed/$"))
+
+        # Reloaded at the appended page: that page from its top
+        start.evaluate(to_top, 1)
+        expect(page).to_have_url(second)
+        page.reload()
+        expect(page.get_by_role("link", name="Newest")).to_be_visible()
+        expect(entries.first).to_be_in_viewport()
         self.assertEqual(self.errors, [])
