@@ -172,8 +172,9 @@ sofort.
   eine Mail, was passiert ist; „Ich bin zurück“ beendet sie früher.
   Admins tragen jemanden auf der Seite der Person als abwesend ein
   („Abwesenheit eintragen…“), wenn es vergessen ging.
-- Was in den letzten zehn Minuten davor geschah, folgt wie gewohnt,
-  etwa zehn Minuten nach der letzten Änderung.
+- Ein Eintrag, der sich in den letzten zehn Minuten davor geändert hat,
+  folgt als Ganzes, wie gewohnt etwa zehn Minuten nach seiner letzten
+  Änderung.
 - Erwähnungen warten auch. Anmeldecodes, Sicherheitsmails und
   Einladungen gehen sofort hinaus; wer abwesend ist, bekommt keine
   Check-in-Fragen.

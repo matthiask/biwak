@@ -484,6 +484,27 @@ class AwayTest(QuietBase):
         (message,) = self.to_bob()
         self.assertEqual(message.subject, "[Website] Pack")
 
+    def test_back_early_one_items_changes_wait_together(self):
+        """An item with a change of the last ``MERGE_AFTER`` waits as a
+        whole, one mail when its newest change is ``MERGE_AFTER`` old
+        (decided 2026-12-16 by the user, verification round 33: the older
+        change went at once, the newer six minutes later)"""
+        self.comment(f"{MONDAY} 09:00", content="One")
+        self.send(f"{MONDAY} 10:00")
+        self.comment(f"{MONDAY} 10:05", content="Two")
+        self.send(f"{MONDAY} 10:06")
+        self.bob.away_until = None
+        self.bob.save()
+        self.send(f"{MONDAY} 10:07")
+        self.assertEqual(self.to_bob(), [])
+        self.send(f"{MONDAY} 10:14")
+        self.assertEqual(self.to_bob(), [])
+        self.send(f"{MONDAY} 10:15")
+        (message,) = self.to_bob()
+        self.assertEqual(message.subject, "[Website] Order the tent")
+        self.assertIn("One", message.body)
+        self.assertIn("Two", message.body)
+
     def test_back_early_with_digests(self):
         """ "I'm back": what waited for digest people goes with the next
         07:00 digest (decided 2026-11-29 by the user, verification round

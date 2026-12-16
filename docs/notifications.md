@@ -152,8 +152,8 @@ happens.
   mailed meanwhile. The day after, one mail says what happened; "I'm
   back" ends it earlier. Admins set somebody away on their page ("Set
   away…") when they forgot.
-- What happened in the last ten minutes before then follows as usual,
-  about ten minutes after its last change.
+- An item changed in the last ten minutes before then follows as a
+  whole, as usual about ten minutes after its last change.
 - Mentions wait too. Sign-in codes, security mails and invitations go
   out at once; somebody away isn't asked check-in questions.
 

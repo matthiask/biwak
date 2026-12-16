@@ -1315,27 +1315,36 @@ def _send_held(unsent, now):
     files still going up isn't held any more: it waits its usual time
     (``due()``, decided 2026-11-29 by the user, verification: its first
     files went at the working time's start, the rest in a mail of their
-    own). Only what is ``MERGE_AFTER`` old: a change of the last minutes
-    isn't held any more either, it waits as usual (found 2026-12-14 in
-    verification round 32: released at once, a mail went within a to-do's
-    minute, before somebody taken off in it was forgotten)."""
+    own). Only the groups (an item, a batch) whose newest change is
+    ``MERGE_AFTER`` old, what came since its holding included: one with a
+    change of the last minutes isn't held any more, and waits as a whole
+    from now, as a new change does (found 2026-12-14 in verification round
+    32: released at once, a mail went within a to-do's minute, before
+    somebody taken off in it was forgotten; decided 2026-12-16 by the user,
+    verification round 33: releasing only the older changes split one
+    item's into two mails)."""
     count = 0
     by_user = {}
-    still_uploading = []
+    waiting = []
     held = unsent.filter(held_at__isnull=False, user__mail_delivery=MailDelivery.EACH)
-    Notification.objects.filter(
-        pk__in=held.filter(created_at__gt=now - MERGE_AFTER).values("pk"),
-        **MAILABLE,
-    ).update(held_at=None)
-    for (user_id, what), group in _groups(held).items():
-        if uploading(group, now):
-            still_uploading += group["pks"]
+    held_pks = set(held.values_list("pk", flat=True))
+    if not held_pks:
+        return 0
+    their = unsent.filter(
+        user__mail_delivery=MailDelivery.EACH, user__in=held.values("user")
+    )
+    for (user_id, what), group in _groups(their).items():
+        if held_pks.isdisjoint(group["pks"]):
+            # Nothing of it held: it waits as usual (``due()``)
+            continue
+        if uploading(group, now) or group["newest"][0] > now - MERGE_AFTER:
+            waiting += group["pks"]
             continue
         by_user.setdefault(user_id, []).append((what, group))
-    if still_uploading:
-        Notification.objects.filter(pk__in=still_uploading, **MAILABLE).update(
-            held_at=None
-        )
+    if waiting:
+        Notification.objects.filter(
+            pk__in=held_pks.intersection(waiting), **MAILABLE
+        ).update(held_at=None, waiting_since=now)
     users = User.objects.in_bulk(by_user)
     for user_id, groups in by_user.items():
         user = users[user_id]
