@@ -819,9 +819,16 @@ class ByProjectTest(ByDueTestCase):
         self.assertContains(response, "Group by")
         self.assertNotContains(response, 'aria-label="Grouping"')
         self.assertIn("sections", response.context)
-        # An invalid value is an error and shows no to-dos
+        # An unknown grouping is by project, ignored like a parameter
+        # without a field (decided 2026-12-16 by the user, verification
+        # round 33: "Nothing to do." with the error and no reset)
+        self.todo("Write the brief")
         response = self.client.get("/todos/?assignee=anybody&grouping=x")
-        self.assertTrue(response.context["form"].errors)
+        self.assertFalse(response.context["form"].errors)
+        self.assertEqual(response.context["grouping"], "project")
+        self.assertIn("projects", response.context)
+        self.assertContains(response, "Write the brief")
+        self.assertEqual(response.context["reset_url"], "/todos/")
         # The project's page too
         response = self.client.get(f"/projects/{self.project.pk}/todos/")
         self.assertContains(response, 'name="grouping"')

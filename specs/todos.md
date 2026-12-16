@@ -492,7 +492,10 @@ see, `/projects/<pk>/todos/` per project; "To-dos" in the top bar.
     installation's time zone), next week (Monday to Sunday), one section
     per month ("December", "January 2027"), no date
     (`items.due.sections()`; Home uses the same).
-  Completed to-dos are never grouped.
+  Completed to-dos are never grouped. An unknown grouping is by
+  project, ignored like a parameter without a field, not one of the
+  filters' errors (decided 2026-12-16 by the user, verification round
+  33: "Nothing to do." with the error and no reset).
 - **Left out:** trashed to-dos, archived projects and archived lists
   (also in the API and the calendar feed). **A project's own page
   shows them** (decided 2026-11-28 by the user, verification round 2):
