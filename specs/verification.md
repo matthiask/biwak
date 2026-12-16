@@ -6063,3 +6063,38 @@ merge stays as recorded (11); a client's move without the source only
 staff see is accepted (12); an unknown `?grouping=` falls back to
 Project (13); "+N" gets an `aria-label` naming the people (14); the
 scrolled feed's deep address is accepted (15).
+
+Built (2026-12-16, `fix50-notify`): to fix 1 with decision 8, taken
+off within the creation's minute (replaced or not), the unseen
+notifications that only the assignment's subscription brought meanwhile
+go too (`notify._forget_told_meanwhile()`, from
+`forget_taken_off()`): a comment, an edit, another assignment; not what
+an event tells by itself (a mention, an assignment, a warning, a
+reaction, a sharing, a list's watchers), nor for those subscribed no
+later than the creation or mentioned by the to-do at any time (whose
+mention subscribed them too, keeping round 30's "an edit through the
+subscription kept"), so an edit replacing Bob that merges into an
+earlier one leaves him nothing; to fix 2, `told_anyway()` is False for
+those in the event's `replaced`; to fix 3, `forget_mentions()` judges an
+assignment's mention from the assignment's own time
+(`_told_mention_at()`), so one read before a mention made anew stays,
+and `_tell_instead()` reaches only the changes up to the assignments
+whose `taken_off` names the person, never a later edit assigning and
+mentioning them again; decision 9, a test pins that `replaced` stays on
+a merged edit until `bring_back()`; to fix 5, `mails.due()` sends a
+group through `WAIT_AT_MOST` only when none of its items is within its
+creation's minute (`within_creations_minute()`, the items' `created_at`
+from `_groups()`; pushes alike); decision 7, `_send_held()` groups each
+held person's unsent notifications (what came since the holding
+included) and releases a group only when its newest change is
+`MERGE_AFTER` old, a newer one unheld as a whole with `waiting_since`
+set to the release, so it waits its `MERGE_AFTER` (or `WAIT_AT_MOST`
+from the release) instead of going at once through the held time; to
+fix 4, a digest leaves out what's about an item within its creation's
+minute, held after it for the next digest (`_not_too_new()`). Decided on
+the way: decision 8 also for someone simply taken off within the minute,
+not only replaced (round 29's "as if the assignment hadn't been made");
+for digests the creation's minute, not `MERGE_AFTER` (that would hold
+back a day what came in the ten minutes before the working time, and
+broke round 6's batch taken whole at 09:36); a batch still going up at
+the release waits from the release too.
