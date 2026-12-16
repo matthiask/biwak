@@ -6177,3 +6177,22 @@ building): the lantern and mails don't tell "restored it from the
 trash" when the same person trashed it within the hour before, as the
 feed nets them out; a filter refused on the activity's page shows a
 short error text by its field, not only `aria-invalid`.
+
+Built (2026-12-16, `fix51-followups`): the lantern and mails (digests
+and pushes alike, all through `mails._deliverable()`) leave out "Ada
+restored it from the trash." when Ada trashed the item within the hour
+before (`feed.MERGE_WINDOW`): `mails._untold_halves()`, replacing
+`_internal_switches()`, reads in one query the missing halves nobody was
+told of, the trashing before a restoring for everybody and, for
+clients, the switch to internal before a switch back, which
+`timeline.cancelled()` counts as that person's run; restored by someone
+else, or after the hour, it's told (`test_lantern.BackAndForthTest`;
+`test_mails`' restoring of a trashed to-do now restores after the hour,
+an Undo telling nothing); said in the help's "The lantern". A filter
+refused on the activity's page shows "Not a choice here, ignored."
+(German "Hier nicht wählbar, ignoriert.") by its field, every field's
+`invalid_choice`, in the same `invalid-feedback` markup as the to-dos
+page, `aria-invalid` as before (`filters.js` unchanged, it still drops
+the refused filter from what it remembers); said in the help's
+"Activity". Decided on the way: the text's wording, saying the page
+ignores the filter, as it does.
