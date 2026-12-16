@@ -884,6 +884,13 @@ def forget_taken_off(item, removed):
             "user", flat=True
         )
     )
+    # Mentioned by the to-do's events (before this edits them), whose
+    # mentions subscribed them as well
+    ever_mentioned = set(still_in_texts)
+    for data in Event.objects.filter(item=item).values_list("data", flat=True):
+        ever_mentioned |= set(data.get("mentioned", ())) | set(
+            data.get("unmentioned", ())
+        )
     gone = {}
     for event in joined:
         people = set(event.data.get("assignees", ())) & set(removed)
@@ -916,20 +923,64 @@ def forget_taken_off(item, removed):
         # it stays and nothing is told in its place, as a removed
         # mention's (decided 2026-12-14 by the user, verification round 32:
         # a read one went, a new unread "Ada added it." in its place)
-        unmailed = Notification.objects.filter(
-            Q(sent_at=None) | Q(skipped=True) | Q(mail__given_up_at__isnull=False),
-            event=event,
-            user__in=people,
-            read_at=None,
-            marked_unread_at=None,
-        ).exclude(pushed_at__isnull=False, push_skipped=False)
+        unmailed = _unseen_unmailed().filter(event=event, user__in=people)
         deleted = set(unmailed.values_list("user", flat=True))
         unmailed.delete()
         live.lantern_changed(deleted, item=item, visible=event.is_client_visible)
         if event is not creation:
             forgotten |= deleted
+    _forget_told_meanwhile(item, creation, taken - ever_mentioned)
     _tell_instead(item, creation, forgotten)
     return taken
+
+
+def _forget_told_meanwhile(item, creation, people):
+    """``people`` (IDs) taken off within the creation's minute lose the
+    unseen notifications that only the assignment's subscription brought
+    meanwhile (a comment, an edit, another assignment), as if it hadn't
+    been made: not those an event tells them by itself (mentioned,
+    assigned, warned, reacted to, shared with, a list's watchers), nor
+    those of people subscribed no later than the creation
+    (``_told_of_creation()``'s rule) or mentioned by the to-do, whose
+    mention subscribed them too (the caller leaves them out; an edit
+    through the subscription kept, decided 2026-12-14 by the user,
+    verification round 30). Decided 2026-12-16 by the user, verification
+    round 33 (an edit merging into one that told them kept "Ada changed
+    it.")."""
+    people = set(people) - _told_of_creation(item, creation, people)
+    if not people:
+        return
+    deleted = {}
+    for notification in (
+        _unseen_unmailed()
+        .filter(event__item=item, user__in=people)
+        .exclude(event=creation)
+        .select_related("event")
+    ):
+        event = notification.event
+        user_id = notification.user_id
+        told_by_itself = (
+            event.action in {Action.REACTED, Action.SHARED}
+            or moved_in(event)
+            or user_id in event.data.get("mentioned", ())
+            or user_id in event.data.get("assignees", ())
+            or user_id in event.data.get("warned", ())
+        )
+        if not told_by_itself:
+            deleted.setdefault(event.is_client_visible, {})[notification.pk] = user_id
+    for visible, found in deleted.items():
+        Notification.objects.filter(pk__in=found).delete()
+        live.lantern_changed(set(found.values()), item=item, visible=visible)
+
+
+def _unseen_unmailed():
+    """Notifications not mailed (unsent, marked sent without a mail, their
+    mail given up) nor seen (read, marked unread or pushed)"""
+    return Notification.objects.filter(
+        Q(sent_at=None) | Q(skipped=True) | Q(mail__given_up_at__isnull=False),
+        read_at=None,
+        marked_unread_at=None,
+    ).exclude(pushed_at__isnull=False, push_skipped=False)
 
 
 def keep_out(events, people):

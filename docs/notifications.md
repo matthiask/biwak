@@ -78,8 +78,9 @@ latest read ones. The page "All notifications" has the whole list, with
   off again right away isn't named and isn't told about the assignment:
   no lantern entry, mail or push notification about it, only "Ada added
   it (and mentioned you)." when the to-do mentions them. Nor are they
-  told about the change replacing them ("Ada assigned Dan."). What
-  they read already stays.
+  told about the change replacing them ("Ada assigned Dan."), nor about
+  what happened meanwhile that they only heard of as assignees (a
+  comment, an edit). What they read already stays.
 - Bookmarked items with notifications stay in a "Bookmarked" section,
   and rows on Home with unread notifications are marked.
 - Settings has an option for a dot on the browser tab's icon.

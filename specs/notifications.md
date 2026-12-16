@@ -801,7 +801,15 @@ large).
   mail or push (`notify.keep_out()`, `replaced` on those events, which
   `operations.bring_back()` clears like `unmentioned`; decided
   2026-12-14 by the user, verification round 32: subscribed only by the
-  assignment taken back, they got "Ada assigned Dan."). Told of the creation
+  assignment taken back, they got "Ada assigned Dan."). What only the
+  assignment's subscription told them meanwhile (a comment, an edit,
+  another assignment) goes too, unless seen: not what an event tells
+  them by itself (a mention, an assignment), nor for those subscribed
+  no later than the creation or mentioned by the to-do, whose mention
+  subscribed them too (`notify._forget_told_meanwhile()`, decided
+  2026-12-16 by the user, verification round 33; found the same day:
+  an edit replacing them merged into an earlier one that had told
+  them, and "Ada changed it." stayed). Told of the creation
   otherwise: mentioned by it, or subscribed to the to-do no later than
   its creation (its list's watchers are subscribed before its event, a
   repeating one's next to-do copies the subscribers before assigning),
