@@ -6063,3 +6063,36 @@ merge stays as recorded (11); a client's move without the source only
 staff see is accepted (12); an unknown `?grouping=` falls back to
 Project (13); "+N" gets an `aria-label` naming the people (14); the
 scrolled feed's deep address is accepted (15).
+
+Built (2026-12-16, `fix50-feed`): to fix 6, `feed._others()` reads on
+along a run beyond its first hour (`_run_reach()`: per item and kind of
+change, the moves or a group of `NET_TOGGLES`, the oldest and newest
+known event in a run with one of the page's, a query per further hour,
+never across midnight), so a client's move through internal lists begun
+earlier nets out as staff's, on the project page and Home too; to fix 7
+with decision 5, `_others()` reads up to an hour after the page's newest
+too, and `timeline._runs()` takes every event left out as its person's
+(`timeline._unseen()` is gone): those out of clients' sight as before,
+those a filter leaves out, those on another page (so both pages of a
+pair a page's edge had to split agree), and `_edge()` links through all
+of them; to fix 8, `final_state()` puts runs one after another
+(`timeline.run_spans()`, replacing `moved_from()`: each run's first and
+last project and its first move to another project), from where the
+first began to where the last ended, the move within it when that's the
+same project; the person filter keeps its one entry (decided 2026-12-14
+by the user), so entries aren't split by run; decision 3, a move of an
+item at the top of a project is a "list" move between `("project", ID)`s
+in `timeline._move_kind()`, for every kind that moves there (files and
+check-in questions too), and `without_round_trips()` matches such a
+line to its item's move by kind (`feed._of_trace()`); decision 4, a
+"trash" group in `NET_TOGGLES`, `TRASHED` and `RESTORED` in
+`NET_CHANGES`; `mails.NETTED` takes them too, but trashing tells nobody,
+so the lantern and mails still tell a restoring the feed nets out with
+its trashing (unchanged, open: below); decision 6,
+`attach()` marks an assignment with nobody left `left_out` unless it
+mentions the reader, and `merge()` leaves it out after joining, the
+action filter and merged lines alike; "a mention brings them in" read
+as the reader mentioned, in the activity filtered by "assigned" as on
+Home. Open: after an Undo of trashing, should the lantern and mails
+still say "Ada restored it from the trash."? `latest()`'s comment still
+names `timeline._unseen()` (left alone for the branch working on it).
