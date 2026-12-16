@@ -6042,3 +6042,24 @@ midnight; appended entries not announced to screen readers.
     `title` on hover only)? Recommended: yes.
 15. The scrolled feed's address shared or bookmarked is a deep page
     (`?before=…`), "Newest" leading back: accepted? Recommended: yes.
+
+**Decided** (2026-12-16, the user): all as recommended: the scrolled
+feed's address follows the page in view, never before the reader
+scrolls (1); a refused filter on an appended page is refused, "Older"
+opening the page with the form's error (2); lists, messages, docs and
+folders moved to another project and back within the hour net out like
+to-dos (3); trashed and restored within the hour net out in the feed
+(4); a completion the same person reopened within the hour shows
+nothing under the action filter, whatever the visibility (5);
+assignments with everybody taken off within the minute left out under
+`?action=assigned` and not counted in merged lines, unless a mention
+brings them in (6); released from quiet hours, whole groups whose newest
+change is `MERGE_AFTER` old, a group with a newer change waiting as a
+whole (7); replaced within the creation's minute, what only the
+assignment's subscription told meanwhile goes too, unseen (8);
+`replaced` stays until `bring_back()` (9); Home keeps an assignment
+taken back later, said in `dashboard.md` (10); history after a project
+merge stays as recorded (11); a client's move without the source only
+staff see is accepted (12); an unknown `?grouping=` falls back to
+Project (13); "+N" gets an `aria-label` naming the people (14); the
+scrolled feed's deep address is accepted (15).
