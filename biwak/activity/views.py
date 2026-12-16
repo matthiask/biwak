@@ -79,6 +79,10 @@ class FilterForm(Form):
     def __init__(self, *args, user, project=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["person"].queryset = feed_module.filter_people(user, project)
+        # A short text by the field, which the page ignores (decided
+        # 2026-12-16 by the user, verification round 33: only aria-invalid)
+        for field in self.fields.values():
+            field.error_messages["invalid_choice"] = _("Not a choice here, ignored.")
         if choices := team_choices(user, self.data.get("team")):
             self.fields["team"].choices = choices
         else:

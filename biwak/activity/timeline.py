@@ -144,8 +144,8 @@ NET_TOGGLES = {
     ),
     # Trashed and restored, an Undo, as ``TOGGLES`` combine them (decided
     # 2026-12-16 by the user, verification round 33). Trashing tells
-    # nobody (the item is in the trash), so the lantern and mails only
-    # ever have the restoring.
+    # nobody (the item is in the trash), so the lantern and mails read
+    # the trashing as the missing half (``mails._untold_halves()``).
     "trash": (
         {Action.TRASHED, Action.RESTORED},
         lambda event: event.action == Action.TRASHED,

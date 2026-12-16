@@ -168,3 +168,22 @@ class FeedPagesTest(FeedBase):
         page = self.client.get(older)
         self.assertEqual(page.status_code, 200)
         self.assertTrue(page.context["form"].errors)
+
+    def test_a_refused_filter_says_so_by_its_field(self):
+        """Not only ``aria-invalid``: a short text by the field, as on the
+        to-dos page, in the reader's language (decided 2026-12-16 by the
+        user, verification round 33)"""
+        Membership.objects.filter(project=self.project, user=self.bob).delete()
+        url = f"/projects/{self.project.pk}/feed/"
+        self.client.force_login(self.ada)
+        response = self.client.get(url, {"person": self.bob.pk, "kind": "nope"})
+        html = " ".join(response.content.decode().split())
+        self.assertEqual(
+            re.findall(r'<div class="invalid-feedback d-block">([^<]*)</div>', html),
+            ["Not a choice here, ignored."] * 2,
+        )
+        self.ada.language = "de"
+        self.ada.save()
+        response = self.client.get(url, {"person": self.bob.pk})
+        self.assertContains(response, "Hier nicht wählbar, ignoriert.")
+        self.assertNotContains(self.client.get(url), "invalid-feedback")

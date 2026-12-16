@@ -659,42 +659,47 @@ def _move_partners(events):
     )
 
 
-def _internal_switches(events):
-    """The switches to internal clients never heard of, within
-    ``feed.MERGE_WINDOW`` (an hour) before the switches back among
-    ``events``, which aren't among them: the missing half of a client's
-    "made it visible to clients" (decided 2026-12-14 by the user,
-    verification round 32), counted by ``timeline.cancelled()`` as the
-    same person's run (``timeline._runs()``). One query, none without
-    such switches."""
+def _untold_halves(events, user):
+    """The events nobody told the person of, within ``feed.MERGE_WINDOW``
+    (an hour) before the same person's undoing them among ``events``,
+    which aren't among them, counted by ``timeline.cancelled()`` as that
+    person's run (``timeline._runs()``): for clients the switches to
+    internal before a switch back, the missing half of "made it visible to
+    clients" (decided 2026-12-14 by the user, verification round 32), and
+    for everybody the trashing before a restoring, which tells nobody, so
+    an Undo doesn't say "restored it from the trash" (decided 2026-12-16
+    by the user, verification round 33, as the feed nets them out). One
+    query, none without such events."""
     from biwak.activity.models import Event
 
-    back = [
-        e
-        for e in events
-        if e.action == Action.VISIBILITY_CHANGED and e.data.get("visible")
-    ]
-    if not back:
-        return []
     near = Q()
-    for event in back:
-        near |= Q(
+    for event in events:
+        if event.action == Action.RESTORED:
+            missing = Q(action=Action.TRASHED)
+        elif (
+            user.is_client
+            and event.action == Action.VISIBILITY_CHANGED
+            and event.data.get("visible")
+        ):
+            missing = Q(action=Action.VISIBILITY_CHANGED, is_client_visible=False)
+        else:
+            continue
+        near |= missing & Q(
             item_id=event.item_id,
             actor_id=event.actor_id,
             created_at__range=(event.created_at - feed.MERGE_WINDOW, event.created_at),
         )
-    return list(
-        Event.objects.filter(
-            near, action=Action.VISIBILITY_CHANGED, is_client_visible=False
-        ).exclude(pk__in=[e.pk for e in events])
-    )
+    if not near:
+        return []
+    return list(Event.objects.filter(near).exclude(pk__in=[e.pk for e in events]))
 
 
 def _cancelled(notifications, others, user):
     """The events not to tell of the unread ones: completing and reopening
     which cancel out, the visibility switched back (for clients also
-    after the same person's switch to internal they weren't told of,
-    ``_internal_switches()``), and moves back to where the to-do was
+    after the same person's switch to internal they weren't told of),
+    restoring after the same person's trashing (``_untold_halves()``),
+    and moves back to where the to-do was
     (``timeline.moved_back()``, decided 2026-11-26), also a move into a
     list and back told to the watchers of each list (``_move_partners()``),
     whoever made them, within ``timeline.MERGE_WINDOW`` of each other
@@ -703,9 +708,8 @@ def _cancelled(notifications, others, user):
 
     events = [n.event for n in [*notifications, *others] if n.read_at is None]
     moves = [*events, *_move_partners(events)]
-    switches = _internal_switches(events) if user.is_client else []
     return (
-        cancelled(events, others=switches)
+        cancelled(events, others=_untold_halves(events, user))
         | moved_back(moves)
         | moved_back(
             moves,

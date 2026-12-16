@@ -168,7 +168,9 @@ verification round 2).
   visible to clients" after the same person's switch to internal within
   the hour, which they weren't told of, doesn't show either
   (`notifications.md`, decided 2026-12-14 by the user, verification
-  round 32). They cancel
+  round 32), nor "restored it from the trash" after the same person's
+  trashing within the hour, which tells nobody (decided 2026-12-16 by
+  the user, verification round 33). They cancel
   out also when one was mailed already: someone may have got both mails
   while the lantern shows neither, by design (`notifications.md`).
 - **The page** `/lantern/`: the same, paginated like the feed, filters
