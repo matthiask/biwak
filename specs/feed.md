@@ -486,7 +486,9 @@ Decisions (2026-11-20 unless dated):
   an Undo showed both, the timeline's `TOGGLES` combining them): trashed
   and restored is nothing, trashed, restored and trashed again the last;
   the lantern and mails only get the restoring (trashing tells nobody),
-  so they still tell it. What a client
+  and leave it out when the same person trashed the item within the hour
+  before (`notifications.md`, decided 2026-12-16 by the user,
+  verification round 33). What a client
   doesn't see still counts (found 2026-12-14, verification round 31: a
   to-do moved into an internal list and back showed the client "moved …
   to Shared", staff nothing): the same person's moves and switches out

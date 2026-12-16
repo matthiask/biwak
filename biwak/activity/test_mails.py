@@ -339,7 +339,9 @@ class MailsTest(MailsBase):
     def test_trashed_before_sending_and_restored(self):
         """Not mailed while the item is trashed, but kept (decided
         2026-11-28): restoring brings them back unread in the lantern, not
-        mailed late"""
+        mailed late. Restored after the hour: within it, an Undo, the
+        restoring isn't told (decided 2026-12-16 by the user, verification
+        round 33)"""
         self.act(
             lambda: ops.add_comment(
                 self.todo, author=self.ada, content="Bring the pegs"
@@ -348,14 +350,16 @@ class MailsTest(MailsBase):
         self.act(lambda: ops.trash(self.todo, actor=self.ada))
         self.assertEqual(lantern.unread_count(self.bob), 0)
         self.assertEqual(self.send(timezone.now() + dt.timedelta(minutes=11)), 0)
-        self.act(lambda: ops.restore(self.todo, actor=self.ada))
+        later = timezone.now() + dt.timedelta(minutes=61)
+        with time_machine.travel(later, tick=False):
+            self.act(lambda: ops.restore(self.todo, actor=self.ada))
         self.assertEqual(
             sorted(
                 n.event.action for n in lantern.notifications_for(self.bob, unread=True)
             ),
             [Action.COMMENTED, Action.RESTORED],
         )
-        self.send(timezone.now() + dt.timedelta(minutes=22))
+        self.send(later + dt.timedelta(minutes=11))
         (message,) = mail.outbox
         self.assertIn("restored", message.body)
         self.assertNotIn("Bring the pegs", message.body)

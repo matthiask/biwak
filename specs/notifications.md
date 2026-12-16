@@ -885,10 +885,19 @@ large).
   clients.": their "made it visible to clients" is left out when the
   same person made it internal within the hour before
   (`feed.MERGE_WINDOW`), the missing half read as `_move_partners()`
-  does for moves (`mails._internal_switches()`, counted as that
-  person's run by `timeline._unseen()`; decided 2026-12-14 by the user,
+  does for moves (`mails._untold_halves()`, counted as that
+  person's run by `timeline._runs()`; decided 2026-12-14 by the user,
   verification round 32). Made visible again by someone else, or after
   the hour, they're told.
+- **Trashing and restoring** cancel out the same way
+  (`timeline.NET_TOGGLES`, decided 2026-12-16 by the user, verification
+  round 33, as the feed nets them out). Trashing tells nobody (the item
+  is in the trash), so everybody would hold only "Ada restored it from
+  the trash.": it's left out when the same person trashed the item
+  within the hour before (`feed.MERGE_WINDOW`), the trashing read as the
+  missing half (`mails._untold_halves()`), in the lantern, mails,
+  digests and pushes. Restored by someone else, or after the hour,
+  they're told.
 - **Checked again when sending:** inactive people and people who can't
   see the item any more get nothing, and read ones are left out
   (`lantern.md`). Inactive people's notifications are deleted, and so

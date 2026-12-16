@@ -1739,6 +1739,46 @@ class BackAndForthTest(LanternTestCase):
         self.assertEqual(self.items(self.cleo, unread=True), ["Packing"])
         self.assertEqual(lantern.unread_count(self.cleo), 1)
 
+    def trash_and_restore(self, by=None, *, minutes=30):
+        """The to-do trashed by Ada, ``minutes`` before it's restored ``by``
+        her or someone else"""
+        start = timezone.now()
+        with time_machine.travel(start, tick=False):
+            self.act(lambda: ops.trash(self.todo, actor=self.ada))
+        with time_machine.travel(start + dt.timedelta(minutes=minutes), tick=False):
+            self.act(lambda: ops.restore(self.todo, actor=by or self.ada))
+        return start + dt.timedelta(minutes=minutes)
+
+    def mails(self, now):
+        mail.outbox.clear()
+        with self.captureOnCommitCallbacks(execute=True):
+            send_mails(now=now + dt.timedelta(minutes=11))
+        return [m for m in mail.outbox if "restored" in m.body]
+
+    def test_restored_after_trashing_it_isnt_told(self):
+        """Trashed and restored by the same person within the hour, an
+        Undo: trashing tells nobody, the missing half is read, as the feed
+        nets them out (decided 2026-12-16 by the user, verification round
+        33)"""
+        now = self.trash_and_restore()
+        for user in [self.bob, self.cleo]:
+            with self.subTest(user=user):
+                self.assertEqual(self.items(user, unread=True), [])
+                self.assertEqual(lantern.unread_count(user), 0)
+        self.assertEqual(self.mails(now), [])
+
+    def test_restored_after_the_hour_is_told(self):
+        now = self.trash_and_restore(minutes=61)
+        for user in [self.bob, self.cleo]:
+            with self.subTest(user=user):
+                self.assertEqual(self.items(user, unread=True), ["Order the tent"])
+        self.assertEqual(len(self.mails(now)), 2)
+
+    def test_restored_by_someone_else_is_told(self):
+        self.trash_and_restore(self.bob)
+        self.assertEqual(self.items(self.cleo, unread=True), ["Order the tent"])
+        self.assertEqual(lantern.unread_count(self.cleo), 1)
+
     def test_marking_unread_with_only_a_pair_cancelling_out(self):
         self.act(lambda: ops.complete(self.todo, actor=self.ada))
         self.act(lambda: ops.reopen(self.todo, actor=self.ada))
