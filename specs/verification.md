@@ -6063,3 +6063,23 @@ merge stays as recorded (11); a client's move without the source only
 staff see is accepted (12); an unknown `?grouping=` falls back to
 Project (13); "+N" gets an `aria-label` naming the people (14); the
 scrolled feed's deep address is accepted (15).
+
+Built (2026-12-16, `fix50-scroll`): to fix 10 with decision 2, a
+filter refused on a page asked for with `HX-Feed-Page` (the filtered
+person or team removed from the project between two pages) answers 400
+instead of everybody's entries, so `feed.js` keeps "Older" and,
+activated, opens the page, whose filter is marked refused
+(`aria-invalid`, as before; the page alone still ignores it); to fix
+11, `feed.js` treats `response.redirected` as a failure, as `live.js`,
+so the sign-in page isn't appended and "Older" activated leads to it;
+to fix 12 with decision 1, the address follows the page whose entries
+are in view, on scroll only (an appended page's once its first entry
+reaches the top of the window, the address the page was opened at again
+above it), `scrollRestoration` "manual" at an appended page's address
+and "auto" back at the opened one; to fix 13, "Older" activated while
+scrolling's fetch runs is remembered and applied when that ends (the
+focus on the first new entry, or the page when it failed), and an
+activated page coming back empty puts the focus on the new "Older" or
+else the last entry; the risk "the 400 for an invalid cursor without
+`Vary`" fixed, both 400s with `Vary: HX-Feed-Page`. Browser tests for
+each in `test_e2e_feed.py`, not run in the worktree (CI runs them).
