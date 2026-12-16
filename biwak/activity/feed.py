@@ -1038,26 +1038,54 @@ def _edge(events, size):
 
 
 def _others(events):
-    """The toggles and moves of the items of ``events`` between the first
-    (less ``MERGE_WINDOW``) and the last of them which aren't in
-    ``events`` (a person's feed leaves out the others'): another person's
-    still breaks up what cancels out, so a person's feed shows that
-    person's events as the whole feed does; those out of clients' sight
-    are still part of their person's run (``timeline._runs()``), so a
-    client never sees a move or a switch staff see cancelled out (found
-    2026-12-14, verification round 31)"""
+    """The toggles and moves of the items of ``events`` which aren't in
+    ``events`` (a person's feed leaves out the others'), from an hour
+    before the first of them to the last, and further back along a run
+    reaching below that (``_run_starts()``): another person's still breaks
+    up what cancels out, so a person's feed shows that person's events as
+    the whole feed does; those out of clients' sight are still part of
+    their person's run (``timeline._runs()``), so a client never sees a
+    move or a switch staff see cancelled out (found 2026-12-14,
+    verification round 31), also where the run through what they don't see
+    began more than an hour before (found 2026-12-16 in verification round
+    33: a fixed hour back). A query, another per hour a run reaches
+    further back."""
     changes = [e for e in events if e.action in NET_CHANGES and e.item_id]
     if not changes:
         return []
-    times = [e.created_at for e in changes]
+    shown = [e.pk for e in changes]
+    low = min(e.created_at for e in changes) - MERGE_WINDOW
+    high = max(e.created_at for e in changes)
+    found = _changes_between({e.item_id: (low, high) for e in changes}, shown)
+    # Read from each item, down to where its runs may reach
+    read = dict.fromkeys({e.item_id for e in changes}, low)
+    while below := {
+        item_id: (start, read[item_id])
+        for item_id, start in _run_starts(changes, found).items()
+        if start < read[item_id]
+    }:
+        more = _changes_between(below, [*shown, *(e.pk for e in found)], upper=False)
+        read |= {item_id: start for item_id, (start, _end) in below.items()}
+        found += more
+        if not more:
+            break
+    return found
+
+
+def _changes_between(ranges, known, *, upper=True):
+    """The toggles and moves of items in their ``ranges`` (``{item ID:
+    (start, end)}``, ``end`` itself only if ``upper``), not ``known``"""
+    within = Q()
+    for item_id, (start, end) in ranges.items():
+        within |= Q(
+            item=item_id,
+            created_at__gte=start,
+            **({"created_at__lte": end} if upper else {"created_at__lt": end}),
+        )
     return list(
         Event.objects
-        .filter(
-            item__in={e.item_id for e in changes},
-            action__in=NET_CHANGES,
-            created_at__range=(min(times) - MERGE_WINDOW, max(times)),
-        )
-        .exclude(pk__in=[e.pk for e in changes])
+        .filter(within, action__in=NET_CHANGES)
+        .exclude(pk__in=known)
         .only(
             "pk",
             "item_id",
@@ -1068,6 +1096,54 @@ def _others(events):
             "is_client_visible",
         )
     )
+
+
+def _net_group(event):
+    """What an event may cancel out with: the moves, or a group of
+    ``timeline.NET_TOGGLES``"""
+    from biwak.activity.timeline import NET_TOGGLES
+
+    if event.action == Action.MOVED:
+        return "moved"
+    return next(
+        (
+            group
+            for group, (actions, _s) in NET_TOGGLES.items()
+            if event.action in actions
+        ),
+        None,
+    )
+
+
+def _run_starts(changes, found):
+    """``{item ID: time}``: where to read from for the items whose oldest
+    known toggle or move (of ``changes`` and ``found``) is in a run with
+    one of ``changes``: an hour before it, not before its day (``_together()``)"""
+    from biwak.activity.timeline import who
+
+    sequences = {}
+    for event in sorted([*changes, *found], key=lambda e: (e.created_at, e.pk)):
+        sequences.setdefault((event.item_id, _net_group(event)), []).append(event)
+    ids = {e.pk for e in changes}
+    starts = {}
+    for (item_id, _group), sequence in sequences.items():
+        # The run of the oldest: up to where another person or a gap ends it
+        run = 1
+        while (
+            run < len(sequence)
+            and who(sequence[run]) == who(sequence[run - 1])
+            and _together(sequence[run - 1], sequence[run])
+        ):
+            run += 1
+        if not any(e.pk in ids for e in sequence[:run]):
+            continue
+        oldest = timezone.localtime(sequence[0].created_at)
+        start = max(
+            oldest - MERGE_WINDOW,
+            oldest.replace(hour=0, minute=0, second=0, microsecond=0),
+        )
+        starts[item_id] = min(start, starts.get(item_id, start))
+    return starts
 
 
 # An assignment this close after its creation was made with it

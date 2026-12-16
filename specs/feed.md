@@ -442,7 +442,11 @@ Decisions (2026-11-20 unless dated):
   to-do moved into an internal list and back showed the client "moved …
   to Shared", staff nothing): the same person's moves and switches out
   of clients' sight are part of their run (`timeline._runs()`, read by
-  `feed._others()` from an hour before the page's first one), so a
+  `feed._others()` from an hour before the page's first one and on back
+  along a run reaching below that, an hour at a time, not across
+  midnight; found 2026-12-16 in verification round 33: a client saw
+  "moved … to Shared" after moves through two internal lists begun more
+  than an hour before, staff nothing), so a
   client never sees one staff see cancelled out; a page's edge doesn't
   split them either, `feed._edge()` linking a person's moves and
   switches of an item through those the viewer doesn't get (found
