@@ -104,7 +104,14 @@ def is_feed_page(request):
 
 def feed_page(request, *, title, url, project=None):
     form = FilterForm(request.GET or None, user=request.user, project=project)
-    filters = form.cleaned_data if form.is_valid() else {}
+    valid = form.is_valid()
+    if form.is_bound and not valid and is_feed_page(request):
+        # Refused, not everybody's entries under the filtered ones (the
+        # filtered person removed from the project between two pages):
+        # "Older" stays and opens the page with the form's error (decided
+        # 2026-12-16 by the user, verification round 33)
+        return _varies(HttpResponseBadRequest("Invalid filters."))
+    filters = form.cleaned_data if valid else {}
     # Invalid filter values are ignored, the form shows the errors
     events = feed_module.feed_events(
         request.user,
