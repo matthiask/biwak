@@ -792,7 +792,7 @@ def forget_mentions(item, removed, *, comment=None, events=(), only=None):
             "read_at",
             "marked_unread_at",
         ):
-            since = removed[user_id]
+            since = _told_mention_at(event, removed[user_id])
             if any(at is not None and at >= since for at in [pushed, *looked]):
                 seen.add(user_id)
             elif mailed is not None and mailed >= since:
@@ -834,6 +834,18 @@ def forget_mentions(item, removed, *, comment=None, events=(), only=None):
             )
         event.save(update_fields=["data"])
         live.lantern_changed(deleted, item=item, visible=event.is_client_visible)
+
+
+def _told_mention_at(event, since):
+    """When the mention the event told of was made, ``since`` the one
+    removed: an assignment told of the mention at its time, never of a
+    later one, so mentioned again since (removed and made anew) its
+    notification seen before that counts all the same (found 2026-12-16 in
+    verification round 33: a read one was deleted, judged by the new
+    mention's time)"""
+    if event.action == Action.ASSIGNED:
+        return min(since, event.created_at)
+    return since
 
 
 def _assignment_forgotten(event, people, own):
@@ -1063,6 +1075,16 @@ def _tell_instead(item, creation, people, own=None):
         return
     own = own or {}
     told = _told_of_creation(item, creation, people)
+    # Only the changes up to the assignments that took them off: a later
+    # change assigning and mentioning them again is told by its own
+    # assignment (found 2026-12-16 in verification round 33: a later edit
+    # told "Ada changed it." next to "assigned you")
+    until = {}
+    for pk, data in Event.objects.filter(
+        item=item, action=Action.ASSIGNED, data__has_key="taken_off"
+    ).values_list("pk", "data"):
+        for user_id in set(data["taken_off"]) & set(people):
+            until[user_id] = max(until.get(user_id, pk), pk)
     assigned = Q(pk__in=[])
     for pk in people:
         assigned |= Q(data__assigned__contains=[pk])
@@ -1075,7 +1097,11 @@ def _tell_instead(item, creation, people, own=None):
     )
     for stored in Event.objects.filter(pk__in=locked).order_by("pk"):
         event = own.get(stored.pk, stored)
-        ids = set(event.data.get("assigned", ())) & set(people)
+        ids = {
+            user_id
+            for user_id in set(event.data.get("assigned", ())) & set(people)
+            if event.pk < until.get(user_id, 0)
+        }
         if event.pk == creation.pk:
             ids &= told
         if not ids:

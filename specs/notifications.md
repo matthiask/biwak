@@ -415,7 +415,17 @@ outside changed nothing but fields the batch changed (decided
   mention, nothing changes** (decided 2026-12-02 by the user,
   verification round 12): mailed, pushed, read or marked unread in the
   lantern after the mention, the notification stays and the event stays
-  "mentioning" them; only unread, unmailed, unpushed ones go. **A mail
+  "mentioning" them; only unread, unmailed, unpushed ones go. An
+  assignment told of the mention at its time, never of a later one: a
+  mention made anew since (edited out and back) is judged from the
+  assignment's time, so one read before stays (found 2026-12-16 in
+  verification round 33: judged by the new mention's time, the read
+  notification of an assignment taken back within the creation's minute
+  was deleted). What `_tell_instead()` tells in place of such an
+  assignment is only the changes up to it (the creation, an edit within
+  the minute), never a later change assigning and mentioning them again,
+  whose own assignment tells them (found the same day: "Ada changed it."
+  next to "assigned you"). **A mail
   given up or built again counts as never mailed** (decided 2026-12-03
   by the user, verification round 14: a mention removed while its mail
   waited for a retry stayed, then the retry was given up): a mention

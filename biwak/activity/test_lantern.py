@@ -2240,6 +2240,49 @@ class CreatedAndAssignedTest(LanternTestCase):
         )
         self.assertEqual(self.bob_told(todo), [])
 
+    def test_read_then_assigned_and_mentioned_again(self):
+        """Assigned and mentioned at the creation, taken off within the
+        minute, read, the mention edited out; twenty minutes later an edit
+        assigns and mentions Bob again and the mention is edited out: the
+        read notification stays and the later edit doesn't tell him besides
+        "assigned you" (found 2026-12-16 in verification round 33: the old
+        assignment's mention was judged against the new mention's time,
+        its read notification deleted, and ``_tell_instead()`` reached the
+        later edit)"""
+        todo = self.act(
+            lambda: ops.create_todo(
+                todolist=self.shared,
+                title="New",
+                notes=f"Ask {mentions.syntax(self.bob)}",
+                creator=self.ada,
+                assignees=[self.bob],
+            )
+        )
+        self.act(lambda: ops.unassign(todo, [self.bob], actor=self.ada))
+        first = Notification.objects.get(
+            user=self.bob, event__item=todo, event__action=Action.ASSIGNED
+        )
+        Notification.objects.filter(user=self.bob).update(read_at=timezone.now())
+        self.act(lambda: ops.update_todo(todo, actor=self.ada, notes="Ask"))
+        with time_machine.travel(timezone.now() + dt.timedelta(minutes=20)):
+            self.act(
+                lambda: ops.update_todo(
+                    todo,
+                    actor=self.ada,
+                    notes=f"Ask {mentions.syntax(self.bob)} again",
+                    assignees=[self.bob],
+                )
+            )
+            later = Event.objects.filter(item=todo, action=Action.EDITED).latest("pk")
+            self.assertFalse(
+                Notification.objects.filter(user=self.bob, event=later).exists()
+            )
+            self.act(lambda: ops.update_todo(todo, actor=self.ada, notes="Ask"))
+        self.assertFalse(
+            Notification.objects.filter(user=self.bob, event=later).exists()
+        )
+        self.assertTrue(Notification.objects.filter(pk=first.pk).exists())
+
     def test_told_meanwhile_by_the_assignment(self):
         """Taken off within the creation's minute, the unseen notifications
         that only the assignment's subscription brought meanwhile (a
