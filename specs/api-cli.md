@@ -168,8 +168,15 @@ API first: everything the web interface does is possible through the API
   CLIs crash on them in `feed` and `lantern`, `MINIMUM` stays: updating
   helps them as much). `todos show` too for a completion by nobody (it
   said "somebody"; decided 2026-11-28 by the user, verification round 2).
-- No webhooks (decided 2026-11-22: no use case now); specified before
-  building when one comes up.
+- No webhooks (decided 2026-11-22: no use case now; confirmed
+  2026-12-16 by the user, issue #16): Workbench's newsletter outreach,
+  which had Basecamp's `todo_completed` webhook, polls `GET todos/{id}/`
+  for its open to-dos in its scheduled task instead, and a webhook would
+  make nothing happen sooner. Specified before building when an
+  integration needs events in real time: subscribing per project or
+  list, the kinds of events (at least a to-do completed and reopened, a
+  comment created), signing the payload, retries and a delivery log (as
+  the outbox's), and visibility (only what the token's person sees).
 
 ## CLI
 
