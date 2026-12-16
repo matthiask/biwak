@@ -56,7 +56,11 @@ async function load(link, { focus = false } = {}) {
       credentials: "same-origin",
       headers: { "HX-Feed-Page": "true" },
     })
-    if (!response.ok) throw new Error(`${response.status}`)
+    // Signed out (or sent to set up a second factor) meanwhile: the
+    // redirect was followed, its page isn't entries (found 2026-12-16 in
+    // verification round 33; as live.js)
+    if (!response.ok || response.redirected)
+      throw new Error(`${response.status}`)
     const template = document.createElement("template")
     template.innerHTML = await response.text()
     const fragment = template.content
@@ -70,8 +74,8 @@ async function load(link, { focus = false } = {}) {
     history.replaceState(history.state, "", url)
   } catch {
     link.removeAttribute("aria-busy")
-    // Offline or refused: activated, it's the page; scrolled to, the link
-    // stays for that
+    // Offline, refused or signed out: activated, it's the page (the form's
+    // error, the sign-in); scrolled to, the link stays for that
     if (focus) window.location.assign(url)
     return
   } finally {

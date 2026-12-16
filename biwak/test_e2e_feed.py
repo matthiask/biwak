@@ -5,6 +5,7 @@ user)"""
 import datetime as dt
 import re
 
+from django.contrib.sessions.models import Session
 from django.utils import timezone
 
 from biwak.activity import feed
@@ -164,3 +165,27 @@ class FeedScrollTest(E2ETestCase):
         self.assertEqual(
             [error for error in self.errors if "status of 400" not in error], []
         )
+
+    def test_signed_out_between_pages(self):
+        """Signed out between two pages: the sign-in page isn't appended
+        (found 2026-12-16 in verification round 33); "Older" stays and,
+        activated, it's the page, which signs in"""
+        page = self.page
+        held = self.hold_pages(page)
+        self.goto(page, "/feed/")
+        entries = page.locator(".wb-feed-entry")
+        older = page.locator("[data-feed-older]")
+        older.scroll_into_view_if_needed()
+        self.wait_for(page, held)
+        Session.objects.all().delete()
+        held[0].continue_()
+        page.unroute_all()
+        expect(older).not_to_have_attribute("aria-busy", "true")
+        expect(older).to_have_count(1)
+        expect(entries).to_have_count(feed.PAGE_SIZE)
+        expect(page.locator("[data-feed-pages] form")).to_have_count(0)
+        expect(page).to_have_url(re.compile(r"/feed/$"))
+
+        older.click()
+        expect(page).to_have_url(re.compile(r"/accounts/login/"))
+        self.assertEqual(self.errors, [])
