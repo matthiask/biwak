@@ -197,7 +197,10 @@ darunter. Jeder Eintrag steht einmal da, so wie er am Ende ist: ein
 zweimal verschobenes To-do zeigt, wohin es zuletzt kam, ein To-do, das
 zwei Personen zugewiesen wurde, nennt beide. Sich selbst zuweisen liest
 sich „Ada hat Pack übernommen“, sich selbst entfernen „Ada hat Pack
-abgegeben“. Personen, die zu einem
+abgegeben“. Wer einem neuen To-do zugewiesen und gleich wieder
+entfernt wurde, wird nicht genannt; ist niemand übrig, fehlt die
+Zuweisung ganz, auch nach „zugewiesen“ gefiltert, ausser sie erwähnt
+dich. Personen, die zu einem
 Projekt hinzugefügt wurden, sind auch ein Eintrag, „Ada hat 2 Personen
 hinzugefügt“, mit ihren Namen darunter; in ein anderes Projekt
 verschobene To-dos werden gezählt, „Ada hat 3 To-dos verschoben“, jede

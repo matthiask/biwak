@@ -372,6 +372,13 @@ def attach(events, user, *, taken_off=False):
             and bool(event.data.get("taken_off"))
             and not assigned_ids(event)
         )
+        # Not news, unless it mentions the reader (Home brings it in for
+        # that): out of the entries (``merge()``; decided 2026-12-16 by the
+        # user, verification round 33: "Ada created Pack" under the action
+        # filter, a row "Pack" with nobody in "assigned 2 to-dos")
+        event.left_out = event.nobody_left and user.pk not in event.data.get(
+            "mentioned", ()
+        )
         event.is_self_removal = is_self_removal(event)
         if event.action == Action.EDITED and "people_was" in event.data:
             added, removed = _people_changed(event)
@@ -1560,10 +1567,17 @@ def merge(events, *, others=None):
     the same item), each within an hour of the one before and on the same
     day, become one entry. A person's completing and reopening an item
     back and forth (each within an hour of the one before, on the same
-    day) shows as the net change (``timeline.cancelled()``)."""
+    day) shows as the net change (``timeline.cancelled()``). Assignments
+    with everybody taken off again within the creation's minute not made
+    with it (the action filter) are out, unless they mention the reader
+    (``attach()``, ``left_out``)."""
     from biwak.activity.timeline import who
 
-    events = with_assignments(netted(events, others=others))
+    events = [
+        event
+        for event in with_assignments(netted(events, others=others))
+        if not getattr(event, "left_out", False)
+    ]
     entries = []
     for event in conversations(events):
         if isinstance(event, Conversation):

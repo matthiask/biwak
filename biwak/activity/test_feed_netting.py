@@ -5,6 +5,7 @@ import datetime as dt
 
 import time_machine
 
+from biwak.activity import mentions
 from biwak.activity.models import Event
 from biwak.activity.test_feed import NOW, FeedBase, page_text
 from biwak.bookmarks.operations import add_bookmark
@@ -302,3 +303,52 @@ class TrashedAndRestoredTest(FeedBase):
         text = self.text(self.ada)
         self.assertIn("Ada restored Open point", text)
         self.assertIn("Ada trashed Open point", text)
+
+
+class NobodyLeftTest(FeedBase):
+    """Assignments with everybody taken off again within the creation's
+    minute are left out under the action filter and not counted in a
+    merged line, unless they mention the reader, as on Home (decided
+    2026-12-16 by the user, verification round 33: "Ada created Pack"
+    under "assigned", a row "Pack" with nobody in "assigned 2 to-dos")"""
+
+    def text(self, user, url):
+        self.client.force_login(user)
+        return activity(page_text(self.client.get(url)))
+
+    def test_left_out(self):
+        pack = ops.create_todo(
+            todolist=self.shared, title="Pack", creator=self.ada, assignees=[self.bob]
+        )
+        ops.unassign(pack, [self.bob], actor=self.ada)
+        ops.create_todo(
+            todolist=self.shared, title="Ship", creator=self.ada, assignees=[self.bob]
+        )
+        for user in [self.ada, self.bob, self.cleo]:
+            with self.subTest(user=user):
+                text = self.text(user, "/feed/?action=assigned")
+                self.assertIn("Ada assigned Bob to Ship", text)
+                self.assertNotIn("Pack", text)
+                self.assertNotIn("2 to-dos", text)
+
+    def test_alone(self):
+        pack = ops.create_todo(
+            todolist=self.shared, title="Pack", creator=self.ada, assignees=[self.bob]
+        )
+        ops.unassign(pack, [self.bob], actor=self.ada)
+        self.assertNotIn("Pack", self.text(self.ada, "/feed/?action=assigned"))
+
+    def test_mentioning_the_reader(self):
+        # Brought in by the mention: the creation's line, as on Home
+        asked = ops.create_todo(
+            todolist=self.shared,
+            title="Asked",
+            notes=f"Ask {mentions.syntax(self.bob)}",
+            creator=self.ada,
+            assignees=[self.bob],
+        )
+        ops.unassign(asked, [self.bob], actor=self.ada)
+        self.assertIn(
+            "Ada created Asked", self.text(self.bob, "/feed/?action=assigned")
+        )
+        self.assertNotIn("Asked", self.text(self.ada, "/feed/?action=assigned"))

@@ -54,7 +54,12 @@ From the events (`biwak/activity/`, `notifications.md`);
   to Asked"). Everybody taken off, shown for a mention, it reads as the
   creation, "Ada created Asked", which the mention would have been on
   without the assignment (decided 2026-12-14 by the user, verification
-  round 32: "assigned someone" was wrong). The project page's latest events do the
+  round 32: "assigned someone" was wrong); not shown for a mention of
+  the reader (Home brings those in), it's left out, also under
+  `?action=assigned`, and isn't counted in a merged "assigned 2 to-dos"
+  (`attach()`'s `left_out`, `merge()`; decided 2026-12-16 by the user,
+  verification round 33: "Ada created Pack" under the filter, a row
+  "Pack" with nobody). The project page's latest events do the
   same (decided 2026-12-13 by the user, UI review: "Ada assigned Ada to
   …" under "Ada created …"), its 8 lines cut after joining: it reads on
   until 8 are left and down to the minute below the last, so no
