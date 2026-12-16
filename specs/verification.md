@@ -6063,3 +6063,23 @@ merge stays as recorded (11); a client's move without the source only
 staff see is accepted (12); an unknown `?grouping=` falls back to
 Project (13); "+N" gets an `aria-label` naming the people (14); the
 scrolled feed's deep address is accepted (15).
+
+Built (2026-12-16, `fix50-latest`): to fix 9, `feed._paired_below()`
+follows each person's chain of toggles and moves of an item down from
+their oldest loaded one through `_others()`, each within `_together()`
+of the one after it, as `_edge()` links them, so a client's first move
+is reached through the move into an internal list they don't get and
+the round trip nets out on their project page as in their activity and
+staff's page; with it the risk of the queries growing by two per step:
+what lies below `_others()`'s hour is read once, the rest of the day (a
+chain doesn't cross midnight), and the chain followed in memory (12
+steps 50 minutes apart now as many queries as 2). Decision 10,
+`dashboard.md` says Home keeps "Ada assigned Bob to Later" when Bob is
+taken off after the creation's minute, now tested. Decision 13, an
+unknown `?grouping=` on the to-dos page is dropped before the form, as
+"project" spelled out: by project, no error, "Reset filters" only for
+filters. Decision 14, the faces' "+N" is `role="img"` with an
+`aria-label` "3 more: …" naming the people (German "3 weitere Personen:
+…"), the title as before. `_others()` itself is unchanged (to fix 6, a
+chain beginning more than an hour below the client's oldest loaded
+change, is `fix50-feed`'s).
