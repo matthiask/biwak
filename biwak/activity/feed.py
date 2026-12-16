@@ -1061,32 +1061,44 @@ def _others(events):
     2026-12-16 in verification round 33: read a fixed hour back), and
     those the filters leave out, also after the page's newest (decided
     2026-12-16 by the user, verification round 33: under the action
-    filter a completion reopened within the hour showed). A query, another
-    per hour a run reaches further."""
+    filter a completion reopened within the hour showed). One query: the
+    items' toggles and moves of the changes' days (a run doesn't cross
+    midnight, ``_beyond()``), the runs followed in memory (the project
+    page's queries growing with a chain's steps, a risk of verification
+    round 33)."""
     changes = [e for e in events if e.action in NET_CHANGES and e.item_id]
     if not changes:
         return []
-    known = [e.pk for e in changes]
+    known = {e.pk for e in changes}
     low = min(e.created_at for e in changes) - MERGE_WINDOW
     high = max(e.created_at for e in changes) + MERGE_WINDOW
-    # Read for each item, as far as its runs may reach
+    midnight = {"hour": 0, "minute": 0, "second": 0, "microsecond": 0}
+    start = timezone.localtime(low).replace(**midnight)
+    end = timezone.localtime(high).replace(**midnight) + dt.timedelta(days=1)
+    pool = _changes_between(
+        [(item_id, start, end) for item_id in {e.item_id for e in changes}], known
+    )
+    # As far as each item's runs may reach
     read = dict.fromkeys({e.item_id for e in changes}, (low, high))
-    found = _changes_between([(item_id, low, high) for item_id in read], known)
+
+    def within(event):
+        start, end = read[event.item_id]
+        return start <= event.created_at <= end
+
+    found = [e for e in pool if within(e)]
     while True:
-        ranges = []
+        wider = False
         for item_id, (start, end) in _run_reach(changes, found).items():
             first, last = read[item_id]
-            if start < first:
-                ranges.append((item_id, start, first))
-            if end > last:
-                ranges.append((item_id, last, end))
-            read[item_id] = (min(start, first), max(end, last))
-        if not ranges:
+            if start < first or end > last:
+                read[item_id] = (min(start, first), max(end, last))
+                wider = True
+        if not wider:
             return found
-        more = _changes_between(ranges, [*known, *(e.pk for e in found)])
-        if not more:
+        more = [e for e in pool if within(e)]
+        if len(more) == len(found):
             return found
-        found += more
+        found = more
 
 
 def _changes_between(ranges, known):
@@ -1516,10 +1528,10 @@ def _paired_below(loaded, others):
     through ``others`` (``_others()``) as ``_edge()`` links them, so a
     client's first move is reached through the move into an internal list
     they don't get (found 2026-12-16 in verification round 33: "Ada moved
-    Open point to Shared" on the client's project page). What's beyond
-    ``others`` is read once, the rest of the day (a chain doesn't cross
-    midnight), and followed in memory: the page's queries don't grow with
-    a chain's steps (a risk of verification round 33). None without any."""
+    Open point to Shared" on the client's project page). ``others``
+    follows the runs as far as they reach, so the chain is followed in
+    memory: the page's queries don't grow with its steps (a risk of
+    verification round 33). None without any."""
     from biwak.activity.timeline import who
 
     changes = [e for e in loaded if e.action in NET_CHANGES and e.item_id]
@@ -1543,29 +1555,6 @@ def _paired_below(loaded, others):
         return reached
 
     reached = ends(others)
-    # Below what ``_others()`` read, to the start of the day
-    low = min(e.created_at for e in changes) - MERGE_WINDOW
-    open_ends = [e for e in reached.values() if e.created_at - MERGE_WINDOW < low]
-    if open_ends:
-        start = min(
-            timezone.localtime(e.created_at).replace(
-                hour=0, minute=0, second=0, microsecond=0
-            )
-            for e in open_ends
-        )
-        known = {e.pk for e in others}
-        below = (
-            Event.objects
-            .filter(
-                item__in={e.item_id for e in open_ends},
-                action__in=NET_CHANGES,
-                created_at__gte=start,
-                created_at__lt=low,
-            )
-            .exclude(pk__in=known)
-            .only("pk", "item_id", "actor_id", "action", "created_at", "data")
-        )
-        reached = ends([*others, *below])
     return min((e.created_at for e in reached.values()), default=None)
 
 
