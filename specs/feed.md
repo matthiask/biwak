@@ -145,7 +145,11 @@ From the events (`biwak/activity/`, `notifications.md`);
   there, to another list or a third project, the line stays, and the
   project a to-do only passed through keeps none,
   `timeline.passed_through()`, decided 2026-12-14 by the user,
-  verification round 32: moving on there counted as coming back);
+  verification round 32: moving on there counted as coming back; lists,
+  messages, docs, folders, files and check-in questions moved to another
+  project the same, their moves netted like a to-do's into another list
+  and the lines both projects keep left out, decided 2026-12-16 by the
+  user, verification round 33: moved there and back read as four lines);
   projects merged into this one "merged 2 projects", each
   row the project they came from. The project's own events (edited,
   archived, created from a template …) are one row, the project's: no

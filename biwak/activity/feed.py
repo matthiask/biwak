@@ -1179,11 +1179,29 @@ WITH_CREATION = dt.timedelta(minutes=1)
 
 def _is_trace(event):
     """The line a project keeps for the to-dos moved out of it to another
-    project (``items.operations.move_todos_to()``)"""
+    project (``items.operations.move_todos_to()``), or for a list, message,
+    doc … (``move_to_project()``, its ``kind``)"""
     return (
         event.item_id is None
         and event.action == Action.MOVED
-        and bool(event.data.get("todos"))
+        and bool(event.data.get("todos") or event.data.get("kind"))
+    )
+
+
+def _of_trace(trace, move):
+    """Whether the move of an item (``kind`` loaded) may be one of the
+    trace's: its actor's, between the same projects, into the same list
+    (to-dos) or of the same kind (an item at the top)"""
+    data = move.data
+    return (
+        trace.actor_id == move.actor_id
+        and trace.project_id == data.get("from_project_id")
+        and trace.data.get("to_project_id") == data.get("to_project_id")
+        and (
+            trace.data.get("to_id") == data.get("to_id")
+            if trace.data.get("todos")
+            else "to_id" not in data and move.item.kind == trace.data.get("kind")
+        )
     )
 
 
@@ -1193,9 +1211,12 @@ def without_round_trips(events):
     through it (``timeline.passed_through()``; decided 2026-12-14 by the
     user, verification rounds 31 and 32: "moved 1 to-do to Inbox in Shop"
     after it came back, kept when it moved on there); one of several back
-    counts the others ("moved 1 to-do", a copy). Each line's own moves are those of
-    its actor, between the same projects into the same list, recorded
-    with it (within ``WITH_CREATION``); the moves of their to-dos are read
+    counts the others ("moved 1 to-do", a copy). The same for the lines of
+    lists, messages, docs … (decided 2026-12-16 by the user, verification
+    round 33). Each line's own moves are those of its actor, between the
+    same projects into the same list (to-dos) or of the same kind,
+    recorded with it (within ``WITH_CREATION``, ``_of_trace()``); the
+    moves of their items are read
     for the line's days, so a project's own feed, without them, hides its
     line too. Two queries, only for pages with such lines."""
     from biwak.activity.timeline import passed_through
@@ -1206,10 +1227,12 @@ def without_round_trips(events):
     near = Q()
     for trace in traces:
         near |= Q(
+            Q(data__to_id=trace.data.get("to_id"))
+            if trace.data.get("todos")
+            else Q(item__kind=trace.data.get("kind")),
             actor=trace.actor_id,
             data__from_project_id=trace.project_id,
             data__to_project_id=trace.data.get("to_project_id"),
-            data__to_id=trace.data.get("to_id"),
             created_at__range=(
                 trace.created_at - WITH_CREATION,
                 trace.created_at + WITH_CREATION,
@@ -1217,9 +1240,10 @@ def without_round_trips(events):
         )
     fields = ("pk", "item_id", "actor_id", "action", "created_at", "data")
     own = list(
-        Event.objects.filter(near, action=Action.MOVED, item__isnull=False).only(
-            *fields
-        )
+        Event.objects
+        .filter(near, action=Action.MOVED, item__isnull=False)
+        .select_related("item")
+        .only(*fields, "item__kind")
     )
     if not own:
         return events
@@ -1241,14 +1265,7 @@ def without_round_trips(events):
     for move in own:
         if move.pk not in hidden:
             continue
-        matching = [
-            trace
-            for trace in traces
-            if trace.actor_id == move.actor_id
-            and trace.project_id == move.data.get("from_project_id")
-            and trace.data.get("to_project_id") == move.data.get("to_project_id")
-            and trace.data.get("to_id") == move.data.get("to_id")
-        ]
+        matching = [trace for trace in traces if _of_trace(trace, move)]
         if matching:
             trace = min(matching, key=lambda t: abs(t.created_at - move.created_at))
             back[trace] = back.get(trace, 0) + 1
@@ -1256,7 +1273,7 @@ def without_round_trips(events):
     for event in events:
         if event not in back:
             result.append(event)
-        elif (left := event.data["todos"] - back[event]) > 0:
+        elif (left := (event.data.get("todos") or 1) - back[event]) > 0:
             others = copy.copy(event)
             others.data = {**event.data, "todos": left}
             result.append(others)

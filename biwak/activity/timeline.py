@@ -197,12 +197,21 @@ def _move_kind(event):
     """A move's kind ("group" or "list"), where to and where from, and the
     column it ended up in and came from (a list move's ``group_id`` and
     ``group_was``, ``UNKNOWN`` for older ones); None for moves recorded
-    before they said where from"""
+    before they said where from. An item at the top of a project moved to
+    another one: a "list" move between ``("project", ID)``s."""
     data = event.data
     if "group" in data:
         to, was = data.get("group_id"), data.get("group_was", UNKNOWN)
         kind = "group"
         column, column_was = to, was
+    elif "to_id" not in data and "from_project_id" in data:
+        # A list, message, doc, folder … moved to another project, which
+        # nets out like a to-do's move into another list (decided
+        # 2026-12-16 by the user, verification round 33)
+        to = ("project", data.get("to_project_id"))
+        was = ("project", data["from_project_id"])
+        kind = "list"
+        column = column_was = None
     else:
         to, was = data.get("to_id"), data.get("to_was", UNKNOWN)
         kind = "list"

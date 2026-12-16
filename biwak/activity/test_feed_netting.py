@@ -181,3 +181,81 @@ class MovesOfTwoRunsTest(FeedBase):
                 text = self.text(user, url)
                 self.assertEqual(text.count("moved Open point"), 1)
                 self.assertIn("Ada moved Open point from Website to Third", text)
+
+
+@time_machine.travel(NOW, tick=False)
+class ItemsMovedBackTest(FeedBase):
+    """Lists, messages, docs and folders moved to another project and back
+    within the hour net out like to-dos, the lines both projects keep too
+    (decided 2026-12-16 by the user, verification round 33: four lines)"""
+
+    def setUp(self):
+        super().setUp()
+        self.shop = project("Shop", members=[self.ada, self.cleo])
+        self.third = project("Third", members=[self.ada, self.cleo])
+        self.message = ops.create_message(
+            project=self.project, title="Kick-off", creator=self.ada, visible=True
+        )
+        Event.objects.all().delete()
+
+    def text(self, user, url):
+        self.client.force_login(user)
+        return activity(page_text(self.client.get(url)))
+
+    def urls(self):
+        return [
+            "/feed/",
+            f"/feed/?person={self.ada.pk}",
+            f"/projects/{self.project.pk}/feed/",
+            f"/projects/{self.shop.pk}/feed/",
+        ]
+
+    def test_there_and_back(self):
+        for item in [self.shared, self.message]:
+            at(
+                NOW - dt.timedelta(minutes=30),
+                ops.move_to_project,
+                item,
+                project=self.shop,
+                actor=self.ada,
+            )
+            at(
+                NOW - dt.timedelta(minutes=20),
+                ops.move_to_project,
+                item,
+                project=self.project,
+                actor=self.ada,
+            )
+        for user in [self.ada, self.cleo]:
+            for url in self.urls():
+                with self.subTest(user=user, url=url):
+                    self.assertNotIn("moved", self.text(user, url))
+
+    def test_on_to_a_third_project(self):
+        # Shop, which it only passed through, keeps no line; Website keeps
+        # its own
+        at(
+            NOW - dt.timedelta(minutes=30),
+            ops.move_to_project,
+            self.message,
+            project=self.shop,
+            actor=self.ada,
+        )
+        at(
+            NOW - dt.timedelta(minutes=20),
+            ops.move_to_project,
+            self.message,
+            project=self.third,
+            actor=self.ada,
+        )
+        self.assertNotIn(
+            "moved", self.text(self.ada, f"/projects/{self.shop.pk}/feed/")
+        )
+        website = self.text(self.ada, f"/projects/{self.project.pk}/feed/")
+        self.assertEqual(website.count("moved"), 1)
+        self.assertIn("Ada moved Kick-off to Shop", website)
+        # The line Website keeps, and the move from it to the end
+        text = self.text(self.ada, "/feed/")
+        self.assertEqual(text.count("moved Kick-off"), 2)
+        self.assertIn("Ada moved Kick-off from Website to Third", text)
+        self.assertIn("Ada moved Kick-off to Shop", text)
