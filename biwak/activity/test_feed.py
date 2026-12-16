@@ -2011,6 +2011,61 @@ class LatestLooksAheadTest(FeedBase):
         lines = self.lines(self.ada)
         self.assertEqual([e.action for e in lines], [Action.COMMENTED] * 8)
 
+    def test_a_clients_round_trip_through_an_internal_list(self):
+        # The client gets the first move and the last; the middle one,
+        # into the internal list, links them (found 2026-12-16 in
+        # verification round 33: "Ada moved Open point to Shared" for the
+        # client, nothing for staff and in the client's activity)
+        plans = ops.create_list(
+            project=self.project, title="Plans", creator=self.ada, visible=True
+        )
+        Event.objects.all().delete()
+        with self.at(100):
+            ops.move_todo(self.todo, todolist=plans, actor=self.ada)
+        with self.at(55):
+            ops.move_todo(self.todo, todolist=self.internal, actor=self.ada)
+        self.talk()
+        with self.at(5):
+            ops.move_todo(self.todo, todolist=self.shared, actor=self.ada)
+        for user in [self.ada, self.cleo]:
+            with self.subTest(user=user):
+                lines = self.lines(user)
+                self.assertEqual([e.action for e in lines], [Action.COMMENTED] * 8)
+
+    def queries(self, user):
+        self.client.force_login(user)
+        with (
+            time_machine.travel(NOW, tick=False),
+            CaptureQueriesContext(connection) as queries,
+        ):
+            self.client.get(self.project.get_absolute_url())
+        return len(queries)
+
+    def test_a_chain_is_read_at_once(self):
+        # Completed and reopened back and forth, each 50 minutes after the
+        # one before: the chain is followed in memory, the page's queries
+        # don't grow with its steps (a risk of verification round 33: two
+        # more per step)
+        self.talk()
+
+        def chain(steps):
+            Event.objects.filter(item=self.todo).delete()
+            for n in range(steps):
+                with self.at(5 + 50 * (steps - 1 - n)):
+                    if n % 2:
+                        ops.reopen(self.todo, actor=self.ada)
+                    else:
+                        ops.complete(self.todo, actor=self.ada)
+
+        for user in [self.ada, self.cleo]:
+            with self.subTest(user=user):
+                chain(2)
+                short = self.queries(user)
+                chain(12)
+                self.assertEqual(self.queries(user), short)
+                lines = self.lines(user)
+                self.assertEqual([e.action for e in lines], [Action.COMMENTED] * 8)
+
 
 class MoveBackTest(FeedBase):
     """A to-do moved into another column or list and back shows nothing,

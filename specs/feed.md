@@ -71,7 +71,12 @@ From the events (`biwak/activity/`, `notifications.md`);
   (the same item and person within the hour, read by `feed._others()`),
   as a page of the feed keeps them together (`_edge()`; found 2026-12-14
   in verification round 32: "Ada reopened Open point", the activity
-  nothing), reading at
+  nothing), following such a chain on through the changes the viewer
+  doesn't get, so a client's first move is reached through the move into
+  an internal list (found 2026-12-16 in verification round 33: "Ada
+  moved Open point to Shared" for a round trip), the rest of the day
+  read once and the chain followed in memory (`feed._paired_below()`:
+  the page's queries don't grow with a chain's steps), reading at
   most 100 events (`feed.LATEST_AT_MOST`): past that, in a busy minute
   (an "Assign…" of 150 to-dos), an assignment may show without its
   creation (decided 2026-12-14 by the user, verification round 30).

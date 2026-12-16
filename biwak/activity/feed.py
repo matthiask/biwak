@@ -1381,26 +1381,63 @@ def latest(events, count):
 
 
 def _paired_below(loaded, others):
-    """When the oldest of ``others`` (``_others()``) is which a person's
-    toggle or move of ``loaded`` may cancel out with: the same item, the
-    same person (``timeline.who()``), within ``_together()`` of their
-    oldest one loaded; None without any"""
+    """When the oldest toggle or move is which a person's toggle or move of
+    ``loaded`` may cancel out with: the same item, the same person
+    (``timeline.who()``), each within ``_together()`` of the one after it,
+    through ``others`` (``_others()``) as ``_edge()`` links them, so a
+    client's first move is reached through the move into an internal list
+    they don't get (found 2026-12-16 in verification round 33: "Ada moved
+    Open point to Shared" on the client's project page). What's beyond
+    ``others`` is read once, the rest of the day (a chain doesn't cross
+    midnight), and followed in memory: the page's queries don't grow with
+    a chain's steps (a risk of verification round 33). None without any."""
     from biwak.activity.timeline import who
 
+    changes = [e for e in loaded if e.action in NET_CHANGES and e.item_id]
     oldest = {}
-    for event in loaded:
-        if event.action in NET_CHANGES and event.item_id:
-            oldest[event.item_id, who(event)] = event
-    return min(
-        (
-            other.created_at
-            for other in others
-            if (event := oldest.get((other.item_id, who(other))))
-            and other.created_at <= event.created_at
-            and _together(other, event)
-        ),
-        default=None,
-    )
+    for event in changes:
+        oldest[event.item_id, who(event)] = event
+    if not oldest:
+        return None
+
+    def ends(pool):
+        """The oldest event reached from each person's oldest loaded one"""
+        chains = {}
+        for other in sorted(pool, key=lambda e: (e.created_at, e.pk), reverse=True):
+            chains.setdefault((other.item_id, who(other)), []).append(other)
+        reached = {}
+        for key, start in oldest.items():
+            current = start
+            for other in chains.get(key, ()):
+                if other.created_at <= current.created_at and _together(other, current):
+                    current = reached[key] = other
+        return reached
+
+    reached = ends(others)
+    # Below what ``_others()`` read, to the start of the day
+    low = min(e.created_at for e in changes) - MERGE_WINDOW
+    open_ends = [e for e in reached.values() if e.created_at - MERGE_WINDOW < low]
+    if open_ends:
+        start = min(
+            timezone.localtime(e.created_at).replace(
+                hour=0, minute=0, second=0, microsecond=0
+            )
+            for e in open_ends
+        )
+        known = {e.pk for e in others}
+        below = (
+            Event.objects
+            .filter(
+                item__in={e.item_id for e in open_ends},
+                action__in=NET_CHANGES,
+                created_at__gte=start,
+                created_at__lt=low,
+            )
+            .exclude(pk__in=known)
+            .only("pk", "item_id", "actor_id", "action", "created_at", "data")
+        )
+        reached = ends([*others, *below])
+    return min((e.created_at for e in reached.values()), default=None)
 
 
 def netted(events, *, others=None):
