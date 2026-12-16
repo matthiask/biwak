@@ -10,6 +10,7 @@ import re
 from biwak.activity import feed
 from biwak.activity.models import Action
 from biwak.activity.test_feed import NOW, FeedBase, event_at
+from biwak.projects.models import Membership
 
 
 FRAGMENT = {"HTTP_HX_FEED_PAGE": "true"}
@@ -140,3 +141,30 @@ class FeedPagesTest(FeedBase):
         self.client.force_login(self.ada)
         response = self.client.get("/feed/", {"before": "x"}, **FRAGMENT)
         self.assertEqual(response.status_code, 400)
+        # The same address answers the page and its entries, refused too
+        self.assertIn("HX-Feed-Page", response["Vary"])
+
+    def test_a_refused_filter_is_refused(self):
+        """The filtered person removed from the project between two pages:
+        the next page is refused, not everybody's entries under Bob's
+        (found 2026-12-16 in verification round 33); the page itself shows
+        the form's error"""
+        for n in range(feed.PAGE_SIZE):
+            event_at(
+                self.bob,
+                Action.EDITED,
+                self.todo,
+                NOW - dt.timedelta(minutes=5 * n + 2),
+            )
+        self.client.force_login(self.ada)
+        url = f"/projects/{self.project.pk}/feed/"
+        older = self.client.get(url, {"person": self.bob.pk}).context["older"]
+        self.assertIn(f"person={self.bob.pk}", older)
+        Membership.objects.filter(project=self.project, user=self.bob).delete()
+        response = self.client.get(older, **FRAGMENT)
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("HX-Feed-Page", response["Vary"])
+        self.assertNotContains(response, "wb-feed-entry", status_code=400)
+        page = self.client.get(older)
+        self.assertEqual(page.status_code, 200)
+        self.assertTrue(page.context["form"].errors)

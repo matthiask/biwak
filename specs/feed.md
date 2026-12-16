@@ -327,7 +327,9 @@ From the events (`biwak/activity/`, `notifications.md`);
   replaced link), when it comes into view or is activated (a click,
   Enter), the page fetches its address with the `HX-Feed-Page` header,
   which answers the entries and that page's "Older" only
-  (`activity/_feed_page.html`; `Vary: HX-Feed-Page`), and puts them in
+  (`activity/_feed_page.html`; `Vary: HX-Feed-Page`, also on the 400
+  for an invalid cursor: found 2026-12-16 in verification round 33),
+  and puts them in
   the link's place. An appended page without entries (trashed in
   between) shows nothing, not "Nothing yet." under the entries. At the
   seam a day already shown goes on in its section (`data-feed-day`), no
@@ -335,11 +337,31 @@ From the events (`biwak/activity/`, `notifications.md`);
   pages. While it loads, "Older" shows a small turning ring before its
   label (`aria-busy`, CSS only; still under reduced motion; decided
   2026-12-14 by the user). Activated, the focus goes to the first new
-  entry; a failed fetch leaves "Older" (activated: it opens the page). The address becomes the
-  appended page's (`history.replaceState`), the filters in it as in the
-  cursor's URL, so reloading and Back land on that page, at its top
-  (`history.scrollRestoration = "manual"` once something was appended:
-  the browser's position on the longer page would land below it). A page
+  entry; activated while scrolling's fetch of the same page runs, it
+  applies when that ends; an activated page coming back empty puts it on
+  the new "Older" or else the last entry (found 2026-12-16 in
+  verification round 33: nothing happened, the focus was lost); a
+  failed fetch leaves "Older" (activated: it opens the page), a redirect
+  too: signed out (or sent to set up a second factor) between
+  two pages, the sign-in page isn't appended (`response.redirected`, as
+  `live.js`; found 2026-12-16 in verification round 33).
+  A filter refused on an appended page (the filtered person or team
+  removed from the project between two pages) refuses the page (400),
+  not everybody's entries under the filtered ones: "Older" stays and,
+  activated, opens the page with the form's error (decided 2026-12-16 by
+  the user, verification round 33; the page alone ignores invalid
+  filters, as before). The address follows the page whose entries are
+  in view (`history.replaceState`): an appended page's once its first
+  entry reaches the top of the window, the earlier page's again when
+  scrolling up past it, only as the reader scrolls (decided 2026-12-16 by
+  the user, verification round 33: it followed the page fetched, 600 px
+  ahead, so a short first page changed it before any scrolling, and
+  reloading or Back after opening an entry near a page's end skipped
+  what was read). The filters are in it as in the cursor's URL, so
+  reloading and Back land on that page, at its top
+  (`history.scrollRestoration = "manual"` at an appended page's address:
+  the browser's position on the longer page would land below it; back at
+  the address the page was opened at, the browser's way again). A page
   opened at `?before=` offers a quiet "Newest" at its top, the same
   filters without the cursor (there was no way back but the navigation).
   Only the activity and a project's activity page this way; Home, a
