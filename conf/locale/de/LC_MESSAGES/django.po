@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 21:05+0100\n"
+"POT-Creation-Date: 2026-12-16 22:08+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -2208,6 +2208,10 @@ msgstr "Team"
 #: biwak/activity/views.py
 msgid "Action"
 msgstr "Aktion"
+
+#: biwak/activity/views.py
+msgid "Not a choice here, ignored."
+msgstr "Hier nicht wählbar, ignoriert."
 
 #: biwak/activity/views.py biwak/projects/overview.py biwak/templates/base.html
 #: biwak/templates/projects/project_detail.html

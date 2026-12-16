@@ -31,6 +31,7 @@
             <label class="form-label small mb-1" for="{{ field.id_for_label }}">{{ field.label|capfirst }}</label>
             {{ field }}
           {% endif %}
+          {% for error in field.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
         </div>
       {% endfor %}
       {% include "_filter_buttons.html" with reset_url=url %}

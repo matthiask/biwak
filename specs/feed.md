@@ -372,7 +372,10 @@ From the events (`biwak/activity/`, `notifications.md`);
   not everybody's entries under the filtered ones: "Older" stays and,
   activated, opens the page with the form's error (decided 2026-12-16 by
   the user, verification round 33; the page alone ignores invalid
-  filters, as before). The address follows the page whose entries are
+  filters, as before), a short text by the field, "Not a choice here,
+  ignored." (every field's `invalid_choice`), not only `aria-invalid`,
+  as the to-dos page shows its fields' errors (decided 2026-12-16 by the
+  user, verification round 33). The address follows the page whose entries are
   in view (`history.replaceState`): an appended page's once its first
   entry reaches the top of the window, the earlier page's again when
   scrolling up past it, only as the reader scrolls (decided 2026-12-16 by
