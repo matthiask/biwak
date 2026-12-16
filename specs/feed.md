@@ -263,7 +263,9 @@ From the events (`biwak/activity/`, `notifications.md`);
     "(inactive)" as in their avatars' titles; the viewer's own face is
     always among the eight, behind the others, "+N" never stands for
     them (both decided 2026-12-14 by the user, verification round 32),
-    above the text around it, in 200 ms (without motion they just
+    and names them to screen readers too, "3 more: …" as its
+    `aria-label` (decided 2026-12-16 by the user, verification round 33:
+    on hover only), above the text around it, in 200 ms (without motion they just
     appear); pure CSS. One face doesn't open. The headline is "Conversation on …" again
     (decided 2026-12-14 by the user: naming the others left the viewer
     out, which didn't make sense, and the faces show who took part;

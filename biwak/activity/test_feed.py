@@ -668,6 +668,13 @@ class ConversationTest(FeedBase):
             self.client.get("/feed/"),
             'title="Person7 Example, Person8 Example, Person9 Example (inactive)"',
         )
+        # Named to screen readers too, not only on hover (decided
+        # 2026-12-16 by the user, verification round 33)
+        self.assertIn(
+            'role="img" aria-label="3 more: Person7 Example, Person8 Example,'
+            ' Person9 Example (inactive)"',
+            squash(self.client.get("/feed/")),
+        )
         # Somebody who didn't comment: the first eight, then "+3"
         eve = person("Eve")
         Membership.objects.create(project=self.project, user=eve)
