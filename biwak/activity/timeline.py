@@ -142,33 +142,32 @@ NET_TOGGLES = {
         {Action.VISIBILITY_CHANGED},
         lambda event: bool(event.data.get("visible")),
     ),
+    # Trashed and restored, an Undo, as ``TOGGLES`` combine them (decided
+    # 2026-12-16 by the user, verification round 33). Trashing tells
+    # nobody (the item is in the trash), so the lantern and mails only
+    # ever have the restoring.
+    "trash": (
+        {Action.TRASHED, Action.RESTORED},
+        lambda event: event.action == Action.TRASHED,
+    ),
 }
-
-
-def _unseen(event):
-    """An event left out (one of ``others``) which the viewer doesn't get
-    because it happened out of clients' sight: for a client, the same
-    person's moves and switches through what they don't see, still part of
-    that person's run (verification round 31: a move into an internal list
-    and back showed the client "moved … to Shared", staff nothing). Staff
-    get those, so for them it's one beyond the page."""
-    return getattr(event, "is_client_visible", True) is False
 
 
 def _runs(pairs, together):
     """Each person's consecutive events of an item (``_in_order()``'s
-    pairs): ``{item ID: [run, …]}``, a run oldest first. Another person's
-    event left out breaks a run up; the same person's left out ones the
-    viewer doesn't get (``_unseen()``) are part of it."""
+    pairs): ``{item ID: [run, …]}``, a run oldest first. Those left out
+    (``others``) count as the viewer's: another person's breaks a run up,
+    the same person's are part of it, whether the viewer doesn't get them
+    because they happened out of clients' sight (verification round 31: a
+    move into an internal list and back showed the client "moved … to
+    Shared", staff nothing), because a filter leaves them out (decided
+    2026-12-16 by the user, verification round 33: under the action filter
+    a completion reopened within the hour showed) or because they're on
+    another page."""
     runs = {}
-    for event, other in pairs:
+    for event, _other in pairs:
         item_runs = runs.setdefault(event.item_id, [])
-        last = item_runs[-1][-1] if item_runs and item_runs[-1] else None
-        if other and not _unseen(event):
-            # Another person's event left out ends the run before it
-            if last is not None and who(last) != who(event):
-                item_runs.append([])
-            continue
+        last = item_runs[-1][-1] if item_runs else None
         if last is not None and who(last) == who(event) and together(last, event):
             item_runs[-1].append(event)
         else:
@@ -206,12 +205,21 @@ def _move_kind(event):
     """A move's kind ("group" or "list"), where to and where from, and the
     column it ended up in and came from (a list move's ``group_id`` and
     ``group_was``, ``UNKNOWN`` for older ones); None for moves recorded
-    before they said where from"""
+    before they said where from. An item at the top of a project moved to
+    another one: a "list" move between ``("project", ID)``s."""
     data = event.data
     if "group" in data:
         to, was = data.get("group_id"), data.get("group_was", UNKNOWN)
         kind = "group"
         column, column_was = to, was
+    elif "to_id" not in data and "from_project_id" in data:
+        # A list, message, doc, folder … moved to another project, which
+        # nets out like a to-do's move into another list (decided
+        # 2026-12-16 by the user, verification round 33)
+        to = ("project", data.get("to_project_id"))
+        was = ("project", data["from_project_id"])
+        kind = "list"
+        column = column_was = None
     else:
         to, was = data.get("to_id"), data.get("to_was", UNKNOWN)
         kind = "list"
@@ -308,32 +316,31 @@ def moved_back(events, *, together=_always, others=(), anybody=False):
     return result
 
 
-def moved_from(events, *, together=_always, others=()):
-    """``{ID: event}``: the moves shown of each run of ``moved_back()``
-    whose first move to another project it hides, and that move, whose
-    source project their line keeps ("moved Open point from Website to
-    Later", decided 2026-12-14 by the user, verification round 31). A run
-    back in the project it started in is a move within it: its moves to
-    another project shown map to None, their line without the projects
-    ("moved Open point to Plans", decided 2026-12-14 by the user,
-    verification round 32: it read "from Website to Website")."""
+def run_spans(events, *, together=_always, others=()):
+    """``{ID: (start, end, first)}``: for the moves of each run of
+    ``moved_back()`` with a move to another project, the project the run
+    started in and the one it ended in, and its first move to another
+    project, also one ``moved_back()`` hides, whose source project the
+    line keeps ("moved Open point from Website to Later", decided
+    2026-12-14 by the user, verification round 31). A run back in the
+    project it started in is a move within it, its line without the
+    projects ("moved Open point to Plans", decided 2026-12-14 by the user,
+    verification round 32: it read "from Website to Website");
+    ``feed.final_state()`` puts runs one after another (found 2026-12-16
+    in verification round 33)."""
     result = {}
     for item_runs in _move_runs(
         events, together=together, others=others, anybody=False
     ).values():
         for run in filter(None, item_runs):
             across = [m[0] for m in run if "from_project_id" in m[0].data]
-            hidden = _net_moves(run)
-            if across and across[-1].data.get("to_project_id") == across[0].data.get(
-                "from_project_id"
-            ):
-                result |= dict.fromkeys(
-                    (move.pk for move in across if move.pk not in hidden), None
+            if across:
+                span = (
+                    across[0].data["from_project_id"],
+                    across[-1].data.get("to_project_id"),
+                    across[0],
                 )
-            elif across and across[0].pk in hidden:
-                for move in run:
-                    if move[0].pk not in hidden:
-                        result[move[0].pk] = across[0]
+                result |= dict.fromkeys((move[0].pk for move in run), span)
     return result
 
 

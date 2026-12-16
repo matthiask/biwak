@@ -1,0 +1,354 @@
+"""What cancels out in the feed (specs/feed.md, "Completing and reopening
+back and forth"), as found in verification round 33"""
+
+import datetime as dt
+
+import time_machine
+
+from biwak.activity import mentions
+from biwak.activity.models import Event
+from biwak.activity.test_feed import NOW, FeedBase, page_text
+from biwak.bookmarks.operations import add_bookmark
+from biwak.items import operations as ops
+from biwak.test_utils import project
+
+
+def at(when, change, *args, **kwargs):
+    """``change(*args, **kwargs)`` at the time ``when``"""
+    with time_machine.travel(when, tick=False):
+        return change(*args, **kwargs)
+
+
+def activity(text):
+    """A page's text after the filters' form"""
+    return text.split(" Filter ")[-1]
+
+
+@time_machine.travel(NOW, tick=False)
+class HiddenChainTest(FeedBase):
+    """A client's move whose run through internal lists began more than an
+    hour before: hidden as staff see it hidden, the run's moves out of the
+    client's sight read back along the chain (found 2026-12-16 in
+    verification round 33: ``_others()`` read an hour back)"""
+
+    def setUp(self):
+        super().setUp()
+        drafts = ops.create_list(project=self.project, title="Drafts", creator=self.ada)
+        Event.objects.all().delete()
+        start = NOW - dt.timedelta(hours=2)
+        for minutes, todolist in [(0, self.internal), (50, drafts), (100, self.shared)]:
+            at(
+                start + dt.timedelta(minutes=minutes),
+                ops.move_todo,
+                self.todo,
+                todolist=todolist,
+                actor=self.ada,
+            )
+
+    def text(self, user, url):
+        self.client.force_login(user)
+        return activity(page_text(self.client.get(url)))
+
+    def test_the_activity(self):
+        for user in [self.ada, self.cleo]:
+            with self.subTest(user=user):
+                self.assertNotIn("moved Open point", self.text(user, "/feed/"))
+        # Staff with "visible to clients" too
+        self.assertNotIn("moved Open point", self.text(self.ada, "/feed/?clients=on"))
+
+    def test_the_project_page_and_home(self):
+        add_bookmark(self.cleo, project=self.project)
+        for url in [self.project.get_absolute_url(), "/"]:
+            with self.subTest(url=url):
+                self.assertNotIn("moved Open point", self.text(self.cleo, url))
+
+
+@time_machine.travel(NOW, tick=False)
+class ActionFilterTest(FeedBase):
+    """Under the action filter a completion the same person reopened within
+    the hour shows nothing, as unfiltered, whatever the to-do's visibility
+    (decided 2026-12-16 by the user, verification round 33: it showed for
+    a visible to-do, not for an internal one, and only with something
+    newer on the page)"""
+
+    def completed(self, user):
+        self.client.force_login(user)
+        return activity(page_text(self.client.get("/feed/?action=completed")))
+
+    def test_reopened_within_the_hour(self):
+        for todo in [self.todo, self.secret]:
+            at(NOW - dt.timedelta(minutes=30), ops.complete, todo, actor=self.ada)
+            at(NOW - dt.timedelta(minutes=20), ops.reopen, todo, actor=self.ada)
+        self.assertNotIn("completed", self.completed(self.ada))
+        # Something newer on the page changes nothing
+        other = ops.create_todo(todolist=self.shared, title="Other", creator=self.bob)
+        ops.complete(other, actor=self.bob)
+        text = self.completed(self.ada)
+        self.assertIn("Bob completed Other", text)
+        self.assertNotIn("Ada completed", text)
+        self.assertNotIn("Ada completed", self.completed(self.cleo))
+
+    def test_reopened_by_somebody_else_shows(self):
+        at(NOW - dt.timedelta(minutes=30), ops.complete, self.todo, actor=self.ada)
+        at(NOW - dt.timedelta(minutes=20), ops.reopen, self.todo, actor=self.bob)
+        self.assertIn("Ada completed Open point", self.completed(self.ada))
+
+    def test_reopened_after_more_than_an_hour_shows(self):
+        at(NOW - dt.timedelta(minutes=90), ops.complete, self.todo, actor=self.ada)
+        at(NOW - dt.timedelta(minutes=20), ops.reopen, self.todo, actor=self.ada)
+        self.assertIn("Ada completed Open point", self.completed(self.ada))
+
+    def test_along_a_chain(self):
+        # Completed, reopened, completed and reopened, each within the hour
+        # of the one before: back where it started
+        for minutes, change in [(150, ops.complete), (100, ops.reopen)]:
+            at(NOW - dt.timedelta(minutes=minutes), change, self.todo, actor=self.ada)
+        for minutes, change in [(50, ops.complete), (0, ops.reopen)]:
+            at(NOW - dt.timedelta(minutes=minutes), change, self.todo, actor=self.ada)
+        self.assertNotIn("completed", self.completed(self.ada))
+
+
+@time_machine.travel(NOW, tick=False)
+class MovesOfTwoRunsTest(FeedBase):
+    """A person's moves of a to-do another person's move breaks up, one row
+    where that move is left out (filtered by the person, a client): from
+    where the first began to where the last ended (found 2026-12-16 in
+    verification round 33: "Ada moved Open point from Website to
+    Website")"""
+
+    def setUp(self):
+        super().setUp()
+        self.shop = project("Shop", members=[self.ada, self.bob, self.cleo])
+        self.inbox = ops.create_list(
+            project=self.shop, title="Inbox", creator=self.ada, visible=True
+        )
+        self.later = ops.create_list(project=self.shop, title="Later", creator=self.ada)
+        Event.objects.all().delete()
+
+    def move(self, minutes, actor, todolist):
+        at(
+            NOW - dt.timedelta(minutes=minutes),
+            ops.move_todos_to,
+            [self.todo],
+            todolist=todolist,
+            actor=actor,
+        )
+
+    def text(self, user, url):
+        self.client.force_login(user)
+        return activity(page_text(self.client.get(url)))
+
+    def test_there_and_back_with_somebody_elses_move_between(self):
+        self.move(30, self.ada, self.inbox)
+        self.move(20, self.bob, self.later)
+        self.move(10, self.ada, self.shared)
+        whole = self.text(self.ada, "/feed/")
+        self.assertEqual(whole.count("moved Open point"), 3)
+        # Back in Website: the move within it
+        for user, url in [
+            (self.ada, f"/feed/?person={self.ada.pk}&kind=todo"),
+            (self.cleo, "/feed/"),
+        ]:
+            with self.subTest(user=user, url=url):
+                text = self.text(user, url)
+                self.assertEqual(text.count("moved Open point"), 1)
+                self.assertIn("Ada moved Open point to Shared", text)
+                self.assertNotIn("Website to Website", text)
+
+    def test_back_then_on_to_a_third_project(self):
+        plans = ops.create_list(
+            project=self.project, title="Plans", creator=self.ada, visible=True
+        )
+        third = project("Third", members=[self.ada, self.cleo])
+        backlog = ops.create_list(
+            project=third, title="Backlog", creator=self.ada, visible=True
+        )
+        Event.objects.all().delete()
+        self.move(40, self.ada, self.inbox)
+        self.move(35, self.ada, plans)
+        at(
+            NOW - dt.timedelta(minutes=30),
+            ops.move_todo,
+            self.todo,
+            todolist=self.internal,
+            actor=self.bob,
+        )
+        self.move(20, self.ada, backlog)
+        for user, url in [
+            (self.ada, f"/feed/?person={self.ada.pk}"),
+            (self.cleo, "/feed/"),
+        ]:
+            with self.subTest(user=user, url=url):
+                text = self.text(user, url)
+                self.assertEqual(text.count("moved Open point"), 1)
+                self.assertIn("Ada moved Open point from Website to Third", text)
+
+
+@time_machine.travel(NOW, tick=False)
+class ItemsMovedBackTest(FeedBase):
+    """Lists, messages, docs and folders moved to another project and back
+    within the hour net out like to-dos, the lines both projects keep too
+    (decided 2026-12-16 by the user, verification round 33: four lines)"""
+
+    def setUp(self):
+        super().setUp()
+        self.shop = project("Shop", members=[self.ada, self.cleo])
+        self.third = project("Third", members=[self.ada, self.cleo])
+        self.message = ops.create_message(
+            project=self.project, title="Kick-off", creator=self.ada, visible=True
+        )
+        Event.objects.all().delete()
+
+    def text(self, user, url):
+        self.client.force_login(user)
+        return activity(page_text(self.client.get(url)))
+
+    def urls(self):
+        return [
+            "/feed/",
+            f"/feed/?person={self.ada.pk}",
+            f"/projects/{self.project.pk}/feed/",
+            f"/projects/{self.shop.pk}/feed/",
+        ]
+
+    def test_there_and_back(self):
+        for item in [self.shared, self.message]:
+            at(
+                NOW - dt.timedelta(minutes=30),
+                ops.move_to_project,
+                item,
+                project=self.shop,
+                actor=self.ada,
+            )
+            at(
+                NOW - dt.timedelta(minutes=20),
+                ops.move_to_project,
+                item,
+                project=self.project,
+                actor=self.ada,
+            )
+        for user in [self.ada, self.cleo]:
+            for url in self.urls():
+                with self.subTest(user=user, url=url):
+                    self.assertNotIn("moved", self.text(user, url))
+
+    def test_on_to_a_third_project(self):
+        # Shop, which it only passed through, keeps no line; Website keeps
+        # its own
+        at(
+            NOW - dt.timedelta(minutes=30),
+            ops.move_to_project,
+            self.message,
+            project=self.shop,
+            actor=self.ada,
+        )
+        at(
+            NOW - dt.timedelta(minutes=20),
+            ops.move_to_project,
+            self.message,
+            project=self.third,
+            actor=self.ada,
+        )
+        self.assertNotIn(
+            "moved", self.text(self.ada, f"/projects/{self.shop.pk}/feed/")
+        )
+        website = self.text(self.ada, f"/projects/{self.project.pk}/feed/")
+        self.assertEqual(website.count("moved"), 1)
+        self.assertIn("Ada moved Kick-off to Shop", website)
+        # The line Website keeps, and the move from it to the end
+        text = self.text(self.ada, "/feed/")
+        self.assertEqual(text.count("moved Kick-off"), 2)
+        self.assertIn("Ada moved Kick-off from Website to Third", text)
+        self.assertIn("Ada moved Kick-off to Shop", text)
+
+
+@time_machine.travel(NOW, tick=False)
+class TrashedAndRestoredTest(FeedBase):
+    """Trashed and restored within the hour (an Undo) nets out in the feed,
+    as the timeline combines them (decided 2026-12-16 by the user,
+    verification round 33)"""
+
+    def text(self, user, url="/feed/"):
+        self.client.force_login(user)
+        return activity(page_text(self.client.get(url)))
+
+    def test_within_the_hour(self):
+        at(NOW - dt.timedelta(minutes=30), ops.trash, self.todo, actor=self.ada)
+        at(NOW - dt.timedelta(minutes=20), ops.restore, self.todo, actor=self.ada)
+        for user in [self.ada, self.cleo]:
+            for url in [
+                "/feed/",
+                f"/feed/?person={self.ada.pk}",
+                "/feed/?action=restored",
+                self.project.get_absolute_url(),
+            ]:
+                with self.subTest(user=user, url=url):
+                    text = self.text(user, url)
+                    self.assertNotIn("trashed Open point", text)
+                    self.assertNotIn("restored Open point", text)
+
+    def test_trashed_again_shows_the_last(self):
+        at(NOW - dt.timedelta(minutes=30), ops.trash, self.todo, actor=self.ada)
+        at(NOW - dt.timedelta(minutes=20), ops.restore, self.todo, actor=self.ada)
+        at(NOW - dt.timedelta(minutes=10), ops.trash, self.todo, actor=self.ada)
+        at(NOW - dt.timedelta(minutes=5), ops.restore, self.todo, actor=self.bob)
+        text = self.text(self.ada)
+        self.assertEqual(text.count("Open point"), 2)
+        self.assertIn("Bob restored Open point", text)
+        self.assertIn("Ada trashed Open point", text)
+
+    def test_more_than_an_hour_apart_shows(self):
+        at(NOW - dt.timedelta(minutes=90), ops.trash, self.todo, actor=self.ada)
+        at(NOW - dt.timedelta(minutes=20), ops.restore, self.todo, actor=self.ada)
+        text = self.text(self.ada)
+        self.assertIn("Ada restored Open point", text)
+        self.assertIn("Ada trashed Open point", text)
+
+
+class NobodyLeftTest(FeedBase):
+    """Assignments with everybody taken off again within the creation's
+    minute are left out under the action filter and not counted in a
+    merged line, unless they mention the reader, as on Home (decided
+    2026-12-16 by the user, verification round 33: "Ada created Pack"
+    under "assigned", a row "Pack" with nobody in "assigned 2 to-dos")"""
+
+    def text(self, user, url):
+        self.client.force_login(user)
+        return activity(page_text(self.client.get(url)))
+
+    def test_left_out(self):
+        pack = ops.create_todo(
+            todolist=self.shared, title="Pack", creator=self.ada, assignees=[self.bob]
+        )
+        ops.unassign(pack, [self.bob], actor=self.ada)
+        ops.create_todo(
+            todolist=self.shared, title="Ship", creator=self.ada, assignees=[self.bob]
+        )
+        for user in [self.ada, self.bob, self.cleo]:
+            with self.subTest(user=user):
+                text = self.text(user, "/feed/?action=assigned")
+                self.assertIn("Ada assigned Bob to Ship", text)
+                self.assertNotIn("Pack", text)
+                self.assertNotIn("2 to-dos", text)
+
+    def test_alone(self):
+        pack = ops.create_todo(
+            todolist=self.shared, title="Pack", creator=self.ada, assignees=[self.bob]
+        )
+        ops.unassign(pack, [self.bob], actor=self.ada)
+        self.assertNotIn("Pack", self.text(self.ada, "/feed/?action=assigned"))
+
+    def test_mentioning_the_reader(self):
+        # Brought in by the mention: the creation's line, as on Home
+        asked = ops.create_todo(
+            todolist=self.shared,
+            title="Asked",
+            notes=f"Ask {mentions.syntax(self.bob)}",
+            creator=self.ada,
+            assignees=[self.bob],
+        )
+        ops.unassign(asked, [self.bob], actor=self.ada)
+        self.assertIn(
+            "Ada created Asked", self.text(self.bob, "/feed/?action=assigned")
+        )
+        self.assertNotIn("Asked", self.text(self.ada, "/feed/?action=assigned"))

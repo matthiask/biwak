@@ -372,6 +372,13 @@ def attach(events, user, *, taken_off=False):
             and bool(event.data.get("taken_off"))
             and not assigned_ids(event)
         )
+        # Not news, unless it mentions the reader (Home brings it in for
+        # that): out of the entries (``merge()``; decided 2026-12-16 by the
+        # user, verification round 33: "Ada created Pack" under the action
+        # filter, a row "Pack" with nobody in "assigned 2 to-dos")
+        event.left_out = event.nobody_left and user.pk not in event.data.get(
+            "mentioned", ()
+        )
         event.is_self_removal = is_self_removal(event)
         if event.action == Action.EDITED and "people_was" in event.data:
             added, removed = _people_changed(event)
@@ -837,16 +844,16 @@ def final_state(events):
     """One event saying what the ``events`` (of one item in one entry,
     newest first) did together (decided 2026-12-14 by the user): the newest,
     a move's target the last one's and its source project the first move
-    to another project's, also one ``moved_back()`` hid (``moved_from``),
-    none for moves back into the project they started from (``moved_from``
-    None: a move within it);
+    to another project's, also one ``moved_back()`` hid (``run_span``),
+    none for moves back into the project they started from (a move within
+    it), also across runs (found 2026-12-16 in verification round 33);
     assignments, removals and shares naming everybody once, oldest first;
     a check-in's people asked from before the first change to after the
     last; to-dos added summed up. A copy where it differs from the newest,
     with what ``attach()`` added for the viewer, so it says nothing the
     events wouldn't."""
     latest = events[0]
-    if len(events) == 1 and not hasattr(latest, "moved_from"):
+    if len(events) == 1 and not getattr(latest, "run_span", None):
         return latest
     oldest = events[-1]
     row = copy.copy(latest)
@@ -872,29 +879,33 @@ def final_state(events):
         row.assignee_names = list(row.assignee_links.values())
         row.is_self_assigned = took_it_on(row)
         row.is_self_removal = is_self_removal(row)
-    elif latest.action == Action.MOVED and any(
-        getattr(event, "moved_from", False) is None for event in events
+    elif latest.action == Action.MOVED and (
+        spans := [e.run_span for e in reversed(events) if getattr(e, "run_span", None)]
     ):
-        # Out to another project and back into another list of this one
-        # within the hour: the move within it (decided 2026-12-14 by the
-        # user, verification round 32: "from Website to Website")
-        for key in ("from_project", "from_project_id", "to_project", "to_project_id"):
-            row.data.pop(key, None)
-        row.source_project = row.target_project = ""
-    elif latest.action == Action.MOVED:
-        # From the first move to another project, also one ``moved_back()``
-        # hid (``timeline.moved_from()``), the target the last move's
-        # (decided 2026-12-14 by the user, verification round 31: "moved
-        # Open point from Website", the column it went on into lost)
-        across = [
-            move
-            for event in reversed(events)
-            for move in (getattr(event, "moved_from", None), event)
-            if move is not None and "from_project_id" in move.data
-        ]
-        row.source_project = getattr(across[0], "source_project", "") if across else ""
-        if across:
-            row.data["from_project_id"] = across[0].data["from_project_id"]
+        # Runs to another project one after another (found 2026-12-16 in
+        # verification round 33: two runs, another person's move between
+        # them left out, read "from Website to Website"): from where the
+        # first began to where the last ended
+        start, first = spans[0][0], spans[0][2]
+        if start == spans[-1][1]:
+            # Back in the project it started in: the move within it
+            # (decided 2026-12-14 by the user, verification round 32:
+            # "from Website to Website")
+            for key in (
+                "from_project",
+                "from_project_id",
+                "to_project",
+                "to_project_id",
+            ):
+                row.data.pop(key, None)
+            row.source_project = row.target_project = ""
+        else:
+            # From the first move to another project, also one
+            # ``moved_back()`` hid, the target the last move's (decided
+            # 2026-12-14 by the user, verification round 31: "moved Open
+            # point from Website", the column it went on into lost)
+            row.source_project = getattr(first, "source_project", "")
+            row.data["from_project_id"] = start
     elif latest.action == Action.EDITED:
         if all("people_was" in event.data for event in events):
             row.data["people_was"] = oldest.data["people_was"]
@@ -980,6 +991,8 @@ NET_CHANGES = {
     Action.REOPENED,
     Action.MOVED,
     Action.VISIBILITY_CHANGED,
+    Action.TRASHED,
+    Action.RESTORED,
 }
 
 
@@ -990,11 +1003,9 @@ def _edge(events, size):
     Conversations don't count: ``page()`` completes them. What may cancel
     out links a person's toggles and moves of an item each within the
     hour of the one before, through those the viewer doesn't get
-    (``timeline._unseen()``): a client's moves through an internal list
-    and back stay on one page, as staff's (found 2026-12-14, verification
-    round 32: "moved … to Shared" on one page, "to Plans" on the next)."""
-    from biwak.activity.timeline import _unseen
-
+    (``_others()``): a client's moves through an internal list and back
+    stay on one page, as staff's (found 2026-12-14, verification round 32:
+    "moved … to Shared" on one page, "to Plans" on the next)."""
     position = {event.pk: n for n, event in enumerate(events)}
     reach = list(range(len(events)))  # the furthest partner of each event
 
@@ -1013,7 +1024,7 @@ def _edge(events, size):
     changes = sorted(
         [
             *((e, False) for e in events if e.action in NET_CHANGES and e.item_id),
-            *((e, True) for e in others if _unseen(e)),
+            *((e, True) for e in others),
         ],
         key=lambda pair: (pair[0].created_at, pair[0].pk),
     )
@@ -1038,26 +1049,56 @@ def _edge(events, size):
 
 
 def _others(events):
-    """The toggles and moves of the items of ``events`` between the first
-    (less ``MERGE_WINDOW``) and the last of them which aren't in
-    ``events`` (a person's feed leaves out the others'): another person's
-    still breaks up what cancels out, so a person's feed shows that
-    person's events as the whole feed does; those out of clients' sight
-    are still part of their person's run (``timeline._runs()``), so a
-    client never sees a move or a switch staff see cancelled out (found
-    2026-12-14, verification round 31)"""
+    """The toggles and moves of the items of ``events`` which aren't in
+    ``events``, from an hour before the first of them to an hour after the
+    last, and on along a run reaching beyond that (``_run_reach()``):
+    another person's (a person's feed leaves out the others') still breaks
+    up what cancels out, so a person's feed shows that person's events as
+    the whole feed does; the same person's are part of their run
+    (``timeline._runs()``), those out of clients' sight (found 2026-12-14,
+    verification round 31: a client saw a move staff saw cancelled out),
+    also where the run through them began more than an hour before (found
+    2026-12-16 in verification round 33: read a fixed hour back), and
+    those the filters leave out, also after the page's newest (decided
+    2026-12-16 by the user, verification round 33: under the action
+    filter a completion reopened within the hour showed). A query, another
+    per hour a run reaches further."""
     changes = [e for e in events if e.action in NET_CHANGES and e.item_id]
     if not changes:
         return []
-    times = [e.created_at for e in changes]
+    known = [e.pk for e in changes]
+    low = min(e.created_at for e in changes) - MERGE_WINDOW
+    high = max(e.created_at for e in changes) + MERGE_WINDOW
+    # Read for each item, as far as its runs may reach
+    read = dict.fromkeys({e.item_id for e in changes}, (low, high))
+    found = _changes_between([(item_id, low, high) for item_id in read], known)
+    while True:
+        ranges = []
+        for item_id, (start, end) in _run_reach(changes, found).items():
+            first, last = read[item_id]
+            if start < first:
+                ranges.append((item_id, start, first))
+            if end > last:
+                ranges.append((item_id, last, end))
+            read[item_id] = (min(start, first), max(end, last))
+        if not ranges:
+            return found
+        more = _changes_between(ranges, [*known, *(e.pk for e in found)])
+        if not more:
+            return found
+        found += more
+
+
+def _changes_between(ranges, known):
+    """The toggles and moves of items in their ``ranges`` (``[(item ID,
+    start, end)]``), not ``known`` (IDs)"""
+    within = Q()
+    for item_id, start, end in ranges:
+        within |= Q(item=item_id, created_at__range=(start, end))
     return list(
         Event.objects
-        .filter(
-            item__in={e.item_id for e in changes},
-            action__in=NET_CHANGES,
-            created_at__range=(min(times) - MERGE_WINDOW, max(times)),
-        )
-        .exclude(pk__in=[e.pk for e in changes])
+        .filter(within, action__in=NET_CHANGES)
+        .exclude(pk__in=known)
         .only(
             "pk",
             "item_id",
@@ -1070,17 +1111,106 @@ def _others(events):
     )
 
 
+def _net_group(event):
+    """What an event may cancel out with: the moves, or a group of
+    ``timeline.NET_TOGGLES``"""
+    from biwak.activity.timeline import NET_TOGGLES
+
+    if event.action == Action.MOVED:
+        return "moved"
+    return next(
+        (
+            group
+            for group, (actions, _s) in NET_TOGGLES.items()
+            if event.action in actions
+        ),
+        None,
+    )
+
+
+def _time(event):
+    return (event.created_at, event.pk)
+
+
+def _beyond(event, sign):
+    """An hour before (``sign`` -1) or after (1) the event, not beyond its
+    local day (``_together()``)"""
+    local = timezone.localtime(event.created_at)
+    day = local.replace(hour=0, minute=0, second=0, microsecond=0)
+    if sign < 0:
+        return max(local - MERGE_WINDOW, day)
+    return min(local + MERGE_WINDOW, day + dt.timedelta(days=1))
+
+
+def _run_reach(changes, found):
+    """``{item ID: (start, end)}``: how far an item's runs with one of
+    ``changes`` may reach beyond the toggles and moves known (``changes``
+    and ``found``): ``_beyond()`` the oldest and the newest known where
+    their runs (the same person's, each within ``_together()`` of the one
+    before) have one of ``changes``, else the oldest's and newest's time"""
+    from biwak.activity.timeline import who
+
+    sequences = {}
+    for event in sorted([*changes, *found], key=_time):
+        sequences.setdefault((event.item_id, _net_group(event)), []).append(event)
+    ids = {e.pk for e in changes}
+
+    def run_has_change(sequence):
+        """Whether the run of the sequence's first event has a change"""
+        n = 0
+        while True:
+            if sequence[n].pk in ids:
+                return True
+            if not (
+                n + 1 < len(sequence)
+                and who(sequence[n + 1]) == who(sequence[n])
+                and _together(*sorted(sequence[n : n + 2], key=_time))
+            ):
+                return False
+            n += 1
+
+    reach = {}
+    for (item_id, _group), sequence in sequences.items():
+        oldest, newest = sequence[0], sequence[-1]
+        start = _beyond(oldest, -1) if run_has_change(sequence) else oldest.created_at
+        end = (
+            _beyond(newest, 1) if run_has_change(sequence[::-1]) else newest.created_at
+        )
+        if item_id in reach:
+            start, end = min(start, reach[item_id][0]), max(end, reach[item_id][1])
+        reach[item_id] = (start, end)
+    return reach
+
+
 # An assignment this close after its creation was made with it
 WITH_CREATION = dt.timedelta(minutes=1)
 
 
 def _is_trace(event):
     """The line a project keeps for the to-dos moved out of it to another
-    project (``items.operations.move_todos_to()``)"""
+    project (``items.operations.move_todos_to()``), or for a list, message,
+    doc … (``move_to_project()``, its ``kind``)"""
     return (
         event.item_id is None
         and event.action == Action.MOVED
-        and bool(event.data.get("todos"))
+        and bool(event.data.get("todos") or event.data.get("kind"))
+    )
+
+
+def _of_trace(trace, move):
+    """Whether the move of an item (``kind`` loaded) may be one of the
+    trace's: its actor's, between the same projects, into the same list
+    (to-dos) or of the same kind (an item at the top)"""
+    data = move.data
+    return (
+        trace.actor_id == move.actor_id
+        and trace.project_id == data.get("from_project_id")
+        and trace.data.get("to_project_id") == data.get("to_project_id")
+        and (
+            trace.data.get("to_id") == data.get("to_id")
+            if trace.data.get("todos")
+            else "to_id" not in data and move.item.kind == trace.data.get("kind")
+        )
     )
 
 
@@ -1090,9 +1220,12 @@ def without_round_trips(events):
     through it (``timeline.passed_through()``; decided 2026-12-14 by the
     user, verification rounds 31 and 32: "moved 1 to-do to Inbox in Shop"
     after it came back, kept when it moved on there); one of several back
-    counts the others ("moved 1 to-do", a copy). Each line's own moves are those of
-    its actor, between the same projects into the same list, recorded
-    with it (within ``WITH_CREATION``); the moves of their to-dos are read
+    counts the others ("moved 1 to-do", a copy). The same for the lines of
+    lists, messages, docs … (decided 2026-12-16 by the user, verification
+    round 33). Each line's own moves are those of its actor, between the
+    same projects into the same list (to-dos) or of the same kind,
+    recorded with it (within ``WITH_CREATION``, ``_of_trace()``); the
+    moves of their items are read
     for the line's days, so a project's own feed, without them, hides its
     line too. Two queries, only for pages with such lines."""
     from biwak.activity.timeline import passed_through
@@ -1103,10 +1236,12 @@ def without_round_trips(events):
     near = Q()
     for trace in traces:
         near |= Q(
+            Q(data__to_id=trace.data.get("to_id"))
+            if trace.data.get("todos")
+            else Q(item__kind=trace.data.get("kind")),
             actor=trace.actor_id,
             data__from_project_id=trace.project_id,
             data__to_project_id=trace.data.get("to_project_id"),
-            data__to_id=trace.data.get("to_id"),
             created_at__range=(
                 trace.created_at - WITH_CREATION,
                 trace.created_at + WITH_CREATION,
@@ -1114,9 +1249,10 @@ def without_round_trips(events):
         )
     fields = ("pk", "item_id", "actor_id", "action", "created_at", "data")
     own = list(
-        Event.objects.filter(near, action=Action.MOVED, item__isnull=False).only(
-            *fields
-        )
+        Event.objects
+        .filter(near, action=Action.MOVED, item__isnull=False)
+        .select_related("item")
+        .only(*fields, "item__kind")
     )
     if not own:
         return events
@@ -1138,14 +1274,7 @@ def without_round_trips(events):
     for move in own:
         if move.pk not in hidden:
             continue
-        matching = [
-            trace
-            for trace in traces
-            if trace.actor_id == move.actor_id
-            and trace.project_id == move.data.get("from_project_id")
-            and trace.data.get("to_project_id") == move.data.get("to_project_id")
-            and trace.data.get("to_id") == move.data.get("to_id")
-        ]
+        matching = [trace for trace in traces if _of_trace(trace, move)]
         if matching:
             trace = min(matching, key=lambda t: abs(t.created_at - move.created_at))
             back[trace] = back.get(trace, 0) + 1
@@ -1153,7 +1282,7 @@ def without_round_trips(events):
     for event in events:
         if event not in back:
             result.append(event)
-        elif (left := event.data["todos"] - back[event]) > 0:
+        elif (left := (event.data.get("todos") or 1) - back[event]) > 0:
             others = copy.copy(event)
             others.data = {**event.data, "todos": left}
             result.append(others)
@@ -1353,7 +1482,7 @@ def latest(events, count):
         below = events.filter(cursors.older("created_at", last.created_at, last.pk))
         room = LATEST_AT_MOST - len(loaded)
         # Netted as the page nets them, with the others' events, which
-        # also join runs (``timeline._unseen()``): a line they hide isn't
+        # also join runs (``timeline._runs()``): a line they hide isn't
         # counted (found 2026-12-14 in verification round 32: 7 lines)
         others = _others(loaded)
         lines = _unjoined(netted(loaded, others=others))
@@ -1444,28 +1573,25 @@ def netted(events, *, others=None):
     """``events`` (newest first) as ``merge()`` takes them before joining:
     without the completing, reopening and moves a later one cancels out
     (``timeline.cancelled()``, ``moved_back()``), the moves shown carrying
-    the move to another project they hid (``moved_from``), without the
+    where their run to another project began and ended (``run_span``,
+    ``timeline.run_spans()``), without the
     projects' lines of round trips (``without_round_trips()``). Also the
     project page's latest events (found 2026-12-14 in verification rounds
     31 and 32: they showed every one, the line "moved 1 to-do to Inbox in
     Shop" after it came back, and no "from Website"). ``others`` from
     ``_others()`` unless given, a query where there are any."""
-    from biwak.activity.timeline import cancelled, moved_back, moved_from
+    from biwak.activity.timeline import cancelled, moved_back, run_spans
 
     if others is None:
         others = _others(events)
     hidden = cancelled(events, together=_together, others=others) | moved_back(
         events, together=_together, others=others
     )
-    carried = moved_from(events, together=_together, others=others)
+    spans = run_spans(events, together=_together, others=others)
     for event in events:
-        # Every key, ``None`` too (back in the project it started in):
-        # ``final_state()`` asks whether there is one; none left over from
-        # an earlier netting of fewer events (``latest()``)
-        if event.pk in carried:
-            event.moved_from = carried[event.pk]
-        elif hasattr(event, "moved_from"):
-            del event.moved_from
+        # None where there's none: none left over from an earlier netting
+        # of fewer events (``latest()``)
+        event.run_span = spans.get(event.pk)
     return without_round_trips([event for event in events if event.pk not in hidden])
 
 
@@ -1478,10 +1604,17 @@ def merge(events, *, others=None):
     the same item), each within an hour of the one before and on the same
     day, become one entry. A person's completing and reopening an item
     back and forth (each within an hour of the one before, on the same
-    day) shows as the net change (``timeline.cancelled()``)."""
+    day) shows as the net change (``timeline.cancelled()``). Assignments
+    with everybody taken off again within the creation's minute not made
+    with it (the action filter) are out, unless they mention the reader
+    (``attach()``, ``left_out``)."""
     from biwak.activity.timeline import who
 
-    events = with_assignments(netted(events, others=others))
+    events = [
+        event
+        for event in with_assignments(netted(events, others=others))
+        if not getattr(event, "left_out", False)
+    ]
     entries = []
     for event in conversations(events):
         if isinstance(event, Conversation):

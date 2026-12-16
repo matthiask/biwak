@@ -54,7 +54,12 @@ From the events (`biwak/activity/`, `notifications.md`);
   to Asked"). Everybody taken off, shown for a mention, it reads as the
   creation, "Ada created Asked", which the mention would have been on
   without the assignment (decided 2026-12-14 by the user, verification
-  round 32: "assigned someone" was wrong). The project page's latest events do the
+  round 32: "assigned someone" was wrong); not shown for a mention of
+  the reader (Home brings those in), it's left out, also under
+  `?action=assigned`, and isn't counted in a merged "assigned 2 to-dos"
+  (`attach()`'s `left_out`, `merge()`; decided 2026-12-16 by the user,
+  verification round 33: "Ada created Pack" under the filter, a row
+  "Pack" with nobody). The project page's latest events do the
   same (decided 2026-12-13 by the user, UI review: "Ada assigned Ada to
   …" under "Ada created …"), its 8 lines cut after joining: it reads on
   until 8 are left and down to the minute below the last, so no
@@ -113,14 +118,20 @@ From the events (`biwak/activity/`, `notifications.md`);
   source project the first move to another project's: moved to another
   project and on into a column or list there within the hour reads "Ada
   moved Open point from Website to Doing", also when `moved_back()`
-  hides the move to the other project, `timeline.moved_from()`; each
+  hides the move to the other project, `timeline.run_spans()`; each
   named only where the viewer may see it, so a client never reads more
   than staff; decided 2026-12-14 by the user, verification round 31: it
   read "from Website", the column lost; out and back into another list
   of the same project within the hour reads as the move within it, "Ada
-  moved Open point to Plans", `moved_from` None, decided 2026-12-14 by
-  the user, verification round 32: it read "from Website to Website"),
-  assignments, removals and shares everybody
+  moved Open point to Plans", decided 2026-12-14 by
+  the user, verification round 32: it read "from Website to Website");
+  across two runs of `moved_back()` (another person's move between them
+  left out: filtered by the person, a client who doesn't see it) from
+  where the first began to where the last ended, the move within it when
+  that's the same project (`timeline.run_spans()`; found 2026-12-16 in
+  verification round 33: "Ada moved Open point from Website to Website",
+  and a round trip followed by a move to a third project read without a
+  project); assignments, removals and shares everybody
   once, oldest first ("Pack – assigned to Bob, Dan", "taken on" only
   where its actor alone is assigned; merged removals of assignees
   "Ada removed people from 2 to-dos", decided 2026-12-14 by the user,
@@ -144,7 +155,11 @@ From the events (`biwak/activity/`, `notifications.md`);
   there, to another list or a third project, the line stays, and the
   project a to-do only passed through keeps none,
   `timeline.passed_through()`, decided 2026-12-14 by the user,
-  verification round 32: moving on there counted as coming back);
+  verification round 32: moving on there counted as coming back; lists,
+  messages, docs, folders, files and check-in questions moved to another
+  project the same, their moves netted like a to-do's into another list
+  and the lines both projects keep left out, decided 2026-12-16 by the
+  user, verification round 33: moved there and back read as four lines);
   projects merged into this one "merged 2 projects", each
   row the project they came from. The project's own events (edited,
   archived, created from a template …) are one row, the project's: no
@@ -466,13 +481,29 @@ Decisions (2026-11-20 unless dated):
   the visibility too (decided 2026-12-14 by the user, verification round
   31): a person's consecutive switches of an item are the last one, or
   nothing when it's back as it was (visible, internal and visible again;
-  `timeline.NET_TOGGLES`, the lantern and mails too). What a client
+  `timeline.NET_TOGGLES`, the lantern and mails too). Trashing and
+  restoring too (decided 2026-12-16 by the user, verification round 33:
+  an Undo showed both, the timeline's `TOGGLES` combining them): trashed
+  and restored is nothing, trashed, restored and trashed again the last;
+  the lantern and mails only get the restoring (trashing tells nobody),
+  so they still tell it. What a client
   doesn't see still counts (found 2026-12-14, verification round 31: a
   to-do moved into an internal list and back showed the client "moved …
   to Shared", staff nothing): the same person's moves and switches out
   of clients' sight are part of their run (`timeline._runs()`, read by
-  `feed._others()` from an hour before the page's first one), so a
-  client never sees one staff see cancelled out; a page's edge doesn't
+  `feed._others()` from an hour before the page's first one and on back
+  along a run reaching below that, an hour at a time, not across
+  midnight; found 2026-12-16 in verification round 33: a client saw
+  "moved … to Shared" after moves through two internal lists begun more
+  than an hour before, staff nothing), so a
+  client never sees one staff see cancelled out. So are the same
+  person's a filter leaves out, or another page shows (decided
+  2026-12-16 by the user, verification round 33: filtered by
+  "completed", a completion reopened within the hour showed for a
+  visible to-do, not for an internal one, and only with something newer
+  on the page): `_others()` reads up to an hour after the page's newest
+  too, on along a run, and `timeline._runs()` takes every event left out
+  as its person's. A page's edge doesn't
   split them either, `feed._edge()` linking a person's moves and
   switches of an item through those the viewer doesn't get (found
   2026-12-14, verification round 32: "moved … to Shared" on one page,

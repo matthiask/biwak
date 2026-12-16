@@ -665,7 +665,7 @@ def _internal_switches(events):
     ``events``, which aren't among them: the missing half of a client's
     "made it visible to clients" (decided 2026-12-14 by the user,
     verification round 32), counted by ``timeline.cancelled()`` as the
-    same person's run (``timeline._unseen()``). One query, none without
+    same person's run (``timeline._runs()``). One query, none without
     such switches."""
     from biwak.activity.models import Event
 
