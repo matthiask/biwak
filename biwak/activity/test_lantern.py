@@ -2207,6 +2207,39 @@ class CreatedAndAssignedTest(LanternTestCase):
         )
         self.assertEqual(self.bob_told(todo), [])
 
+    def test_replaced_mentioned_and_edited_out(self):
+        """Replaced by an edit within the creation's minute, then mentioned
+        and the mention edited out again, all one merged edit: not told of
+        it, the subscription the assignment taken back made doesn't count
+        (found 2026-12-16 in verification round 33: ``told_anyway()``
+        ignored ``replaced``, "Ada changed it." stayed)"""
+        dan = person("Dan")
+        todo = self.act(
+            lambda: ops.create_todo(
+                todolist=self.shared,
+                title="New",
+                creator=self.ada,
+                assignees=[self.bob],
+            )
+        )
+        self.act(
+            lambda: ops.update_todo(
+                todo, actor=self.ada, title="Newer", assignees=[dan]
+            )
+        )
+        self.assertEqual(self.bob_told(todo), [])
+        self.act(
+            lambda: ops.update_todo(
+                todo, actor=self.ada, notes=f"Ask {mentions.syntax(self.bob)}"
+            )
+        )
+        self.assertEqual(self.bob_told(todo), [Action.EDITED])
+        self.act(lambda: ops.update_todo(todo, actor=self.ada, notes="Ask"))
+        self.assertEqual(
+            Event.objects.filter(item=todo, action=Action.EDITED).count(), 1
+        )
+        self.assertEqual(self.bob_told(todo), [])
+
     def test_told_meanwhile_by_the_assignment(self):
         """Taken off within the creation's minute, the unseen notifications
         that only the assignment's subscription brought meanwhile (a

@@ -518,8 +518,14 @@ def told_anyway(event, user_id, since):
     it, so it's the event's time that counts (found 2026-12-02,
     verification round 12). Other events move forward when edits merge,
     and posting subscribes those told by default after its event but
-    before the mentions: the mention's time."""
+    before the mentions: the mention's time. Never those the event
+    leaves out but for a mention (``replaced``, ``keep_out()``; found
+    2026-12-16 in verification round 33: replaced, then mentioned and the
+    mention edited out again, the subscription of the assignment taken
+    back kept "Ada changed it.")."""
     item = event.item
+    if user_id in event.data.get("replaced", ()):
+        return False
     if event.action == Action.ASSIGNED:
         # Those it assigned, unless taken off again within the creation's
         # minute (``forget_taken_off()``)

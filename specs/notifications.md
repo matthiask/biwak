@@ -389,7 +389,11 @@ outside changed nothing but fields the batch changed (decided
   comment was posted told nobody of it: found 2026-12-02, verification
   round 12), or, about a new item, through
   its container (on "everything", a check-in's answers to those wanting
-  a mail each). Still assigned, the assignment's notification stays as
+  a mail each); never those the event leaves out but for a mention
+  (`replaced`, below; found 2026-12-16 in verification round 33: replaced,
+  then mentioned and the mention edited out, all one merged edit, the
+  subscription of the assignment taken back kept "Ada changed it.").
+  Still assigned, the assignment's notification stays as
   it was, "(and mentioned you)" too (decided 2026-12-14 by the user,
   verification round 30); taken off again within the creation's minute,
   the mention was all it told, so it goes with a mention edited out,
