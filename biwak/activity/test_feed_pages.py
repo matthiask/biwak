@@ -140,3 +140,5 @@ class FeedPagesTest(FeedBase):
         self.client.force_login(self.ada)
         response = self.client.get("/feed/", {"before": "x"}, **FRAGMENT)
         self.assertEqual(response.status_code, 400)
+        # The same address answers the page and its entries, refused too
+        self.assertIn("HX-Feed-Page", response["Vary"])

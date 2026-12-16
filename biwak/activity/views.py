@@ -120,7 +120,9 @@ def feed_page(request, *, title, url, project=None):
             events, request.GET.get("before"), user=request.user
         )
     except ValueError:
-        return HttpResponseBadRequest("Invalid cursor.")
+        # Refused too, the same address answers the page and its entries
+        # (found 2026-12-16 in verification round 33)
+        return _varies(HttpResponseBadRequest("Invalid cursor."))
     today = timezone.localdate()
     days = [
         (day, feed_module.day_label(day, today), entries)
@@ -159,7 +161,11 @@ def feed_page(request, *, title, url, project=None):
                 "filtered": sum(1 for name in form.fields if request.GET.get(name)),
             },
         )
-    # The same address answers the page and its entries
+    return _varies(response)
+
+
+def _varies(response):
+    """The same address answers the page and its entries"""
     patch_vary_headers(response, [FEED_PAGE_HEADER])
     return response
 

@@ -327,7 +327,9 @@ From the events (`biwak/activity/`, `notifications.md`);
   replaced link), when it comes into view or is activated (a click,
   Enter), the page fetches its address with the `HX-Feed-Page` header,
   which answers the entries and that page's "Older" only
-  (`activity/_feed_page.html`; `Vary: HX-Feed-Page`), and puts them in
+  (`activity/_feed_page.html`; `Vary: HX-Feed-Page`, also on the 400
+  for an invalid cursor: found 2026-12-16 in verification round 33),
+  and puts them in
   the link's place. An appended page without entries (trashed in
   between) shows nothing, not "Nothing yet." under the entries. At the
   seam a day already shown goes on in its section (`data-feed-day`), no
