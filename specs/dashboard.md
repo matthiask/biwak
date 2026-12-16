@@ -71,7 +71,10 @@ above it, the later days keep theirs.
    and not those taking me off again within the creation's minute
    (`taken_off`), which the lantern, mails and pushes drop too; a
    mention still shows them (decided 2026-12-14 by the user, verification
-   round 31). Shown alone, an assignment doesn't name those taken off
+   round 31). Taken off later, after the creation's minute, the
+   assignment stays: "Ada assigned Bob to X" on Bob's Home, as the
+   lantern keeps the notification (decided 2026-12-16 by the user,
+   verification round 33). Shown alone, an assignment doesn't name those taken off
    ("Ada assigned Dan to Asked" on everybody's Home, `feed.md`; decided
    2026-12-14 by the user, verification round 32).
    My own actions show too (context I contributed to). Clients

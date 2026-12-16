@@ -141,7 +141,10 @@ def todos_by_due(request, project=None):
     # default is the empty choice
     if query.get("assignee") == default:
         del query["assignee"]
-    if query.get("grouping") == TodoGrouping.PROJECT:
+    # By project spelled out, or a grouping there is none of: the default,
+    # ignored like a parameter without a field (decided 2026-12-16 by the
+    # user, verification round 33: "Nothing to do." with the error)
+    if "grouping" in query and query["grouping"] != TodoGrouping.DUE:
         del query["grouping"]
     form = FilterForm(query, user=request.user, project=project)
     valid = form.is_valid()

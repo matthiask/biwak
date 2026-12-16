@@ -8,7 +8,7 @@ from django.utils.formats import date_format
 from django.utils.html import escape, format_html, format_html_join, strip_tags
 from django.utils.safestring import mark_safe
 from django.utils.timezone import localtime
-from django.utils.translation import gettext
+from django.utils.translation import gettext, ngettext
 from markdown_it import MarkdownIt
 from markdown_it.token import Token
 from mdit_py_plugins.tasklists import tasklists_plugin
@@ -464,7 +464,8 @@ def conversation_faces(context, entry):
     round 31). The viewer's own face is always among those shown, behind
     the others, "+N" never stands for them; "+N" names people who left
     "(inactive)", as their avatars' titles (decided 2026-12-14 by the
-    user, verification round 32)"""
+    user, verification round 32), also as its ``aria-label`` ("3 more: …",
+    decided 2026-12-16 by the user, verification round 33: on hover only)"""
     viewer = _viewer(context)
     faces = entry.faces(viewer)
     shown, more = faces[:CONVERSATION_FACES], faces[CONVERSATION_FACES:]
@@ -472,16 +473,21 @@ def conversation_faces(context, entry):
         # ``faces()`` puts the viewer last
         shown = [*faces[: CONVERSATION_FACES - 1], faces[-1]]
         more = faces[CONVERSATION_FACES - 1 : -1]
+    names = ", ".join(
+        str(person)
+        if person.is_active
+        else gettext("%(name)s (inactive)") % {"name": person}
+        for person in more
+    )
     return {
         "front": shown[0] if shown else None,
         "behind": shown[1:],
         "more": len(more),
-        "more_names": ", ".join(
-            str(person)
-            if person.is_active
-            else gettext("%(name)s (inactive)") % {"name": person}
-            for person in more
-        ),
+        "more_names": names,
+        "more_label": ngettext(
+            "%(count)s more: %(names)s", "%(count)s more: %(names)s", len(more)
+        )
+        % {"count": len(more), "names": names},
     }
 
 

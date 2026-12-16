@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-14 17:51+0100\n"
+"POT-Creation-Date: 2026-12-16 21:05+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -9943,6 +9943,13 @@ msgstr "Wähle ein Team, um seine Mitglieder auf einmal zuzuweisen, abonnieren z
 #: biwak/templates/teams/_teams.html
 msgid "No teams yet."
 msgstr "Noch keine Teams."
+
+#: biwak/templatetags/biwak.py
+#, python-format
+msgid "%(count)s more: %(names)s"
+msgid_plural "%(count)s more: %(names)s"
+msgstr[0] "%(count)s weitere Person: %(names)s"
+msgstr[1] "%(count)s weitere Personen: %(names)s"
 
 #: biwak/templatetags/biwak.py
 msgid "Clients can see this"

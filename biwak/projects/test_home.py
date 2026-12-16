@@ -417,6 +417,22 @@ class UpdatesTest(HomeTestCase):
         self.assertIn("Ada created Asked", updates)
         self.assertNotIn("assigned", updates)
 
+    def test_taken_off_later_the_assignment_stays(self):
+        """Taken off after the creation's minute: "Ada assigned Bob to
+        Later" stays on Bob's Home, as the lantern keeps the notification
+        (decided 2026-12-16 by the user, verification round 33)"""
+        other = project("Other", members=[self.ada, self.bob])
+        other_list = ops.create_list(project=other, title="L", creator=self.ada)
+        later = ops.create_todo(
+            todolist=other_list, title="Later", creator=self.ada, assignees=[self.bob]
+        )
+        Event.objects.update(created_at=F("created_at") - dt.timedelta(minutes=5))
+        ops.unassign(later, [self.bob], actor=self.ada)
+        updates = " ".join(
+            re.sub(r"<[^>]+>", " ", self.section(self.bob, "updates")).split()
+        )
+        self.assertIn("Ada assigned Bob to Later", updates)
+
     def test_only_the_last_week(self):
         self.todo("Old job", assignees=[self.bob])
         Event.objects.update(created_at=timezone.now() - dt.timedelta(days=8))
