@@ -8,7 +8,7 @@ decided 2026-11-28 by the user).
 **Status:** spec written (2026-11-28); rounds 1, 2 and 3 run on
 2026-11-28; round 2's questions were answered and built the same day,
 round 3's too; rounds 4 and 5 and a second check of the risks run,
-decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run, decided and built on 2026-12-03, its risks checked, decided and built the same day; round 15 run, decided and built on 2026-12-04; rounds 16 and 17 and their risks run, decided and built the same day; round 18 run, decided and built on 2026-12-05; round 19 run, decided and built on 2026-12-07; round 20 run, decided and built on 2026-12-08; round 21 run, decided and built on 2026-12-08; round 22 run, decided and built on 2026-12-09; round 23 run, decided and built on 2026-12-09, its risks checked the same day, decided and built on 2026-12-10; round 24 run, decided and built on 2026-12-10; round 25 run, decided and built on 2026-12-11; round 26 run, decided and built on 2026-12-11; round 27 run, decided and built on 2026-12-13; round 28 run, decided and built on 2026-12-13; round 29 run, decided and built on 2026-12-13; round 30 run, decided and built on 2026-12-14; round 31 run, decided and built on 2026-12-14; round 32 run, decided and built on 2026-12-14. What's open now is under "Open now";
+decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run, decided and built on 2026-12-03, its risks checked, decided and built the same day; round 15 run, decided and built on 2026-12-04; rounds 16 and 17 and their risks run, decided and built the same day; round 18 run, decided and built on 2026-12-05; round 19 run, decided and built on 2026-12-07; round 20 run, decided and built on 2026-12-08; round 21 run, decided and built on 2026-12-08; round 22 run, decided and built on 2026-12-09; round 23 run, decided and built on 2026-12-09, its risks checked the same day, decided and built on 2026-12-10; round 24 run, decided and built on 2026-12-10; round 25 run, decided and built on 2026-12-11; round 26 run, decided and built on 2026-12-11; round 27 run, decided and built on 2026-12-13; round 28 run, decided and built on 2026-12-13; round 29 run, decided and built on 2026-12-13; round 30 run, decided and built on 2026-12-14; round 31 run, decided and built on 2026-12-14; round 32 run, decided and built on 2026-12-14; round 33 run on 2026-12-16. What's open now is under "Open now";
 the rounds below are the history (each open list says where it was
 settled).
 
@@ -5886,3 +5886,159 @@ session key only then, the CLI reads the project before the change, as
 Website isn't archived." (CLI 0.102.11; the page's bringing back says
 nothing anyway, now tested); to fix 16, `dashboard.md` says Home reads the newest 100 events
 in one query, `latest(events, 50)` never reading on.
+
+### Round 33 (2026-12-16): round 32's fixes and the feed's scrolling
+
+Four areas, an agent each, read-only in the `biwak-verify-*` worktrees
+at `8c3ce983` (`main`): notifications, mails and digests after round
+32's fixes; the feed's netting; the project page, Home, archiving, the
+API and CLI; the feed's older pages appended as you scroll. Every bug
+shown with a throwaway test by the agents (the scrolling's JavaScript by
+reading, not run); the lines read again in this session. Held:
+`keep_out()` through an edit, the API and bulk "Instead of", a
+replacing edit mentioning the person, `bring_back()` clearing
+`replaced`, `_internal_switches()` with several people's toggles,
+`done_neighbours()` and `unread_counts()` with `NETTED`,
+`forget_taken_off()` keeping what was read; stale `moved_from` cleared
+by each `netted()`, two "Move…" into the same list within the minute,
+`passed_through()` with a third project and bulk moves partly coming
+back, list merges' rows, "gave up" in both languages; `latest()`'s
+bound, floor and cap, chains across projects for staff, Home's
+`taken_off`, archiving under the lock through every entry point,
+`person_out()` only within API requests, the faces, `--imported`; the
+paging's cursor (strictly older, `until` carried through every page),
+conversations at the seam, days joined at the seam, filters in the next
+page's address, `Vary: HX-Feed-Page`, no live regions on the feed,
+shortcuts and delegated scripts on appended entries, "Older" without
+JavaScript, the ring under reduced motion.
+
+**To fix**
+
+1. Notifications: an edit merging into an earlier one (`EDIT_SESSION`)
+   that replaces Bob within the creation's minute marks the merged
+   event `replaced`, but Bob's unsent notification of the first edit
+   stays ("Ada changed it."): `keep_out()` only stops new ones
+   (`activity/notify.py:935-948`, `notify.py:365`).
+2. Notifications: `told_anyway()` ignores `replaced`
+   (`notify.py:509-584`): Bob replaced, then mentioned and the mention
+   edited out again (all merged into one edit) keeps "Ada changed it."
+   through the old assignment's subscription.
+3. Notifications: `_tell_instead()` reaches later events
+   (`notify.py:1007-1032`, no creation-age limit since round 32): Bob
+   assigned and mentioned at the creation, taken off within the minute,
+   reads it, the mention edited out; twenty minutes later an edit
+   assigns and mentions him again and the mention is edited out:
+   `forget_mentions()` judges the old creation's mention against the new
+   mention's time (`notify.py:760-830`), deletes the read notification
+   (round 32's decision 6) and adds "Ada changed it." next to "assigned
+   you".
+4. Mails: a digest at the start of working time includes a to-do from
+   its creation's minute (`mails.py:1404-1455`); only `_send_held()` got
+   the `MERGE_AFTER` limit (round 32's to fix 3; round 31's risk "a
+   digest at 07:00" shown).
+5. Mails: a chain of "Assign…" batches through `WAIT_AT_MOST` mails a
+   to-do created seconds before (`due()`, `mails.py:1208-1216`), before
+   somebody taken off within its minute is forgotten (round 32's risk
+   shown).
+6. Feed: a client sees "Ada moved Open point to Shared" where staff see
+   nothing when the chain through internal lists began more than an
+   hour before the client's next move (Shared→Internal 10:00,
+   Internal→Drafts 10:50, Drafts→Shared 11:40): `_others()` reads a
+   fixed `MERGE_WINDOW` back (`activity/feed.py:1058`). Also staff with
+   "visible to clients", the project page and Home.
+7. Feed: staff filtered by `?action=completed`: a completion reopened
+   within the hour shows for a visible to-do and not for an internal
+   one, and only when something newer is on the page: `_unseen()`
+   doesn't depend on the viewer (`timeline.py:148-155`), `_others()`
+   reads only up to the page's newest change (`feed.py:1058`). See
+   question 5.
+8. Feed: filtered by person (or as a client, or staff with `kind=todo`),
+   Ada's moves to another project and back with Bob's move between
+   them merge into "Ada moved Open point from Website to Website":
+   `final_state()` joins the first source and the last target across
+   runs (`feed.py:884-897`); a run that came back followed by a move to
+   a third project drops every project name.
+9. Project page: a client's round trip through an internal list shows
+   "Ada moved Open point to Shared" there while their activity and
+   staff's page show nothing: `_paired_below()` (`feed.py:1383-1403`)
+   only finds the partner of the oldest loaded event, and the client's
+   hidden middle move is never loaded.
+10. Feed scrolling: the filtered person (or team) stops being a choice
+    between two pages (removed from the project): the next page's
+    invalid form drops every filter (`activity/views.py:107`) and
+    everybody's entries are appended under the filtered ones, internal
+    ones under a client view for staff, without the form's error. See
+    question 2.
+11. Feed scrolling: signed out (or sent to set up a second factor)
+    between pages, the sign-in page is appended into the feed:
+    `feed.js:59` checks only `response.ok`, the redirect followed;
+    `live.js:180-183` handles `response.redirected`.
+12. Feed scrolling: the address follows the page fetched, 600 px ahead
+    (`feed.js:12,70`), so a short first page (a run merged into one
+    line) changes it before any scrolling, and reload or Back after
+    opening an entry near a page's end skip what was read; the help
+    says "opens the part you got to". See question 1.
+13. Feed scrolling (by reading): "Older" activated while a scroll's
+    fetch runs does nothing and loses the focus (`feed.js:50,94-95`);
+    an activated page coming back empty removes the focused link with
+    nothing to focus.
+
+**Risks** (not shown): the project page's queries grow by two per step
+of a chain of moves or toggles an hour apart (`latest()` reads one
+`_others()` hour per pass; measured 32 queries without, 54 with 12
+steps); a `send_mails` run overlapping the next minute; the importer's
+`unassign()` within a creation's minute (quiet, at Basecamp's time);
+tests freezing time make the assignment's subscription as old as the
+creation (`_told_of_creation()`), tests of this area need a ticking
+clock; the 400 for an invalid cursor without `Vary`; a failed fetch at
+the very bottom never retried; day labels of a page appended after
+midnight; appended entries not announced to screen readers.
+
+**Questions**
+
+1. Feed scrolling (to fix 12): the address follows the page whose
+   entries are in view (replaced when an appended page's first entry
+   reaches the top), never before the reader scrolls? Recommended: yes.
+2. Feed scrolling (to fix 10): a refused filter on an appended page is
+   refused (an error status), so "Older" stays and, activated, opens the
+   page with the form's error? Recommended: yes.
+3. Lists, messages, docs and folders moved to another project and back
+   within the hour net out like to-dos (now four lines, both projects'
+   trace lines included)? Recommended: yes.
+4. Trashed and restored within the hour (an Undo) net out in the feed,
+   as the timeline combines them? Recommended: yes.
+5. The action filter (to fix 7): a completion the same person reopened
+   within the hour shows nothing, as unfiltered, whatever the to-do's
+   visibility? Recommended: yes.
+6. Feed: assignments with everybody taken off within the minute are
+   left out under `?action=assigned` and not counted in a merged
+   "assigned 2 to-dos" (now "Ada created Pack" under the filter, a row
+   "Pack" with nobody), unless a mention brings them in (Home)?
+   Recommended: yes.
+7. Mails: released from quiet hours, one item's held changes split into
+   two mails since round 32's fix 3 (the older at 08:00, the newer six
+   minutes later): release whole groups whose newest change is
+   `MERGE_AFTER` old, a group with a newer change waiting as a whole?
+   Recommended: yes.
+8. Notifications: replaced within the creation's minute, what the
+   assignment's subscription alone told meanwhile (a comment, a title
+   edit) goes too, unseen, as round 29's "as if the assignment hadn't
+   been made"? Recommended: yes.
+9. `replaced` stays on a merged edit until `bring_back()`, as
+   `unmentioned` does: a later edit by Ada merged into it doesn't tell
+   Bob, who holds the subscription? Recommended: yes.
+10. Home keeps "Ada assigned Bob to X" after Ada takes Bob off later
+    (after the minute), as the lantern keeps the notification: said in
+    `dashboard.md`? Recommended: yes.
+11. History after a project merge: "moved 1 to-do to Inbox in Shop" and
+    "to another project" stay as recorded? Recommended: yes.
+12. A move to another project whose first half only staff see names no
+    source for the client ("moved Open point to Later"), never more than
+    staff's: accepted? Recommended: yes.
+13. `?grouping=foo` alone: an unknown grouping falls back to Project,
+    ignored like a parameter without a field (now "Nothing to do." with
+    the error and no reset)? Recommended: yes.
+14. The faces' "+N" gets an `aria-label` naming the people (now a
+    `title` on hover only)? Recommended: yes.
+15. The scrolled feed's address shared or bookmarked is a deep page
+    (`?before=…`), "Newest" leading back: accepted? Recommended: yes.
