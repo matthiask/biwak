@@ -2180,6 +2180,207 @@ class CreatedAndAssignedTest(LanternTestCase):
             self.replaced(replace), [Action.ASSIGNED, Action.ASSIGNED, Action.CREATED]
         )
 
+    def test_replaced_by_a_merged_edit(self):
+        """An edit replacing Bob within the creation's minute merges into an
+        earlier edit that told him through the assignment's subscription:
+        that notification goes too (found 2026-12-16 in verification round
+        33: "Ada changed it." stayed, ``keep_out()`` only stopped new
+        ones)"""
+        dan = person("Dan")
+        todo = self.act(
+            lambda: ops.create_todo(
+                todolist=self.shared,
+                title="New",
+                creator=self.ada,
+                assignees=[self.bob],
+            )
+        )
+        self.act(lambda: ops.update_todo(todo, actor=self.ada, title="Newer"))
+        self.assertIn(Action.EDITED, self.bob_told(todo))
+        self.act(
+            lambda: ops.update_todo(
+                todo, actor=self.ada, title="Newest", assignees=[dan]
+            )
+        )
+        self.assertEqual(
+            Event.objects.filter(item=todo, action=Action.EDITED).count(), 1
+        )
+        self.assertEqual(self.bob_told(todo), [])
+
+    def test_replaced_mentioned_and_edited_out(self):
+        """Replaced by an edit within the creation's minute, then mentioned
+        and the mention edited out again, all one merged edit: not told of
+        it, the subscription the assignment taken back made doesn't count
+        (found 2026-12-16 in verification round 33: ``told_anyway()``
+        ignored ``replaced``, "Ada changed it." stayed)"""
+        dan = person("Dan")
+        todo = self.act(
+            lambda: ops.create_todo(
+                todolist=self.shared,
+                title="New",
+                creator=self.ada,
+                assignees=[self.bob],
+            )
+        )
+        self.act(
+            lambda: ops.update_todo(
+                todo, actor=self.ada, title="Newer", assignees=[dan]
+            )
+        )
+        self.assertEqual(self.bob_told(todo), [])
+        self.act(
+            lambda: ops.update_todo(
+                todo, actor=self.ada, notes=f"Ask {mentions.syntax(self.bob)}"
+            )
+        )
+        self.assertEqual(self.bob_told(todo), [Action.EDITED])
+        self.act(lambda: ops.update_todo(todo, actor=self.ada, notes="Ask"))
+        self.assertEqual(
+            Event.objects.filter(item=todo, action=Action.EDITED).count(), 1
+        )
+        self.assertEqual(self.bob_told(todo), [])
+
+    def test_replaced_until_brought_back(self):
+        """``replaced`` stays on a merged edit until ``bring_back()``, as
+        ``unmentioned`` does: a later edit by Ada merged into it doesn't
+        tell Bob, who holds the subscription; assigned again, it does
+        (decided 2026-12-16 by the user, verification round 33)"""
+        dan = person("Dan")
+        todo = self.act(
+            lambda: ops.create_todo(
+                todolist=self.shared,
+                title="New",
+                creator=self.ada,
+                assignees=[self.bob],
+            )
+        )
+        self.act(
+            lambda: ops.update_todo(
+                todo, actor=self.ada, title="Newer", assignees=[dan]
+            )
+        )
+        edit = Event.objects.get(item=todo, action=Action.EDITED)
+        with time_machine.travel(timezone.now() + dt.timedelta(minutes=3)):
+            self.act(lambda: ops.update_todo(todo, actor=self.ada, title="Newest"))
+            edit.refresh_from_db()
+            self.assertEqual(edit.data["replaced"], [self.bob.pk])
+            self.assertEqual(self.bob_told(todo), [])
+            self.act(lambda: ops.assign(todo, [self.bob], actor=self.ada))
+            edit.refresh_from_db()
+            self.assertNotIn("replaced", edit.data)
+            self.act(lambda: ops.update_todo(todo, actor=self.ada, title="Last"))
+        self.assertEqual(
+            Event.objects.filter(item=todo, action=Action.EDITED).count(), 1
+        )
+        self.assertEqual(self.bob_told(todo), [Action.ASSIGNED, Action.EDITED])
+
+    def test_read_then_assigned_and_mentioned_again(self):
+        """Assigned and mentioned at the creation, taken off within the
+        minute, read, the mention edited out; twenty minutes later an edit
+        assigns and mentions Bob again and the mention is edited out: the
+        read notification stays and the later edit doesn't tell him besides
+        "assigned you" (found 2026-12-16 in verification round 33: the old
+        assignment's mention was judged against the new mention's time,
+        its read notification deleted, and ``_tell_instead()`` reached the
+        later edit)"""
+        todo = self.act(
+            lambda: ops.create_todo(
+                todolist=self.shared,
+                title="New",
+                notes=f"Ask {mentions.syntax(self.bob)}",
+                creator=self.ada,
+                assignees=[self.bob],
+            )
+        )
+        self.act(lambda: ops.unassign(todo, [self.bob], actor=self.ada))
+        first = Notification.objects.get(
+            user=self.bob, event__item=todo, event__action=Action.ASSIGNED
+        )
+        Notification.objects.filter(user=self.bob).update(read_at=timezone.now())
+        self.act(lambda: ops.update_todo(todo, actor=self.ada, notes="Ask"))
+        with time_machine.travel(timezone.now() + dt.timedelta(minutes=20)):
+            self.act(
+                lambda: ops.update_todo(
+                    todo,
+                    actor=self.ada,
+                    notes=f"Ask {mentions.syntax(self.bob)} again",
+                    assignees=[self.bob],
+                )
+            )
+            later = Event.objects.filter(item=todo, action=Action.EDITED).latest("pk")
+            self.assertFalse(
+                Notification.objects.filter(user=self.bob, event=later).exists()
+            )
+            self.act(lambda: ops.update_todo(todo, actor=self.ada, notes="Ask"))
+        self.assertFalse(
+            Notification.objects.filter(user=self.bob, event=later).exists()
+        )
+        self.assertTrue(Notification.objects.filter(pk=first.pk).exists())
+
+    def test_told_meanwhile_by_the_assignment(self):
+        """Taken off within the creation's minute, the unseen notifications
+        that only the assignment's subscription brought meanwhile (a
+        comment) go too, as without the assignment (decided 2026-12-16 by
+        the user, verification round 33); mentioned by the event, read or
+        watching the list, they stay"""
+        dan = person("Dan")
+        for case, stays in [
+            ("plain", False),
+            ("mentioned", True),
+            ("read", True),
+            ("watching", True),
+        ]:
+            with self.subTest(case=case):
+                if case == "watching":
+                    subscribe(self.bob, self.shared)
+                todo = self.act(
+                    lambda case=case: ops.create_todo(
+                        todolist=self.shared,
+                        title=case,
+                        creator=self.ada,
+                        assignees=[self.bob],
+                    )
+                )
+                self.comment(
+                    todo,
+                    content=f"Ask {mentions.syntax(self.bob)}"
+                    if case == "mentioned"
+                    else "Hi",
+                )
+                commented = Notification.objects.filter(
+                    user=self.bob, event__item=todo, event__action=Action.COMMENTED
+                )
+                self.assertTrue(commented.exists())
+                if case == "read":
+                    commented.update(read_at=timezone.now())
+                self.act(
+                    lambda todo=todo: ops.assign_todos(
+                        [todo], [dan], actor=self.ada, replace=True
+                    )
+                )
+                self.assertEqual(commented.exists(), stays)
+
+    def test_told_meanwhile_taken_off(self):
+        """Taken off without anybody in their place, the same: what only the
+        assignment's subscription told meanwhile goes"""
+        dan = person("Dan")
+        todo = self.act(
+            lambda: ops.create_todo(
+                todolist=self.shared,
+                title="New",
+                creator=self.ada,
+                assignees=[self.bob],
+            )
+        )
+        self.act(lambda: ops.update_todo(todo, actor=self.ada, title="Newer"))
+        self.act(lambda: ops.assign(todo, [dan], actor=self.ada))
+        self.assertEqual(
+            self.bob_told(todo),
+            [Action.ASSIGNED, Action.ASSIGNED, Action.CREATED, Action.EDITED],
+        )
+        self.act(lambda: ops.unassign(todo, [self.bob], actor=self.ada))
+        self.assertEqual(self.bob_told(todo), [])
+
     def test_taken_off_after_reading(self):
         """Read or marked unread, the notifications stay when taken off
         within the minute, as a removed mention's (decided 2026-12-14 by

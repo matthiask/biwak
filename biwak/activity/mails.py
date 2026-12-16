@@ -1149,7 +1149,8 @@ def _groups(notifications):
     per person and item, or one person's files uploaded into one folder
     (specs/files.md) chained as the lantern does (``lantern.chain()``);
     ``{(user ID, ("item" or "batch", key)): {"pks", "newest", "oldest",
-    "more"}}``, ``oldest`` the earliest ``waiting_since``"""
+    "more", "created"}}``, ``oldest`` the earliest ``waiting_since``,
+    ``created`` when its items were created"""
     from biwak.activity.lantern import chain, todo_batch
 
     groups = {}
@@ -1167,6 +1168,7 @@ def _groups(notifications):
         to_id,
         created_at,
         waiting_since,
+        item_created_at,
     ) in notifications.order_by("created_at", "pk").values_list(
         "pk",
         "user",
@@ -1180,6 +1182,7 @@ def _groups(notifications):
         "event__data__to_id",
         "created_at",
         "waiting_since",
+        "event__item__created_at",
     ):
         todos = todo_batch(action, actor, to_id) if batch else None
         if todos or (batch and action == Action.CREATED):
@@ -1196,10 +1199,12 @@ def _groups(notifications):
                 "newest": (created_at, pk),
                 "oldest": waiting_since,
                 "more": False,
+                "created": set(),
             },
         )
         group["pks"].append(pk)
         group["oldest"] = min(group["oldest"], waiting_since)
+        group["created"].add(item_created_at)
         if (created_at, pk) >= group["newest"]:
             group["newest"], group["more"] = (created_at, pk), bool(more)
     return groups
@@ -1208,12 +1213,25 @@ def _groups(notifications):
 def due(group, now):
     """Whether the mail (or push) of a group (``_groups()``) goes now: the
     newest change is ``MERGE_AFTER`` old, or the oldest waiting one
-    ``WAIT_AT_MOST`` (a busy thread); a batch of files still going up
-    waits up to ``BATCH_WAIT`` after its newest file"""
+    ``WAIT_AT_MOST`` (a busy thread) and no item of it within its
+    creation's minute (``feed.WITH_CREATION``: somebody taken off in it
+    is forgotten then; found 2026-12-16 in verification round 33, a chain
+    of "Assign…" batches mailed a to-do created seconds before); a batch
+    of files still going up waits up to ``BATCH_WAIT`` after its newest
+    file"""
     if uploading(group, now):
         return False
     newest = group["newest"][0]
-    return newest <= now - MERGE_AFTER or group["oldest"] <= now - WAIT_AT_MOST
+    return newest <= now - MERGE_AFTER or (
+        group["oldest"] <= now - WAIT_AT_MOST
+        and not any(within_creations_minute(at, now) for at in group["created"])
+    )
+
+
+def within_creations_minute(created_at, now):
+    """Whether an item created then is within its creation's minute now
+    (``feed.WITH_CREATION``)"""
+    return now - feed.WITH_CREATION < created_at <= now
 
 
 def uploading(group, now):
@@ -1303,27 +1321,36 @@ def _send_held(unsent, now):
     files still going up isn't held any more: it waits its usual time
     (``due()``, decided 2026-11-29 by the user, verification: its first
     files went at the working time's start, the rest in a mail of their
-    own). Only what is ``MERGE_AFTER`` old: a change of the last minutes
-    isn't held any more either, it waits as usual (found 2026-12-14 in
-    verification round 32: released at once, a mail went within a to-do's
-    minute, before somebody taken off in it was forgotten)."""
+    own). Only the groups (an item, a batch) whose newest change is
+    ``MERGE_AFTER`` old, what came since its holding included: one with a
+    change of the last minutes isn't held any more, and waits as a whole
+    from now, as a new change does (found 2026-12-14 in verification round
+    32: released at once, a mail went within a to-do's minute, before
+    somebody taken off in it was forgotten; decided 2026-12-16 by the user,
+    verification round 33: releasing only the older changes split one
+    item's into two mails)."""
     count = 0
     by_user = {}
-    still_uploading = []
+    waiting = []
     held = unsent.filter(held_at__isnull=False, user__mail_delivery=MailDelivery.EACH)
-    Notification.objects.filter(
-        pk__in=held.filter(created_at__gt=now - MERGE_AFTER).values("pk"),
-        **MAILABLE,
-    ).update(held_at=None)
-    for (user_id, what), group in _groups(held).items():
-        if uploading(group, now):
-            still_uploading += group["pks"]
+    held_pks = set(held.values_list("pk", flat=True))
+    if not held_pks:
+        return 0
+    their = unsent.filter(
+        user__mail_delivery=MailDelivery.EACH, user__in=held.values("user")
+    )
+    for (user_id, what), group in _groups(their).items():
+        if held_pks.isdisjoint(group["pks"]):
+            # Nothing of it held: it waits as usual (``due()``)
+            continue
+        if uploading(group, now) or group["newest"][0] > now - MERGE_AFTER:
+            waiting += group["pks"]
             continue
         by_user.setdefault(user_id, []).append((what, group))
-    if still_uploading:
-        Notification.objects.filter(pk__in=still_uploading, **MAILABLE).update(
-            held_at=None
-        )
+    if waiting:
+        Notification.objects.filter(
+            pk__in=held_pks.intersection(waiting), **MAILABLE
+        ).update(held_at=None, waiting_since=now)
     users = User.objects.in_bulk(by_user)
     for user_id, groups in by_user.items():
         user = users[user_id]
@@ -1376,6 +1403,25 @@ def _whole_batches(unsent, pks, now):
     ):
         return None
     return sorted(pks)
+
+
+def _not_too_new(pks, now):
+    """The digest's notifications but those about an item within its
+    creation's minute (``feed.WITH_CREATION``, as ``due()``), which wait
+    for the next digest as held after this one (``held_at``; found
+    2026-12-16 in verification round 33: held, a to-do of the last seconds
+    was in the digest at the start of the working time, before somebody
+    taken off in it was forgotten)"""
+    newer = Notification.objects.filter(
+        pk__in=pks,
+        event__item__created_at__gt=now - feed.WITH_CREATION,
+        event__item__created_at__lte=now,
+        **MAILABLE,
+    )
+    left_out = set(newer.values_list("pk", flat=True))
+    if left_out:
+        Notification.objects.filter(pk__in=left_out).update(held_at=now)
+    return [pk for pk in pks if pk not in left_out]
 
 
 def send_mails(*, now=None):
@@ -1441,8 +1487,9 @@ def send_mails(*, now=None):
             release = _last_release(user, now)
             later = {pk for pk, held_at in held[user_id] if held_at >= release}
             pks = [pk for pk in found if pk not in later]
-            if not pks:
-                continue
+        pks = _not_too_new(pks, now)
+        if not pks:
+            continue
         pks = _whole_batches(unsent.filter(user=user), pks, now)
         if pks is None:
             continue

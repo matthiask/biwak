@@ -389,7 +389,11 @@ outside changed nothing but fields the batch changed (decided
   comment was posted told nobody of it: found 2026-12-02, verification
   round 12), or, about a new item, through
   its container (on "everything", a check-in's answers to those wanting
-  a mail each). Still assigned, the assignment's notification stays as
+  a mail each); never those the event leaves out but for a mention
+  (`replaced`, below; found 2026-12-16 in verification round 33: replaced,
+  then mentioned and the mention edited out, all one merged edit, the
+  subscription of the assignment taken back kept "Ada changed it.").
+  Still assigned, the assignment's notification stays as
   it was, "(and mentioned you)" too (decided 2026-12-14 by the user,
   verification round 30); taken off again within the creation's minute,
   the mention was all it told, so it goes with a mention edited out,
@@ -411,7 +415,17 @@ outside changed nothing but fields the batch changed (decided
   mention, nothing changes** (decided 2026-12-02 by the user,
   verification round 12): mailed, pushed, read or marked unread in the
   lantern after the mention, the notification stays and the event stays
-  "mentioning" them; only unread, unmailed, unpushed ones go. **A mail
+  "mentioning" them; only unread, unmailed, unpushed ones go. An
+  assignment told of the mention at its time, never of a later one: a
+  mention made anew since (edited out and back) is judged from the
+  assignment's time, so one read before stays (found 2026-12-16 in
+  verification round 33: judged by the new mention's time, the read
+  notification of an assignment taken back within the creation's minute
+  was deleted). What `_tell_instead()` tells in place of such an
+  assignment is only the changes up to it (the creation, an edit within
+  the minute), never a later change assigning and mentioning them again,
+  whose own assignment tells them (found the same day: "Ada changed it."
+  next to "assigned you"). **A mail
   given up or built again counts as never mailed** (decided 2026-12-03
   by the user, verification round 14: a mention removed while its mail
   waited for a retry stayed, then the retry was given up): a mention
@@ -741,7 +755,11 @@ large).
   waiting change** (`WAIT_AT_MOST`, `Notification.waiting_since`, which
   a merged edit doesn't move forward and being read starts again;
   `mails.due()`; decided 2026-11-28 by the user, verification round 2:
-  it waited without an upper bound). Pushes go by the same rule. **A batch of
+  it waited without an upper bound), unless an item of it is within its
+  creation's minute (`feed.WITH_CREATION`): then it waits until that has
+  passed, so somebody taken off in it is forgotten first (found
+  2026-12-16 in verification round 33: a chain of "Assign…" batches due
+  that way mailed a to-do created seconds before). Pushes go by the same rule. **A batch of
   uploaded files is one mail** (`batch_mail()`, `mails/batch.*`,
   `files.md`), whose unsubscribe link is the settings page (there's no
   one item); one person's uploads into one folder (or the top level)
@@ -799,9 +817,19 @@ large).
   "Assign…" with "Instead of") and the assignment replacing them in it
   don't tell them either, unless they mention them: no lantern entry,
   mail or push (`notify.keep_out()`, `replaced` on those events, which
-  `operations.bring_back()` clears like `unmentioned`; decided
-  2026-12-14 by the user, verification round 32: subscribed only by the
-  assignment taken back, they got "Ada assigned Dan."). Told of the creation
+  `operations.bring_back()` clears like `unmentioned`, and only it, so
+  a later edit merged into one doesn't tell them though they hold the
+  subscription, decided 2026-12-16 by the user, verification round 33;
+  the rest decided 2026-12-14 by the user, verification round 32: subscribed only by the
+  assignment taken back, they got "Ada assigned Dan."). What only the
+  assignment's subscription told them meanwhile (a comment, an edit,
+  another assignment) goes too, unless seen: not what an event tells
+  them by itself (a mention, an assignment), nor for those subscribed
+  no later than the creation or mentioned by the to-do, whose mention
+  subscribed them too (`notify._forget_told_meanwhile()`, decided
+  2026-12-16 by the user, verification round 33; found the same day:
+  an edit replacing them merged into an earlier one that had told
+  them, and "Ada changed it." stayed). Told of the creation
   otherwise: mentioned by it, or subscribed to the to-do no later than
   its creation (its list's watchers are subscribed before its event, a
   repeating one's next to-do copies the subscribers before assigning),

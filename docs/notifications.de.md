@@ -87,8 +87,10 @@ und „Nur Erwähnungen“.
   Zuweisung: kein Eintrag in der Laterne, keine Mail und keine
   Push-Benachrichtigung dazu, nur „Ada hat es hinzugefügt (und dich
   erwähnt).“, wenn das To-do dich erwähnt. Auch von der Änderung, die
-  dich ersetzt („Ada hat es Dan zugewiesen.“), erfährst du nichts. Was
-  du schon gelesen hast, bleibt.
+  dich ersetzt („Ada hat es Dan zugewiesen.“), erfährst du nichts, und
+  auch nicht von dem, was du inzwischen nur als zugewiesene Person
+  erfahren hast (ein Kommentar, eine Änderung). Was du schon gelesen
+  hast, bleibt.
 - Einträge mit Lesezeichen und Benachrichtigungen bleiben in einem
   Abschnitt „Lesezeichen“, und Zeilen auf dem Start mit ungelesenen
   Benachrichtigungen sind markiert.
@@ -170,8 +172,9 @@ sofort.
   eine Mail, was passiert ist; „Ich bin zurück“ beendet sie früher.
   Admins tragen jemanden auf der Seite der Person als abwesend ein
   („Abwesenheit eintragen…“), wenn es vergessen ging.
-- Was in den letzten zehn Minuten davor geschah, folgt wie gewohnt,
-  etwa zehn Minuten nach der letzten Änderung.
+- Ein Eintrag, der sich in den letzten zehn Minuten davor geändert hat,
+  folgt als Ganzes, wie gewohnt etwa zehn Minuten nach seiner letzten
+  Änderung.
 - Erwähnungen warten auch. Anmeldecodes, Sicherheitsmails und
   Einladungen gehen sofort hinaus; wer abwesend ist, bekommt keine
   Check-in-Fragen.

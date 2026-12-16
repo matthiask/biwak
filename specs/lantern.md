@@ -99,7 +99,10 @@ verification round 2).
   taking them off (an edit replacing them, "Assign…" with "Instead
   of") or of the assignment replacing them in it ("Ada assigned Dan.",
   `notify.keep_out()`, decided 2026-12-14 by the user, verification
-  round 32). Assigned and mentioned
+  round 32), nor, unless seen, of what only the assignment's
+  subscription told them meanwhile (a comment, an edit; not for those
+  mentioned by the to-do or subscribed before its creation; decided
+  2026-12-16 by the user, verification round 33). Assigned and mentioned
   by the same change, the assignment had told them in its place: told
   of the assignment no more, that change tells them as without it, the
   creation those it tells otherwise ("Dan added it." for a watcher), an
