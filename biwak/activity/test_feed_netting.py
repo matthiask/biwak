@@ -6,7 +6,9 @@ import datetime as dt
 import time_machine
 
 from biwak.activity import mentions
-from biwak.activity.models import Event
+from biwak.activity.feed import LATEST_AT_MOST, PAGE_SIZE
+from biwak.activity.models import Action, Event
+from biwak.activity.operations import record
 from biwak.activity.test_feed import NOW, FeedBase, page_text
 from biwak.bookmarks.operations import add_bookmark
 from biwak.items import operations as ops
@@ -352,3 +354,55 @@ class NobodyLeftTest(FeedBase):
             "Ada created Asked", self.text(self.bob, "/feed/?action=assigned")
         )
         self.assertNotIn("Asked", self.text(self.ada, "/feed/?action=assigned"))
+
+
+@time_machine.travel(NOW, tick=False)
+class MoveOnBeyondTheEdgeTest(FeedBase):
+    """A move on in the other project whose move there is beyond the page's
+    edge (among ``_others()``) still says where it came from (found
+    2026-12-17 in verification round 34: "Ada moved Open point to Later",
+    "from Website" lost)"""
+
+    def setUp(self):
+        super().setUp()
+        self.shop = project("Shop", members=[self.ada, self.bob, self.cleo])
+        self.inbox = ops.create_list(
+            project=self.shop, title="Inbox", creator=self.ada, visible=True
+        )
+        self.later = ops.create_list(
+            project=self.shop, title="Later", creator=self.ada, visible=True
+        )
+        Event.objects.all().delete()
+        for minutes, todolist in [(30, self.inbox), (20, self.later)]:
+            at(
+                NOW - dt.timedelta(minutes=minutes),
+                ops.move_todos_to,
+                [self.todo],
+                todolist=todolist,
+                actor=self.ada,
+            )
+
+    def newer(self, count):
+        """Newer events of Ada's, one entry, enough that the move to Shop
+        is cut off what the page reads"""
+        for _n in range(count):
+            record(
+                actor=self.ada,
+                action=Action.CREATED,
+                project=self.project,
+                item=self.secret,
+            )
+
+    def test_the_person_page(self):
+        self.newer(PAGE_SIZE - 1)
+        self.client.force_login(self.ada)
+        text = page_text(self.client.get(f"/people/{self.ada.pk}/"))
+        self.assertIn("Ada moved Open point from Website to Later", text)
+
+    def test_home(self):
+        self.newer(LATEST_AT_MOST - 1)
+        add_bookmark(self.ada, project=self.shop)
+        add_bookmark(self.ada, project=self.project)
+        self.client.force_login(self.ada)
+        text = page_text(self.client.get("/"))
+        self.assertIn("Ada moved Open point from Website to Later", text)

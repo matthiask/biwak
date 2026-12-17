@@ -91,13 +91,13 @@ def recent_events(user):
     return found
 
 
-def updates(events):
+def updates(events, user):
     """The feed's entries of the events, at most ``UPDATES`` of them,
     grouped by day"""
     today = timezone.localdate()
     return [
         (day, feed.day_label(day, today), entries)
-        for day, entries in feed.by_day(feed.merge(events)[:UPDATES])
+        for day, entries in feed.by_day(feed.merge(events, user=user)[:UPDATES])
     ]
 
 
@@ -183,7 +183,7 @@ def dashboard(request):
             "waiting": due.sections(waiting, today),
             "waiting_later": waiting_later,
             "occurrences": occurrences,
-            "days": updates(events),
+            "days": updates(events, user),
             "projects": projects,
             "bookmark_hint": bookmark_hint and bool(projects),
             "bookmarks": bookmarks,

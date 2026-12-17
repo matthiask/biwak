@@ -1558,12 +1558,14 @@ def _paired_below(loaded, others):
     return min((e.created_at for e in reached.values()), default=None)
 
 
-def netted(events, *, others=None):
+def netted(events, *, others=None, user=None):
     """``events`` (newest first) as ``merge()`` takes them before joining:
     without the completing, reopening and moves a later one cancels out
     (``timeline.cancelled()``, ``moved_back()``), the moves shown carrying
     where their run to another project began and ended (``run_span``,
-    ``timeline.run_spans()``), without the
+    ``timeline.run_spans()``; a first move among ``others``, beyond the
+    page's edge, named for ``user`` by ``add_projects()``, found 2026-12-17
+    in verification round 34: "from Website" lost), without the
     projects' lines of round trips (``without_round_trips()``). Also the
     project page's latest events (found 2026-12-14 in verification rounds
     31 and 32: they showed every one, the line "moved 1 to-do to Inbox in
@@ -1581,12 +1583,20 @@ def netted(events, *, others=None):
         # None where there's none: none left over from an earlier netting
         # of fewer events (``latest()``)
         event.run_span = spans.get(event.pk)
+    if user is not None and (
+        beyond := [
+            first
+            for _start, _end, first in spans.values()
+            if not hasattr(first, "source_project")
+        ]
+    ):
+        add_projects(beyond, user)
     return without_round_trips([event for event in events if event.pk not in hidden])
 
 
-def merge(events, *, others=None):
+def merge(events, *, others=None, user=None):
     """Entries from events newest first (``others`` from ``_others()``
-    unless given): comments on the same item become
+    unless given, ``user`` the viewer, ``netted()``): comments on the same item become
     conversations (``conversations()``); consecutive events of the same
     person (``timeline.who()``: Biwak and the import are two) with the
     same action in the same list or project (reactions: on
@@ -1601,7 +1611,7 @@ def merge(events, *, others=None):
 
     events = [
         event
-        for event in with_assignments(netted(events, others=others))
+        for event in with_assignments(netted(events, others=others, user=user))
         if not getattr(event, "left_out", False)
     ]
     entries = []
@@ -1645,7 +1655,7 @@ def preview(user, person):
     today = timezone.localdate()
     return [
         (day, day_label(day, today), entries)
-        for day, entries in by_day(merge(found)[:PREVIEW])
+        for day, entries in by_day(merge(found, user=user)[:PREVIEW])
     ]
 
 
