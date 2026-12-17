@@ -18,7 +18,8 @@ integrations` and `biwak integration-tokens` (CLI 0.103.0) and the
 help's section. The choices made while building were confirmed by the
 user (2026-12-17): "Chosen while building". Verification round 34's
 findings fixed (2026-12-17, branch `fix51-integrations`): "Verification
-round 34".
+round 34"; round 35's (2026-12-17, branch `fix52-integrations`):
+"Verification round 35".
 
 **Depends on:** `api-cli.md` (personal tokens, `extend()`,
 `locks.check_actor()`), `access.md` (who sees what, externals, who
@@ -101,8 +102,10 @@ What the decisions settle without another question; the rest is under
   authenticator app, no connected account, no session; the admin's
   login refuses it like everybody without `is_admin`. So none of what
   belongs to a signed-in person applies: the settings page, the
-  language chosen (it reads the installation's default language: the
-  API's texts and errors), quiet hours, working time, out of office
+  language chosen (the API's texts and errors follow the request's
+  `Accept-Language`, else the installation's default language, as for a
+  person without a language of their own; decided 2026-12-17 by the
+  user, verification round 35), quiet hours, working time, out of office
   (never away, `away_until` stays empty), the passkey offer, sessions,
   the calendar link, push devices, the CLI's browser login
   (`/accounts/cli-login/` needs a session), Home, the lantern's page.
@@ -446,6 +449,40 @@ all confirmed by the user (decided 2026-12-17 by the user, issue #15).
    sends and retries it as other mails (`Kind.INTEGRATION` isn't among
    the kinds an undeliverable address stops, `STOPPED_BY_UNDELIVERABLE`,
    `mail-sending.md`). No code changed.
+
+## Verification round 35 (2026-12-17)
+
+1. **No address shown** (found 2026-12-17 in verification round 35):
+   staff and externals saw "None" as an integration's address on its
+   page, the People page's and a project's people page's "Integrations"
+   groups and the People page's inactive and left lists;
+   `shows_email()` answers no for a missing address, and the People
+   page's lists print an address only when there is one.
+2. **The unused-token mail's subject for several** (found 2026-12-17 in
+   verification round 35) counts tokens: "[Biwak] 2 tokens of
+   integrations weren't used for 30 days", not "2 integrations' tokens".
+3. **Not among the assignees to filter by** (decided 2026-12-17 by the
+   user, verification round 35): nothing can be assigned to an
+   integration, so "Assigned to" leaves it out (`assignee_choices()`: the
+   to-dos page, which listed every member of the projects, and a list's
+   filter). The activity's filter by person keeps it: it filters by who
+   did something.
+4. **Accepted as they are** (decided 2026-12-17 by the user,
+   verification round 35):
+   - Its write token copying or moving a list into a limited project
+     it's in adds the list's assignees as members (the plan names them
+     before the confirm), as for externals (`lists-across-projects.md`).
+   - `PUT checkins/<id>/mail/` with its token answers the mode and
+     subscribes nothing, like the notification levels ("Chosen while
+     building" 4): it's never told anyway.
+   - An admin may read a limited project they aren't in through a token
+     they make for an integration that's in it; only the audit log
+     records it (the token made, with the admin who made it, and what
+     the token changes, as the integration).
+   - No rate limit on the API, for its tokens as for people's: accepted
+     until abuse shows.
+   - Admins see "Remove image" on its person page (it's managed on its
+     page anyway); a deactivated one shows under "People who left".
 
 ## Done when
 

@@ -136,8 +136,9 @@ def shows_email(viewer, user):
     everybody's they see, clients only those of their own organization,
     everybody their own (decided 2026-11-29 by the user, verification:
     everywhere, the People page, a project's people page and the API);
-    nobody (no reader, not signed in) none"""
-    if viewer is None or not viewer.is_authenticated:
+    nobody (no reader, not signed in) none; nobody an address that isn't
+    there (integrations', verification round 35)"""
+    if viewer is None or not viewer.is_authenticated or not user.email:
         return False
     return (
         not viewer.is_client

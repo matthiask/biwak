@@ -63,7 +63,7 @@
                   <div>
                     <a href="{% url 'person' user.pk %}" data-kb-open>{{ user }}</a>
                     {% include "organizations/_role.html" with person=user %}
-                    <div class="small text-body-secondary">{{ user.email }}</div>
+                    {% if user.email %}<div class="small text-body-secondary">{{ user.email }}</div>{% endif %}
                     {% include "organizations/_invitation.html" with person=user next=request.get_full_path %}
                   </div>
                 </div>
@@ -92,7 +92,7 @@
                   <div>
                     <a href="{% url 'person' user.pk %}" data-kb-open>{{ user }}</a>
                     {% include "organizations/_role.html" with person=user %}
-                    <div class="small text-body-secondary">{{ user.email }}</div>
+                    {% if user.email %}<div class="small text-body-secondary">{{ user.email }}</div>{% endif %}
                   </div>
                 </div>
                 <div class="d-flex gap-2">
@@ -136,7 +136,7 @@
                     <span
                       class="badge wb-tone-neutral"
                     >{% blocktranslate with date=user.left_at|date %}left on {{ date }}{% endblocktranslate %}</span>
-                    <div class="small text-body-secondary">{{ user.email }}</div>
+                    {% if user.email %}<div class="small text-body-secondary">{{ user.email }}</div>{% endif %}
                   </div>
                 </div>
               </div>

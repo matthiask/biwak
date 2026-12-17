@@ -238,7 +238,7 @@ def unused_mail(admin, found):
 
     subject = ngettext(
         "[Biwak] An integration's token wasn't used for 30 days",
-        "[Biwak] %(count)d integrations' tokens weren't used for 30 days",
+        "[Biwak] %(count)d tokens of integrations weren't used for 30 days",
         len(found),
     ) % {"count": len(found)}
     return build_mail(

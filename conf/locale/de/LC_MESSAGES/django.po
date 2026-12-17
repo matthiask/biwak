@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-17 10:14+0100\n"
+"POT-Creation-Date: 2026-12-17 10:38+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -3508,7 +3508,7 @@ msgstr "Der Token „%(title)s“ von %(integration)s wurde nie verwendet, seit 
 #: biwak/integrations/operations.py
 #, python-format
 msgid "[Biwak] An integration's token wasn't used for 30 days"
-msgid_plural "[Biwak] %(count)d integrations' tokens weren't used for 30 days"
+msgid_plural "[Biwak] %(count)d tokens of integrations weren't used for 30 days"
 msgstr[0] "[Biwak] Der Token einer Integration wurde 30 Tage nicht verwendet"
 msgstr[1] "[Biwak] %(count)d Tokens von Integrationen wurden 30 Tage nicht verwendet"
 

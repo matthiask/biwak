@@ -289,6 +289,35 @@ class PagesTest(TestCase):
         response = self.client.get("/people/")
         self.assertNotContains(response, 'data-people-group="integration"')
 
+    def test_no_address_shown(self):
+        """Without an address nothing is printed in its place, not "None"
+        (verification round 35)"""
+        pia = external("Pia")
+        self.website.memberships.create(user=pia)
+        pages = [
+            "/people/",
+            f"/people/{self.tool.pk}/",
+            f"/projects/{self.website.pk}/people/",
+        ]
+        for user in (self.root, self.ada, pia):
+            self.client.force_login(user)
+            for url in pages:
+                with self.subTest(user=user, url=url):
+                    content = self.client.get(url).content.decode()
+                    self.assertNotRegex(content, r">\s*None\s*<")
+        self.client.force_login(self.root)
+        for left_at, url in [
+            (None, "/people/?inactive=1"),
+            (today(), "/people/?left=1"),
+        ]:
+            User.objects.filter(pk=self.tool.pk).update(
+                is_active=False, left_at=left_at
+            )
+            with self.subTest(url):
+                response = self.client.get(url)
+                self.assertContains(response, "Newsletter outreach")
+                self.assertNotRegex(response.content.decode(), r">\s*None\s*<")
+
     def test_staff_dont_get_it_offered_to_add(self):
         other = project("Shop", members=[self.ada])
         self.client.force_login(self.ada)
@@ -297,6 +326,21 @@ class PagesTest(TestCase):
         self.client.force_login(self.root)
         response = self.client.get(f"/projects/{other.pk}/people/add/")
         self.assertContains(response, "Newsletter outreach")
+
+    def test_not_among_the_assignees_to_filter_by(self):
+        """Nothing is assigned to it, so the to-dos page's "Assigned to"
+        leaves it out (decided 2026-12-17 by the user, verification round
+        35); Ada, a member too, is offered"""
+        self.website.memberships.create(user=self.ada)
+        self.client.force_login(self.ada)
+        response = self.client.get("/todos/")
+        values = [
+            value
+            for value, _label in response.context["form"].fields["assignee"].choices
+        ]
+        self.assertIn(str(self.ada.pk), values)
+        self.assertNotIn(str(self.tool.pk), values)
+        self.assertNotContains(response, "Newsletter outreach")
 
 
 class PaletteTest(TestCase):
@@ -628,7 +672,10 @@ class UnusedTest(TestCase):
         self.assertEqual(self.on(30), 2)
         self.assertEqual(self.mails().count(), 2)
         row = self.mails().get(recipients=["ida@example.org"])
-        self.assertIn("2 integrations' tokens", row.message["subject"])
+        self.assertEqual(
+            row.message["subject"],
+            "[Biwak] 2 tokens of integrations weren't used for 30 days",
+        )
         self.assertIn("never used since it was made", row.message["body"])
 
     def test_in_fairy_tasks(self):

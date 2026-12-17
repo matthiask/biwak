@@ -6519,3 +6519,16 @@ of 4, filters by assignee leave integrations out, since nothing can be
 assigned to them (the activity's person filter keeps them: there it
 filters by who did something); the rest of 4 accepted (an integration
 under "People who left" is fine).
+
+**Built (2026-12-17, `fix52-integrations`):** to fix 1, `shows_email()`
+answers no for a missing address and the People page's invited,
+inactive and left lists print an address only when there is one, so no
+"None" for an integration (its page, the People page's and a project's
+people page's groups, the inactive and left lists; tested as an admin,
+staff and an external); to fix 2, "[Biwak] %(count)d tokens of
+integrations weren't used for 30 days" (the German stays "Tokens von
+Integrationen"); question 4, `assignee_choices()` leaves integrations
+out of "Assigned to" (the to-dos page, a list's filter), the activity's
+person filter keeps them; questions 1–3 and 5 and the API's language
+(`Accept-Language`) written into `integrations.md` ("Verification
+round 35"). No help changed: nothing it says changed.
