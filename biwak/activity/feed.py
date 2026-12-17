@@ -705,7 +705,8 @@ class Entry:
         by_item = {}
         for event in self.events:
             by_item.setdefault(_row_key(event), []).append(event)
-        return [final_state(events) for events in by_item.values()]
+        rows = (final_state(events) for events in by_item.values())
+        return [row for row in rows if row is not None]
 
     @property
     def count(self):
@@ -851,7 +852,9 @@ def final_state(events):
     a check-in's people asked from before the first change to after the
     last; to-dos added summed up. A copy where it differs from the newest,
     with what ``attach()`` added for the viewer, so it says nothing the
-    events wouldn't."""
+    events wouldn't. None for a list, message, doc … back in its project
+    across runs: a round trip (decided 2026-12-17 by the user, verification
+    round 34)."""
     latest = events[0]
     if len(events) == 1 and not getattr(latest, "run_span", None):
         return latest
@@ -887,6 +890,11 @@ def final_state(events):
         # them left out, read "from Website to Website"): from where the
         # first began to where the last ended
         start, first = spans[0][0], spans[0][2]
+        if start == spans[-1][1] and not {"to_id", "group"} & latest.data.keys():
+            # A list, message, doc … back in its project: a round trip,
+            # left out (decided 2026-12-17 by the user, verification round
+            # 34: "Ada moved Plans", naming nowhere)
+            return None
         if start == spans[-1][1]:
             # Back in the project it started in: the move within it
             # (decided 2026-12-14 by the user, verification round 32:
@@ -1631,7 +1639,8 @@ def merge(events, *, others=None, user=None):
                 entries[-1].events.append(event)
                 continue
         entries.append(Entry([event]))
-    return entries
+    # Without those left with no rows (``final_state()``)
+    return [entry for entry in entries if entry.is_conversation or entry.rows]
 
 
 def by_day(entries):

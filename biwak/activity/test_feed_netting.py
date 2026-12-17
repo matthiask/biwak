@@ -406,3 +406,48 @@ class MoveOnBeyondTheEdgeTest(FeedBase):
         self.client.force_login(self.ada)
         text = page_text(self.client.get("/"))
         self.assertIn("Ada moved Open point from Website to Later", text)
+
+
+@time_machine.travel(NOW, tick=False)
+class ItemBackAcrossRunsTest(FeedBase):
+    """A list, message, doc … back in its project within the hour across two
+    runs (another person's move between them left out) is left out as a
+    round trip, as a to-do's reads as the move within the project (decided
+    2026-12-17 by the user, verification round 34: "Ada moved Plans",
+    naming nowhere)"""
+
+    def setUp(self):
+        super().setUp()
+        self.shop = project("Shop", members=[self.ada, self.bob, self.cleo])
+        self.third = project("Third", members=[self.ada, self.bob, self.cleo])
+        self.plans = ops.create_list(
+            project=self.project, title="Plans", creator=self.ada, visible=True
+        )
+        Event.objects.all().delete()
+        for minutes, actor, target in [
+            (30, self.ada, self.shop),
+            (25, self.bob, self.third),
+            (20, self.ada, self.project),
+        ]:
+            at(
+                NOW - dt.timedelta(minutes=minutes),
+                ops.move_to_project,
+                self.plans,
+                project=target,
+                actor=actor,
+            )
+
+    def text(self, user, url):
+        self.client.force_login(user)
+        return activity(page_text(self.client.get(url)))
+
+    def test_left_out(self):
+        for user in [self.ada, self.cleo]:
+            url = f"/feed/?person={self.ada.pk}&kind=list"
+            with self.subTest(user=user):
+                self.assertNotIn("Ada moved Plans", self.text(user, url))
+        # The whole feed: each move, Bob's between them
+        text = self.text(self.ada, "/feed/")
+        self.assertIn("Ada moved Plans from Third to Website", text)
+        self.assertIn("Bob moved Plans from Shop to Third", text)
+        self.assertIn("Ada moved Plans from Website to Shop", text)

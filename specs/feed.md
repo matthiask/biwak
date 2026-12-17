@@ -131,7 +131,10 @@ From the events (`biwak/activity/`, `notifications.md`);
   that's the same project (`timeline.run_spans()`; found 2026-12-16 in
   verification round 33: "Ada moved Open point from Website to Website",
   and a round trip followed by a move to a third project read without a
-  project); the first move named too where it's beyond the events read
+  project), a list, message, doc … back in its project that way no row
+  at all, a round trip as within one run (decided 2026-12-17 by the
+  user, verification round 34: "Ada moved Plans", naming nowhere); the
+  first move named too where it's beyond the events read
   (`feed._others()`: a page's edge, a person's page, Home; found
   2026-12-17 in verification round 34: "from Website" lost, the viewer
   passed to `netted()` for it); assignments, removals and shares everybody
