@@ -1323,9 +1323,12 @@ def assignable_people(item, by=None):
         # Own staff; externals only as members
         staff |= own_staff()
     who = staff | (Q(is_client=True) & members) if item.is_client_visible else staff
-    # Inactive people only while importing (they have no account yet)
+    # Inactive people only while importing (they have no account yet);
+    # never integrations (decided 2026-12-17 by the user, issue #15)
     people = User.objects.all() if is_importing() else User.objects.active()
-    return _members_first(people.filter(who).distinct(), project)
+    return _members_first(
+        people.filter(who).exclude(is_integration=True).distinct(), project
+    )
 
 
 def _members_first(people, project):
@@ -1414,6 +1417,11 @@ def assign(item, users, *, actor, mentioned=None, assigned_by=None, batch=None):
     users = [u for u in users if not todo.assignees.filter(pk=u.pk).exists()]
     allowed = _assignable(item, actor) if users else {}
     for user in users:
+        if user.is_integration:
+            raise AssignRefused(
+                gettext("%(name)s is an integration: it can't be assigned.")
+                % {"name": user}
+            )
         if user.pk not in allowed:
             raise AssignRefused(
                 gettext("%(person)s can't be assigned to this to-do.")
@@ -4587,7 +4595,11 @@ def add_from_text(todolist, text, *, actor):
     # The adder follows them as their creator (``created()``); new items,
     # nobody unsubscribed yet
     Subscription.objects.bulk_create(
-        [Subscription(user=actor, item=item) for item in added],
+        [
+            Subscription(user=actor, item=item)
+            for item in added
+            if not actor.is_integration
+        ],
         ignore_conflicts=True,
     )
     # The list's watchers too, like new to-dos (decided 2026-11-28); told

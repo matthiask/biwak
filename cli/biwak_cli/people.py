@@ -10,6 +10,7 @@ from biwak_cli.core import (
     echo_json,
     echo_linked,
     json_option,
+    kind_of,
     link,
     message_option,
     name_given,
@@ -49,7 +50,7 @@ def people(ctx, inactive, left, as_json):
         t.add_row(
             str(person["id"]),
             with_away(person),
-            person["email"],
+            person["email"] or "",
             person["organization"],
             *([person.get("left_at") or ""] if left else []),
         )
@@ -364,7 +365,7 @@ def show_org(data):
         provider = SIGN_IN_PROVIDERS.get(data.get("idp"), "")
         click.echo(f"Sign-in: {SIGN_IN[signin].format(provider=provider)}")
     for person in data.get("people", []):
-        kind = "client" if person["is_client"] else "staff"
+        kind = kind_of(person)
         click.echo(f"  {person['name']} ({person['id']}, {kind})")
 
 
@@ -574,7 +575,7 @@ def teams(ctx, as_json):
 def show_team(data):
     echo_linked(link(data["name"], data.get("url")), f" ({data['id']})")
     for person in data["members"]:
-        kind = "client" if person["is_client"] else "staff"
+        kind = kind_of(person)
         inactive = ", inactive" if not person["is_active"] else ""
         click.echo(f"  {person['name']} ({person['id']}, {kind}{inactive})")
 

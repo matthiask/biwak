@@ -68,6 +68,7 @@ INSTALLED_APPS = [
         "biwak.accounts",
         "biwak.organizations",
         "biwak.teams",
+        "biwak.integrations",
         "biwak.projects",
         "biwak.items",
         "biwak.activity",

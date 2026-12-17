@@ -87,7 +87,8 @@ class QuestionForm(RuleFormMixin, Form):
         # by ``clean()`` and ``operations.set_people()``; clients offer
         # members (specs/access.md). Those already asked stay, also when
         # they were deactivated or left (decided 2026-11-28)
-        people = people_who_see(project, visible=True)
+        # Never integrations (decided 2026-12-17 by the user, issue #15)
+        people = people_who_see(project, visible=True).exclude(is_integration=True)
         asked = item.question.people.all() if item else User.objects.none()
         if not knows_people_of(actor, project):
             people = people.filter(memberships__project=project)
@@ -352,7 +353,7 @@ def question(request, pk):
     rows = [(o, answers[o.pk]) for o in occurrences]
     people = sorted(
         item.project.people_known_to(user, question.people.all()),
-        key=lambda u: (u.full_name or u.email).lower(),
+        key=lambda u: (u.full_name or u.email or "").lower(),
     )
     missing = ops.missing(latest) if is_latest_page and latest else []
     # Authors linked only where the viewer can open their answers

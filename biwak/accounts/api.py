@@ -19,8 +19,16 @@ from biwak.api_conventions import Date, PersonOut, person_out
 router = Router(tags=["accounts"])
 
 
+def personal(request):
+    """403 for an integration's token: what only a person has (the
+    settings, the image, away, tokens, push devices) is managed by admins
+    on its page (specs/integrations.md)"""
+    if request.user.is_integration:
+        raise HttpError(403, _("Integrations have no personal settings."))
+
+
 class MeOut(PersonOut):
-    email: str
+    email: str | None = Field(description="Null for integrations, which have none.")
     is_admin: bool
     access: Literal["read", "write"]
     keyboard_shortcuts: bool = Field(
@@ -70,6 +78,7 @@ class MeIn(Schema):
 @router.put("me/", response=MeOut)
 def me_update(request, data: MeIn):
     """Changes the preferences that are given"""
+    personal(request)
     operations.set_preferences(
         request.user,
         keyboard_shortcuts=data.keyboard_shortcuts,
@@ -86,6 +95,7 @@ def me_image(request, image: File[UploadedFile]):
     """Sets your profile image (multipart, field ``image``: JPEG, PNG or
     WebP, at most 5 MB and 50 megapixels); it's cut to a square and
     scaled to 256 pixels"""
+    personal(request)
     try:
         operations.set_image(
             request.user,
@@ -100,6 +110,7 @@ def me_image(request, image: File[UploadedFile]):
 @router.delete("me/image/", response=MeOut)
 def me_image_remove(request):
     """Removes your profile image: your drawn mark is shown again"""
+    personal(request)
     operations.remove_image(request.user, actor=request.user)
     return me_out(request)
 
@@ -123,6 +134,7 @@ class AwayIn(Schema):
 def me_away(request, data: AwayIn):
     """Sets you away until a day: nothing is mailed meanwhile, the day
     after one digest says what happened; your mark shows it"""
+    personal(request)
     operations.set_away(
         request.user, until=data.until, note=data.note, actor=request.user
     )
@@ -132,6 +144,7 @@ def me_away(request, data: AwayIn):
 @router.delete("me/away/", response=MeOut)
 def me_back(request):
     """Ends being away early ("I'm back")"""
+    personal(request)
     operations.end_away(request.user, actor=request.user)
     return me_out(request)
 
@@ -166,7 +179,9 @@ class APITokenOut(Schema):
     # Days in the installation's time zone: it works until the end of
     # ``expires_on`` (decided 2026-12-08 by the user, verification round 21)
     last_used_on: dt.date | None
-    expires_on: dt.date
+    # Null for an integration's token, which never expires
+    # (specs/integrations.md)
+    expires_on: dt.date | None
     current: bool = Field(description="Whether this token authenticated the request.")
 
 
@@ -186,6 +201,7 @@ def api_token_out(token, request):
 @router.get("tokens/", response=list[APITokenOut])
 def api_token_list(request):
     """The person's API tokens which haven't expired"""
+    personal(request)
     return [
         api_token_out(token, request)
         for token in request.user.api_tokens.filter(expires_on__gte=today())
@@ -212,6 +228,9 @@ def api_token_delete(request, token_id: int):
     """Revoke one of the person's tokens; read-only tokens only themselves"""
     token = get_object_or_404(request.user.api_tokens, pk=token_id)
     current = getattr(request, "api_token", None)
+    if not (current and current.pk == token.pk):
+        # An integration's token ends itself only; admins revoke the others
+        personal(request)
     if current and current.access == APIToken.Access.READ and current.pk != token.pk:
         raise HttpError(403, _("This API token only allows reading, not changes."))
     result = api_token_out(token, request)
@@ -250,12 +269,14 @@ def push_subscription_out(subscription):
 def push_subscription_list(request):
     """The person's devices getting push notifications (specs/web-push.md);
     devices subscribe in the browser, not through the API"""
+    personal(request)
     return [push_subscription_out(s) for s in request.user.push_subscriptions.all()]
 
 
 @router.delete("me/push-subscriptions/{subscription_id}/", response=PushSubscriptionOut)
 def push_subscription_delete(request, subscription_id: int):
     """Stop pushing to one of the person's devices"""
+    personal(request)
     subscription = get_object_or_404(
         request.user.push_subscriptions, pk=subscription_id
     )
@@ -278,6 +299,7 @@ def push_subscription_test(request, subscription_id: int):
     """Send a test push to one of the person's devices at once, whatever
     the quiet hours or being away (specs/web-push.md); 404 without push
     notifications set up on the server"""
+    personal(request)
     from biwak.activity import push
 
     subscription = get_object_or_404(

@@ -45,9 +45,12 @@ def can_change(actor, user):
     person: own staff clients and externals, admins everybody, own staff
     and admins too (decided 2026-12-02 by the user, verification round 12:
     "Admins manage staff, staff manages externals, and staff manages
-    clients"); the same split as inviting"""
+    clients"); the same split as inviting. Integrations admins only
+    (decided 2026-12-16 by the user, issue #15)."""
     if not actor.is_authenticated or not project_ops.can_manage_members(actor):
         return False
+    if user.is_integration:
+        return actor.is_admin
     return actor.is_admin or not (user.is_admin or user.sees_all_access)
 
 
@@ -66,6 +69,8 @@ def can_deactivate(actor, user):
 
 def _check(actor, users):
     refused = [user for user in users if not can_change(actor, user)]
+    if refused and all(user.is_integration for user in refused):
+        raise PermissionError(_("Only admins manage integrations."))
     if refused:
         raise PermissionError(
             _("You may not change %(names)s: only admins change your own staff.")
@@ -311,9 +316,14 @@ def what_is_left(user, *, viewer):
 
     open_todos = due.todos(viewer, assignee=user.pk).count()
     only = []
-    if not user.is_client:
+    # Integrations don't count as staff looking after a project
+    # (decided 2026-12-17 by the user, issue #15)
+    if not user.is_client and not user.is_integration:
         others = Membership.objects.filter(
-            project=OuterRef("pk"), user__is_active=True, user__is_client=False
+            project=OuterRef("pk"),
+            user__is_active=True,
+            user__is_client=False,
+            user__is_integration=False,
         ).exclude(user=user)
         only = list(
             Project.objects
@@ -395,8 +405,9 @@ def sign_in(user):
 
 def can_reset_sign_in(actor, user):
     """``can_change()``, and not oneself: people change their own in the
-    settings"""
-    return can_change(actor, user) and actor.pk != user.pk
+    settings. Not integrations: they don't sign in, their tokens are
+    revoked on their page (specs/integrations.md)."""
+    return can_change(actor, user) and actor.pk != user.pk and not user.is_integration
 
 
 @transaction.atomic
@@ -424,6 +435,10 @@ def reset_sign_in(user, *, actor):
     _check(actor, [user])
     if actor.pk == user.pk:
         raise ActivationError(_("Change your own sign-in in your settings."))
+    if user.is_integration:
+        raise ActivationError(
+            _("An integration doesn't sign in: revoke its tokens on its page.")
+        )
     removed = sign_in(user)
     if not removed:
         return removed

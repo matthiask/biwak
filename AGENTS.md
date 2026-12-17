@@ -29,7 +29,8 @@ them when a decision changes (dated: "decided 2026-11-20").
 - `./manage.py fairy_tasks` runs the daily jobs (trash older than 30
   days, expired API tokens, PDF previews that took too long on a
   request (up to three nights, `specs/files.md`), `check_visibility`
-  mailing admins).
+  mailing admins, integrations' tokens unused for 30 days mailing
+  admins, `specs/integrations.md`).
   `./manage.py send_mails` sends the notification mails and digests that
   are due, retries the outbox (`biwak/outbox/`), tells about docs
   whose creator never clicked "Done" (`specs/files.md`) and saves the

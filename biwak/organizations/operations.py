@@ -324,6 +324,10 @@ def can_touch(user, *organizations, person=None):
     team stays with admins)"""
     if not can_manage(user):
         return False
+    if person is not None and person.is_integration:
+        # Integrations belong to no organization (decided 2026-12-17 by
+        # the user, issue #15)
+        return False
     if user.is_admin:
         return True
     if person is not None and (person.is_admin or person.sees_all_access):

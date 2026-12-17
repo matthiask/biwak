@@ -1655,6 +1655,12 @@ html:not(.js) .wb-handle {
   font-weight: normal;
 }
 
+/* Integrations (specs/integrations.md): a plug instead of a drawn mark,
+   drawn like one (frontend/styles/marks.css) */
+.wb-mark.wb-mark-integration {
+  --wb-mark-image: url("bootstrap-icons/icons/plug-fill.svg");
+}
+
 /* Inactive people (specs/handover.md): the mark greyed */
 /* The project page's members (projects/_member_avatars.html): each
    organization once, its people as a row of avatars */

@@ -311,7 +311,11 @@ def subscribe(user, item, *, added_by=None, explicit=True, even_inactive=False):
     only inside ``importing()``, or ``even_inactive`` where their
     subscriptions are judged as if they were active (the people asked
     getting sight back, specs/checkins.md; the to-dos assigned to them when
-    activated, specs/activation.md)."""
+    activated, specs/activation.md). Integrations never: they poll what
+    they made and are never told (decided 2026-12-17 by the user, issue
+    #15); returns None."""
+    if user.is_integration:
+        return None
     if not user.is_active and not is_importing() and not even_inactive:
         raise ValueError("Inactive people can't be subscribed.")
     if explicit:

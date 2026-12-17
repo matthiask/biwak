@@ -347,6 +347,8 @@ def person_label(person):
 
     if person.name_has_organization(reader()):
         return str(person)
+    if person.is_integration:
+        return f"{person} · {_('integration')}"
     if person.organization_id:
         return f"{person} · {person.organization_name}"
     if not person.is_client:
@@ -362,7 +364,7 @@ class PersonChoiceField(forms.ModelChoiceField):
         kwargs.setdefault(
             "widget",
             ComboboxSelect(
-                search=(lambda person: person.email) if with_address else None
+                search=(lambda person: person.email or "") if with_address else None
             ),
         )
         super().__init__(queryset, **kwargs)

@@ -15,6 +15,9 @@
           >{% translate "Invite people" %}</a>
         {% endif %}
         <a href="{% url 'organizations' %}" class="btn btn-sm btn-quiet">{% translate "Organizations" %}</a>
+        {% if can_manage_integrations %}
+          <a href="{% url 'integrations' %}" class="btn btn-sm btn-quiet">{% translate "Integrations" %}</a>
+        {% endif %}
         <a
           href="{% url 'organization_create' %}"
           data-modal

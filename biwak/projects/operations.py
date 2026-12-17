@@ -41,9 +41,13 @@ def can_manage_members(user):
     return user.is_authenticated and user.sees_all_access
 
 
-def addable_people(project):
-    """Active people who aren't members yet"""
-    return User.objects.active().exclude(memberships__project=project)
+def addable_people(project, by=None):
+    """Active people who aren't members yet; integrations only for admins
+    (``by``, decided 2026-12-17 by the user, issue #15)"""
+    people = User.objects.active().exclude(memberships__project=project)
+    if by is None or not by.is_admin:
+        people = people.exclude(is_integration=True)
+    return people
 
 
 # How people are in a project (specs/notifications.md, "Notified by default
@@ -103,6 +107,15 @@ def add_member(
     them instead)."""
     if not user.is_active and not inactive and not is_importing():
         raise ValueError("Inactive people can't be added.")
+    if (
+        user.is_integration
+        and not inactive
+        and not (actor is not None and actor.is_admin)
+    ):
+        # Adding gives whoever holds its tokens the project's internal
+        # items: admins decide it; a merge takes it along (``inactive``,
+        # decided 2026-12-17 by the user, issue #15)
+        raise PermissionError(_("Only admins add integrations to projects."))
     if project.is_template:
         # The people come with the project, not the template
         # (specs/templates.md)
@@ -183,6 +196,8 @@ def tell_added(projects, user, *, actor, message="", now=None, tried_for=None):
     if (
         is_importing()
         or not user.is_active
+        # Nothing mails an integration (specs/integrations.md)
+        or user.is_integration
         or user.mail_delivery == MailDelivery.NONE
         or user.mail_undeliverable_at
     ):
@@ -1389,7 +1404,9 @@ def merge_plan(source, target):
         )
 
     def by_name(people):
-        return sorted(people.values(), key=lambda u: (u.full_name.lower(), u.email))
+        return sorted(
+            people.values(), key=lambda u: (u.full_name.lower(), u.email or "")
+        )
 
     return MergePlan(
         source=source,

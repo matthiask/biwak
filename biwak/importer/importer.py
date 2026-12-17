@@ -1641,7 +1641,10 @@ class Importer(Resolver):
             by_pk, by_email = {}, {}
             for user in User.objects.order_by("pk"):
                 by_pk[user.pk] = user
-                by_email.setdefault(user.email.upper(), user)
+                # Integrations have no address and are never matched
+                # (specs/integrations.md)
+                if user.email:
+                    by_email.setdefault(user.email.upper(), user)
             self._everybody = by_pk, by_email
             for mapped in ImportedObject.objects.filter(basecamp_type=PERSON):
                 self._mappings[PERSON, mapped.basecamp_id] = mapped

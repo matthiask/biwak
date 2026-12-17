@@ -55,6 +55,10 @@ through every entry point (`AGENTS.md`).
   it, so pages, the feed, search, the palette, the lantern, mails, mail
   replies, the API, the CLI and both websockets follow. Externals are
   assigned and mentioned in all-access projects only as members.
+  Integrations (accounts of tools, `integrations.md`, built 2026-12-17)
+  reach as externals do (`sees_all_access` is false for them) but
+  aren't externals: never assigned, mentioned, in teams, asked or told,
+  and admins alone add them to projects.
   - **Externals know all the people of their projects** (decided
     2026-11-21), like staff of a
     limited project: the members and the own staff of an all-access

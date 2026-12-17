@@ -459,8 +459,9 @@ class AddMemberForm(Form):
 
 
 def notify_row(actor, project, user):
-    """How the person is in the project, for staff and the person themselves"""
-    if not project_ops.can_change_notify_choice(actor, user):
+    """How the person is in the project, for staff and the person
+    themselves; nothing for integrations, which are never told"""
+    if user.is_integration or not project_ops.can_change_notify_choice(actor, user):
         return None
     choice = project_ops.notify_choice(user, project)
     return {"value": choice, "label": NOTIFY_LABELS[choice]}
@@ -550,7 +551,8 @@ def project_people(request, pk):
                 (value, NOTIFY_LABELS[value]) for value in project_ops.NOTIFY_CHOICES
             ],
             "can_manage": can_manage,
-            "can_add": can_manage and project_ops.addable_people(project).exists(),
+            "can_add": can_manage
+            and project_ops.addable_people(project, request.user).exists(),
         },
     )
 
@@ -565,7 +567,7 @@ def member_add(request, pk):
     if project.is_template:
         # Templates have no members (specs/templates.md)
         raise Http404
-    people = project_ops.addable_people(project)
+    people = project_ops.addable_people(project, request.user)
     title = _("Add someone")
     if organization := request.GET.get("organization"):
         if not organization.isdigit():

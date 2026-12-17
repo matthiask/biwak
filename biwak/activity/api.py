@@ -13,6 +13,7 @@ from ninja import Field, Router, Schema
 from ninja.errors import HttpError
 from pydantic import AwareDatetime
 
+from biwak.accounts.api import personal
 from biwak.accounts.models import MailDelivery, NotificationLevel
 from biwak.activity import feed, history, lantern, mentions
 from biwak.activity.models import Action, LevelOverride
@@ -453,12 +454,14 @@ def settings_detail(request):
     come (each change, a daily digest, or none: the lantern only),
     whether the tab's icon shows
     unread notifications and the quiet hours"""
+    personal(request)
     return settings_out(request.user)
 
 
 @notifications_router.put("me/notifications/", response=SettingsOut)
 def settings_update(request, data: SettingsIn):
     """Changes what's given"""
+    personal(request)
     set_notification_settings(
         request.user,
         level=data.level,

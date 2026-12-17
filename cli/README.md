@@ -44,6 +44,8 @@ biwak orgs                                  # organizations (staff); show, creat
 biwak orgs merge 12 7                       # people and domains of 12 into 7
 biwak teams                                 # teams with their members (staff); show, create, update, delete
 biwak teams create "Design team" --members 3,4  # own staff; on the web picking a team picks its members
+biwak integrations                          # accounts of tools (admins); show, create, update, image, deactivate, activate
+biwak integration-tokens create 21 "Workbench production" --access write   # prints the secret once; never expires
 biwak members remove PROJECT PERSON          # staff anybody, everybody themselves
 biwak messages --project PROJECT
 biwak messages create PROJECT "Kick-off" "We start Monday" --notify nobody   # default: everybody

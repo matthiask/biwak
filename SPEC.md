@@ -283,3 +283,8 @@ building it.
   bookmarked ones; the other all-access projects are under "Discover
   projects", and every page of a project one isn't a member of says so,
   with "Join" (`specs/projects-overview.md`).
+- 2026-12-16: Tools working unattended get an integration account
+  (named, can't sign in, made by admins, reaching only the projects it's
+  added to) with API tokens that never expire, revoked by hand; admins
+  are mailed about a token unused for 30 days (`specs/integrations.md`,
+  issue #15).

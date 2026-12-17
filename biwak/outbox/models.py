@@ -27,6 +27,8 @@ class Kind(models.TextChoices):
     ACCOUNT = "account", _("account")
     INVITATION = "invitation", _("invitation")
     REPLY_REFUSED = "reply-refused", _("refused reply")
+    # An integration's token unused for 30 days (specs/integrations.md)
+    INTEGRATION = "integration", _("integration")
     # Only as a tag: mail_admins doesn't go through the outbox
     ADMIN = "admin", _("admin")
 

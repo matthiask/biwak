@@ -11,6 +11,12 @@ message 2026-11-29; staff managing externals 2026-12-02, CLI 0.101.0).
 
 ## Who may (decided 2026-11-21)
 
+Integrations, the accounts of tools, are admins' alone: deactivating
+and activating them, on `/integrations/<id>/` or through the API's
+`integrations/` endpoints, revokes their tokens (`integrations.md`,
+decided 2026-12-17 by the user, issue #15). They have no sign-in to
+reset and aren't in `what_is_left()`.
+
 **Admins manage staff, staff manages externals, and staff manages
 clients** (decided 2026-12-02 by the user, verification round 12;
 `access.md`, "Who manages people"). One split for inviting, activating,

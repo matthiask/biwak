@@ -19,6 +19,7 @@ from biwak_cli.core import (
     current,
     echo_json,
     json_option,
+    kind_of,
     read_config,
     request,
     save_login,
@@ -75,8 +76,9 @@ def me(ctx, as_json):
     data = request("GET", "me/")
     if as_json:
         return echo_json(data)
-    kind = "client" if data["is_client"] else "staff"
-    click.echo(f"{data['name']} <{data['email']}>, {kind}, {data['access']} access")
+    kind = kind_of(data)
+    address = f" <{data['email']}>" if data.get("email") else ""
+    click.echo(f"{data['name']}{address}, {kind}, {data['access']} access")
     return None
 
 

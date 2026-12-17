@@ -110,6 +110,13 @@ def _check_people(item, people, *, actor, kept=()):
         candidates = candidates.filter(memberships__project=item.project)
     allowed = set(candidates) | set(kept)
     for user in people:
+        if user.is_integration and user not in set(kept):
+            # Nobody reads what it's asked (decided 2026-12-17 by the user,
+            # issue #15)
+            raise ValueError(
+                gettext("%(name)s is an integration: it can't be asked.")
+                % {"name": user}
+            )
         if user not in allowed:
             raise ValueError(
                 gettext("Only people who can see the check-in can be asked.")

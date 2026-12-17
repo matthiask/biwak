@@ -1,0 +1,86 @@
+{% load biwak i18n %}
+{% comment %}
+  An integration's card (specs/integrations.md): its mark, name,
+  "inactive", its projects (linked where the admin can open them) and its
+  tokens; `linked` links the name to its page (the list), `actions` adds
+  "Revoke…" per token (its page)
+{% endcomment %}
+<div class="card mb-3" data-integration="{{ integration.pk }}">
+  <div class="card-body">
+    <div class="d-flex align-items-center gap-2 mb-2">
+      {% avatar integration "md" %}
+      <h2 class="h5 mb-0">
+        {% if linked %}
+          <a href="{% url 'integration' integration.pk %}" data-kb-open>{{ integration }}</a>
+        {% else %}
+          {{ integration }}
+        {% endif %}
+      </h2>
+      {% if not integration.is_active %}<span class="badge wb-tone-neutral">{% translate "Inactive" %}</span>{% endif %}
+    </div>
+    <p class="small mb-2">
+      <span class="text-body-secondary">{% translate "Projects:" %}</span>
+      {% for project, can_open in integration.projects %}
+        {% if can_open %}
+          <a href="{{ project.get_absolute_url }}">{{ project }}</a>{% if not forloop.last %},{% endif %}
+        {% else %}
+          {{ project }}{% if not forloop.last %},{% endif %}
+        {% endif %}
+      {% empty %}
+        <span class="text-body-secondary">{% translate "none yet: add it on a project's people page." %}</span>
+      {% endfor %}
+    </p>
+    <div class="wb-table-scroll">
+      <table class="wb-table">
+        <thead>
+          <tr>
+            <th>{% translate "token" %}</th>
+            <th>{% translate "access" %}</th>
+            <th>{% translate "made" %}</th>
+            <th>{% translate "last used on" %}</th>
+            {% if actions %}<th></th>{% endif %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for token in integration.tokens %}
+            <tr data-token="{{ token.pk }}">
+              <td>{{ token }}</td>
+              <td>{{ token.get_access_display }}</td>
+              <td>
+                {% if token.created_by %}
+                  {% blocktranslate trimmed with day=token.created_at|date:"SHORT_DATE_FORMAT" name=token.created_by %}
+                    {{ day }} by {{ name }}
+                  {% endblocktranslate %}
+                {% else %}
+                  {{ token.created_at|date:"SHORT_DATE_FORMAT" }}
+                {% endif %}
+              </td>
+              <td>
+                {% if token.last_used_on %}
+                  {{ token.last_used_on|dateformat:"SHORT_DATE_FORMAT" }}
+                {% else %}
+                  <span class="text-body-secondary">{% translate "never used" %}</span>
+                {% endif %}
+              </td>
+              {% if actions %}
+                <td class="text-end">
+                  <a
+                    href="{% url 'integration_token_revoke' integration.pk token.pk %}"
+                    data-modal
+                    class="btn btn-sm btn-quiet"
+                  >{% translate "Revoke…" %}</a>
+                </td>
+              {% endif %}
+            </tr>
+          {% empty %}
+            <tr>
+              <td colspan="{% if actions %}5{% else %}4{% endif %}" class="text-body-secondary">
+                {% translate "No tokens." %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>

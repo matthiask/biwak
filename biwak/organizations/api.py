@@ -375,7 +375,8 @@ def person_name(request, person_id: int, data: NameIn):
 
 
 class AccessOut(PersonOut):
-    email: str
+    # Null for integrations (specs/integrations.md)
+    email: str | None
     is_active: bool
     # The day they left (deactivated, or gone from Basecamp when imported);
     # null for everybody else (specs/activation.md, "People who left")

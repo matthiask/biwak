@@ -55,6 +55,16 @@ def external(name="Pia", *, organization_name="Example External Agency", **kwarg
     return person(name, organization=organization_name, **kwargs)
 
 
+def integration(name="Newsletter outreach", **kwargs):
+    """An integration, the account of a tool (specs/integrations.md): no
+    address, no organization; made as ``integrations.operations.create()``
+    makes it"""
+    user = User(is_integration=True, email=None, full_name=name, **kwargs)
+    user.set_unusable_password()
+    user.save()
+    return user
+
+
 def project(name="Website", *, members=(), all_access=True):
     p = Project.objects.create(name=name, is_all_access=all_access)
     for user in members:

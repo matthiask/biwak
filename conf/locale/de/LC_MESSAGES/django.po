@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 22:08+0100\n"
+"POT-Creation-Date: 2026-12-17 07:24+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -33,6 +33,10 @@ msgstr "Du kannst dich nicht selbst deaktivieren."
 #: biwak/accounts/admin.py
 msgid "The last active admin can't be deactivated or stop being one."
 msgstr "Mindestens eine aktive Person muss Admin bleiben."
+
+#: biwak/accounts/admin.py
+msgid "Integrations are managed on the integrations page."
+msgstr "Integrationen werden auf der Seite der Integrationen verwaltet."
 
 #: biwak/accounts/admin.py
 msgid "Mail to the selected people works again"
@@ -199,6 +203,10 @@ msgstr "Das Konto wurde getrennt."
 #: biwak/accounts/allauth_texts.py
 msgid "Signed out of all other sessions."
 msgstr "Du bist überall sonst abgemeldet."
+
+#: biwak/accounts/api.py
+msgid "Integrations have no personal settings."
+msgstr "Integrationen haben keine persönlichen Einstellungen."
 
 #: biwak/accounts/api.py
 msgid "This request wasn't authenticated with a token."
@@ -511,6 +519,10 @@ msgstr "Kund:in"
 msgid "Clients only see projects they're members of, and in them only what is visible to clients."
 msgstr "Kund:innen sehen nur Projekte, in denen sie Mitglied sind, und darin nur, was für Kund:innen sichtbar ist."
 
+#: biwak/accounts/models.py
+msgid "is integration"
+msgstr "ist Integration"
+
 #: biwak/accounts/models.py biwak/organizations/models.py
 msgid "organization"
 msgstr "Organisation"
@@ -644,6 +656,10 @@ msgid "Someone"
 msgstr "Jemand"
 
 #: biwak/accounts/models.py
+msgid "An integration is neither a client nor an admin."
+msgstr "Eine Integration ist weder Kund:in noch Admin."
+
+#: biwak/accounts/models.py
 msgid "Admins belong to your own organization, an external can't be an admin: move them into it first."
 msgstr "Admins gehören zur eigenen Organisation, Externe können keine Admins sein: Verschiebe die Person zuerst dorthin."
 
@@ -651,8 +667,8 @@ msgstr "Admins gehören zur eigenen Organisation, Externe können keine Admins s
 msgid "Admins are staff of your own organization: a client can't be an admin."
 msgstr "Admins sind Mitarbeitende der eigenen Organisation: Kund:innen können keine Admins sein."
 
-#: biwak/accounts/models.py biwak/organizations/people.py
-#: biwak/projects/locks.py
+#: biwak/accounts/models.py biwak/integrations/views.py
+#: biwak/organizations/people.py biwak/projects/locks.py
 #, python-format
 msgid "%(name)s has been deactivated."
 msgstr "%(name)s wurde deaktiviert."
@@ -675,6 +691,7 @@ msgstr "Titel"
 
 #: biwak/accounts/models.py biwak/templates/accounts/api_tokens.html
 #: biwak/templates/accounts/cli_login.html
+#: biwak/templates/integrations/_integration.html
 msgid "access"
 msgstr "Zugriff"
 
@@ -691,12 +708,22 @@ msgid "created at"
 msgstr "erstellt am"
 
 #: biwak/accounts/models.py biwak/templates/accounts/api_tokens.html
+#: biwak/templates/integrations/_integration.html
 msgid "last used on"
 msgstr "zuletzt verwendet am"
 
 #: biwak/accounts/models.py biwak/templates/accounts/api_tokens.html
 msgid "expires on"
 msgstr "läuft ab am"
+
+#: biwak/accounts/models.py biwak/bookmarks/models.py biwak/items/models.py
+#: biwak/public_links/models.py
+msgid "created by"
+msgstr "erstellt von"
+
+#: biwak/accounts/models.py
+msgid "unused told on"
+msgstr "als unbenutzt gemeldet am"
 
 #: biwak/accounts/models.py
 msgid "API token"
@@ -707,7 +734,7 @@ msgid "API tokens"
 msgstr "API-Tokens"
 
 #: biwak/accounts/models.py biwak/inbound/models.py
-#: biwak/public_links/models.py
+#: biwak/public_links/models.py biwak/templates/integrations/_integration.html
 msgid "token"
 msgstr "Token"
 
@@ -784,7 +811,8 @@ msgstr "Bitte lade ein JPEG-, PNG- oder WebP-Bild hoch."
 msgid "The image has too many pixels (%(megapixels)s megapixels at most)."
 msgstr "Das Bild hat zu viele Pixel (höchstens %(megapixels)s Megapixel)."
 
-#: biwak/accounts/operations.py biwak/teams/operations.py
+#: biwak/accounts/operations.py biwak/integrations/operations.py
+#: biwak/teams/operations.py
 #, python-format
 msgid "At most %(count)s characters."
 msgstr "Höchstens %(count)s Zeichen."
@@ -938,7 +966,7 @@ msgstr "%(organization)s verlangt einen zweiten Faktor: Melde dich mit deinem Pa
 msgid "Your organization requires a second factor: add a passkey or an authenticator app first."
 msgstr "Deine Organisation verlangt einen zweiten Faktor: Füge zuerst einen Passkey oder eine Authenticator-App hinzu."
 
-#: biwak/accounts/views.py
+#: biwak/accounts/views.py biwak/integrations/views.py
 #, python-format
 msgid "The API token %(title)s has been revoked."
 msgstr "Der API-Token %(title)s wurde widerrufen."
@@ -1221,7 +1249,7 @@ msgid "Yesterday"
 msgstr "Gestern"
 
 #: biwak/activity/history.py biwak/bookmarks/views.py
-#: biwak/templates/files/doc_live.html
+#: biwak/integrations/views.py biwak/templates/files/doc_live.html
 msgid "Title"
 msgstr "Titel"
 
@@ -2214,6 +2242,7 @@ msgid "Not a choice here, ignored."
 msgstr "Hier nicht wählbar, ignoriert."
 
 #: biwak/activity/views.py biwak/projects/overview.py biwak/templates/base.html
+#: biwak/templates/integrations/integration.html
 #: biwak/templates/projects/project_detail.html
 msgid "Activity"
 msgstr "Aktivität"
@@ -2301,8 +2330,8 @@ msgstr "Personen hinzufügen…"
 msgid "Subscribers"
 msgstr "Abonnent:innen"
 
-#: biwak/activity/views.py biwak/bookmarks/views.py biwak/projects/views.py
-#: biwak/templates/mfa/webauthn/add_form.html
+#: biwak/activity/views.py biwak/bookmarks/views.py biwak/integrations/views.py
+#: biwak/projects/views.py biwak/templates/mfa/webauthn/add_form.html
 msgid "Add"
 msgstr "Hinzufügen"
 
@@ -2395,10 +2424,6 @@ msgstr "Art"
 #: biwak/bookmarks/models.py biwak/items/models.py
 msgid "position"
 msgstr "Position"
-
-#: biwak/bookmarks/models.py biwak/items/models.py biwak/public_links/models.py
-msgid "created by"
-msgstr "erstellt von"
 
 #: biwak/bookmarks/models.py
 msgid "links"
@@ -2573,6 +2598,11 @@ msgid "Answering restores your answer from the trash and shows clients what they
 msgstr "Antworten stellt deine Antwort aus dem Papierkorb wieder her und zeigt Kund:innen, was sie nicht sahen."
 
 #: biwak/checkins/operations.py
+#, python-format
+msgid "%(name)s is an integration: it can't be asked."
+msgstr "%(name)s ist eine Integration und kann nicht gefragt werden."
+
+#: biwak/checkins/operations.py
 msgid "The first date can be at most a year in the past."
 msgstr "Das erste Datum kann höchstens ein Jahr zurückliegen."
 
@@ -2670,8 +2700,8 @@ msgstr "Kund:innen sehen es nicht."
 msgid "Give people's IDs separated by commas."
 msgstr "Gib die IDs der Personen durch Kommas getrennt an."
 
-#: biwak/files/api.py biwak/organizations/api.py biwak/projects/api.py
-#: biwak/teams/api.py
+#: biwak/files/api.py biwak/integrations/api.py biwak/organizations/api.py
+#: biwak/projects/api.py biwak/teams/api.py
 msgid "Not found."
 msgstr "Nicht gefunden."
 
@@ -3144,6 +3174,11 @@ msgstr "Suchen…"
 msgid "Nothing found"
 msgstr "Nichts gefunden"
 
+#: biwak/forms.py biwak/organizations/people.py biwak/outbox/models.py
+#: biwak/templates/projects/_people_groups.html
+msgid "integration"
+msgstr "Integration"
+
 #: biwak/forms.py biwak/organizations/people.py
 msgid "staff"
 msgstr "Team"
@@ -3463,6 +3498,151 @@ msgstr "Über der zitierten Mail wurde nichts zum Veröffentlichen gefunden. Sch
 msgid "Your reply couldn't be posted"
 msgstr "Deine Antwort konnte nicht veröffentlicht werden"
 
+#: biwak/integrations/api.py biwak/integrations/operations.py
+#: biwak/organizations/activation.py
+msgid "Only admins manage integrations."
+msgstr "Nur Admins verwalten Integrationen."
+
+#: biwak/integrations/apps.py
+msgid "integrations"
+msgstr "Integrationen"
+
+#: biwak/integrations/operations.py
+msgid "An integration needs a name."
+msgstr "Eine Integration braucht einen Namen."
+
+#: biwak/integrations/operations.py
+msgid "A token needs a title."
+msgstr "Ein Token braucht einen Titel."
+
+#: biwak/integrations/operations.py
+#, python-format
+msgid "The token “%(title)s” of %(integration)s was last used on %(day)s."
+msgstr "Der Token „%(title)s“ von %(integration)s wurde zuletzt am %(day)s verwendet."
+
+#: biwak/integrations/operations.py
+#, python-format
+msgid "The token “%(title)s” of %(integration)s was never used since it was made on %(day)s."
+msgstr "Der Token „%(title)s“ von %(integration)s wurde nie verwendet, seit er am %(day)s erstellt wurde."
+
+#: biwak/integrations/operations.py
+#, python-format
+msgid "[Biwak] An integration's token wasn't used for 30 days"
+msgid_plural "[Biwak] %(count)d integrations' tokens weren't used for 30 days"
+msgstr[0] "[Biwak] Der Token einer Integration wurde 30 Tage nicht verwendet"
+msgstr[1] "[Biwak] %(count)d Tokens von Integrationen wurden 30 Tage nicht verwendet"
+
+#: biwak/integrations/views.py biwak/organizations/views.py
+#: biwak/projects/invitations.py biwak/projects/views.py biwak/teams/views.py
+#: biwak/templates/accounts/settings.html
+#: biwak/templates/files/upload_form.html
+msgid "Name"
+msgstr "Name"
+
+#: biwak/integrations/views.py
+msgid "What it shows as, e.g. “Newsletter outreach”."
+msgstr "Wie sie erscheint, etwa „Newsletter-Versand“."
+
+#: biwak/integrations/views.py
+msgid "Image"
+msgstr "Bild"
+
+#: biwak/integrations/views.py
+msgid "JPEG, PNG or WebP, at most 5 MB; without one it shows a plug."
+msgstr "JPEG, PNG oder WebP, höchstens 5 MB; ohne Bild erscheint ein Stecker."
+
+#: biwak/integrations/views.py biwak/projects/views.py
+#, python-format
+msgid "%(name)s has been added."
+msgstr "%(name)s wurde hinzugefügt."
+
+#: biwak/integrations/views.py biwak/palette/actions.py
+#: biwak/templates/integrations/integrations.html
+msgid "New integration"
+msgstr "Neue Integration"
+
+#: biwak/integrations/views.py
+msgid "An account for a tool working with Biwak unattended: it can't sign in, its API tokens never expire."
+msgstr "Ein Konto für ein Werkzeug, das ohne Aufsicht mit Biwak arbeitet: Es kann sich nicht anmelden, seine API-Tokens laufen nie ab."
+
+#: biwak/integrations/views.py
+msgid "Remove the image"
+msgstr "Bild entfernen"
+
+#: biwak/integrations/views.py
+msgid "The integration has been saved."
+msgstr "Die Integration wurde gespeichert."
+
+#: biwak/integrations/views.py
+#, python-format
+msgid "Edit %(name)s"
+msgstr "%(name)s bearbeiten"
+
+#: biwak/integrations/views.py
+msgid "Where it's used, e.g. “Workbench production”."
+msgstr "Wo er verwendet wird, etwa „Workbench Produktion“."
+
+#: biwak/integrations/views.py
+msgid "Access"
+msgstr "Zugriff"
+
+#: biwak/integrations/views.py
+#, python-format
+msgid "New token for %(name)s"
+msgstr "Neuer Token für %(name)s"
+
+#: biwak/integrations/views.py
+msgid "It never expires; the admins get a mail when it wasn't used for 30 days."
+msgstr "Er läuft nie ab; die Admins bekommen eine Mail, wenn er 30 Tage nicht verwendet wurde."
+
+#: biwak/integrations/views.py biwak/templates/accounts/api_tokens.html
+msgid "Create token"
+msgstr "Token erstellen"
+
+#: biwak/integrations/views.py
+#, python-format
+msgid "Revoke the token %(title)s?"
+msgstr "Den Token %(title)s widerrufen?"
+
+#: biwak/integrations/views.py
+msgid "Whatever uses it is refused from now on."
+msgstr "Was ihn verwendet, wird ab jetzt abgewiesen."
+
+#: biwak/integrations/views.py biwak/templates/accounts/api_tokens.html
+msgid "Revoke"
+msgstr "Widerrufen"
+
+#: biwak/integrations/views.py biwak/organizations/people.py
+#, python-format
+msgid "Deactivate %(name)s?"
+msgstr "%(name)s deaktivieren?"
+
+#: biwak/integrations/views.py
+msgid "Its tokens are revoked and whatever uses them is refused. What it did stays."
+msgstr "Die Tokens der Integration werden widerrufen, und was sie verwendet, wird abgewiesen. Was die Integration getan hat, bleibt."
+
+#: biwak/integrations/views.py biwak/organizations/people.py
+msgid "Deactivate"
+msgstr "Deaktivieren"
+
+#: biwak/integrations/views.py biwak/organizations/people.py
+#, python-format
+msgid "%(name)s has been activated."
+msgstr "%(name)s wurde aktiviert."
+
+#: biwak/integrations/views.py biwak/organizations/people.py
+#, python-format
+msgid "Activate %(name)s?"
+msgstr "%(name)s aktivieren?"
+
+#: biwak/integrations/views.py
+msgid "Its revoked tokens don't come back: make a new one."
+msgstr "Widerrufene Tokens kommen nicht zurück: Erstelle einen neuen."
+
+#: biwak/integrations/views.py biwak/organizations/people.py
+msgid "Activate"
+msgstr "Aktivieren"
+
 #: biwak/items/across.py
 #, python-format
 msgid "%(count)d other person"
@@ -3595,6 +3775,11 @@ msgstr "assignee ist me, nobody, anybody oder die ID einer Person."
 #: biwak/items/api.py
 msgid "group is none or the ID of one of the list's groups."
 msgstr "group ist none oder die ID einer der Gruppen der Liste."
+
+#: biwak/items/api.py biwak/items/operations.py
+#, python-format
+msgid "%(name)s is an integration: it can't be assigned."
+msgstr "%(name)s ist eine Integration und kann nicht zugewiesen werden."
 
 #: biwak/items/api.py
 msgid "Only people who can see the to-do can be assigned."
@@ -3895,7 +4080,7 @@ msgstr "%(name)s hat das %(when)s geändert, während du es bearbeitet hast, des
 msgid "Nobody active"
 msgstr "Niemand aktiv"
 
-#: biwak/items/filters.py
+#: biwak/items/filters.py biwak/templates/integrations/_integration.html
 #: biwak/templates/organizations/organization_detail.html
 #: biwak/templates/organizations/people.html
 #: biwak/templates/organizations/person.html
@@ -4705,6 +4890,10 @@ msgid "Change your own sign-in in your settings."
 msgstr "Deine eigene Anmeldung änderst du in deinen Einstellungen."
 
 #: biwak/organizations/activation.py
+msgid "An integration doesn't sign in: revoke its tokens on its page."
+msgstr "Eine Integration meldet sich nicht an: Widerrufe ihre Tokens auf ihrer Seite."
+
+#: biwak/organizations/activation.py
 msgid "their authenticator app"
 msgstr "die Authenticator-App"
 
@@ -5114,6 +5303,12 @@ msgstr "extern"
 msgid "Without an organization"
 msgstr "Ohne Organisation"
 
+#: biwak/organizations/people.py biwak/templates/integrations/integration.html
+#: biwak/templates/integrations/integrations.html
+#: biwak/templates/organizations/people.html
+msgid "Integrations"
+msgstr "Integrationen"
+
 #: biwak/organizations/people.py
 msgctxt "organization kind"
 msgid "External"
@@ -5133,11 +5328,6 @@ msgid "Names the projects they are in; they show as invited until they sign in."
 msgstr "Nennt die Projekte, in denen die Person ist; bis zur Anmeldung wird sie als eingeladen angezeigt."
 
 #: biwak/organizations/people.py
-#, python-format
-msgid "%(name)s has been activated."
-msgstr "%(name)s wurde aktiviert."
-
-#: biwak/organizations/people.py
 msgid "The invitation mail is on its way."
 msgstr "Die Einladungsmail ist unterwegs."
 
@@ -5147,22 +5337,8 @@ msgid "Mail to %(email)s bounced: no invitation mail was sent."
 msgstr "Mail an %(email)s kam zurück: Es wurde keine Einladungsmail gesendet."
 
 #: biwak/organizations/people.py
-#, python-format
-msgid "Activate %(name)s?"
-msgstr "%(name)s aktivieren?"
-
-#: biwak/organizations/people.py
 msgid "They can sign in again."
 msgstr "Die Person kann sich wieder anmelden."
-
-#: biwak/organizations/people.py
-msgid "Activate"
-msgstr "Aktivieren"
-
-#: biwak/organizations/people.py
-#, python-format
-msgid "Deactivate %(name)s?"
-msgstr "%(name)s deaktivieren?"
 
 #: biwak/organizations/people.py
 msgid "They're signed out everywhere and can't sign in until they're activated again. What they did stays."
@@ -5171,10 +5347,6 @@ msgstr "Die Person wird überall abgemeldet und kann sich erst wieder anmelden, 
 #: biwak/organizations/people.py
 msgid "They move to the people who left and can still be activated from their page."
 msgstr "Die Person kommt zu den Ehemaligen und lässt sich auf ihrer Seite weiterhin aktivieren."
-
-#: biwak/organizations/people.py
-msgid "Deactivate"
-msgstr "Deaktivieren"
 
 #: biwak/organizations/people.py
 msgid "The name has been saved."
@@ -5227,13 +5399,6 @@ msgstr "Die Person bekommt eine Mail dazu."
 #: biwak/organizations/people.py
 msgid "Reset"
 msgstr "Zurücksetzen"
-
-#: biwak/organizations/views.py biwak/projects/invitations.py
-#: biwak/projects/views.py biwak/teams/views.py
-#: biwak/templates/accounts/settings.html
-#: biwak/templates/files/upload_form.html
-msgid "Name"
-msgstr "Name"
 
 #: biwak/organizations/views.py
 msgid "Type"
@@ -5534,6 +5699,10 @@ msgstr "Zu den Vorlagen"
 msgid "Go to organizations"
 msgstr "Zu den Organisationen"
 
+#: biwak/palette/actions.py
+msgid "Go to integrations"
+msgstr "Zu den Integrationen"
+
 #: biwak/palette/actions.py biwak/templates/base.html
 #: biwak/templates/public_links/list.html
 msgid "Public links"
@@ -5568,6 +5737,7 @@ msgid "The project's activity"
 msgstr "Aktivität des Projekts"
 
 #: biwak/palette/actions.py biwak/templates/base.html
+#: biwak/templates/integrations/integrations.html
 #: biwak/templates/organizations/organization_detail.html
 #: biwak/templates/organizations/people.html
 #: biwak/templates/projects/invite.html biwak/templates/projects/people.html
@@ -5610,6 +5780,7 @@ msgstr "Meinen letzten Kommentar bearbeiten…"
 #: biwak/palette/actions.py biwak/templates/bookmarks/_links.html
 #: biwak/templates/checkins/question.html biwak/templates/files/doc.html
 #: biwak/templates/files/file.html biwak/templates/files/message.html
+#: biwak/templates/integrations/integration.html
 #: biwak/templates/items/todo.html
 #: biwak/templates/organizations/organization_detail.html
 #: biwak/templates/palette/_shortcuts.html
@@ -5696,26 +5867,36 @@ msgstr "Personen einladen"
 msgid "New team"
 msgstr "Neues Team"
 
+#: biwak/palette/actions.py biwak/templates/integrations/integration.html
+msgid "New token…"
+msgstr "Neuer Token…"
+
+#: biwak/palette/actions.py biwak/templates/integrations/integration.html
+#: biwak/templates/organizations/_invitation.html
+#: biwak/templates/organizations/people.html
+#: biwak/templates/organizations/person.html
+msgid "Deactivate…"
+msgstr "Deaktivieren…"
+
+#: biwak/palette/actions.py biwak/templates/integrations/integration.html
+#: biwak/templates/organizations/people.html
+#: biwak/templates/organizations/person.html
+msgid "Activate…"
+msgstr "Aktivieren…"
+
 #: biwak/palette/actions.py biwak/templates/organizations/person.html
 #: biwak/templates/projects/home.html
 #: biwak/templates/projects/project_detail.html
 msgid "All activity"
 msgstr "Alle Aktivität"
 
-#: biwak/palette/actions.py biwak/templates/organizations/people.html
-#: biwak/templates/organizations/person.html
-msgid "Activate…"
-msgstr "Aktivieren…"
+#: biwak/palette/actions.py biwak/templates/organizations/person.html
+msgid "Manage the integration"
+msgstr "Integration verwalten"
 
 #: biwak/palette/actions.py biwak/templates/organizations/person.html
 msgid "Edit the name…"
 msgstr "Namen bearbeiten…"
-
-#: biwak/palette/actions.py biwak/templates/organizations/_invitation.html
-#: biwak/templates/organizations/people.html
-#: biwak/templates/organizations/person.html
-msgid "Deactivate…"
-msgstr "Deaktivieren…"
 
 #: biwak/palette/actions.py biwak/templates/organizations/person.html
 msgid "Reset sign-in…"
@@ -6162,6 +6343,10 @@ msgid "memberships"
 msgstr "Mitgliedschaften"
 
 #: biwak/projects/operations.py
+msgid "Only admins add integrations to projects."
+msgstr "Nur Admins fügen Integrationen zu Projekten hinzu."
+
+#: biwak/projects/operations.py
 msgid "This person has been deactivated: activate them first."
 msgstr "Diese Person wurde deaktiviert: Aktiviere sie zuerst."
 
@@ -6364,11 +6549,6 @@ msgstr "Jemanden hinzufügen"
 #, python-format
 msgid "Add people from %(organization)s"
 msgstr "Personen von %(organization)s hinzufügen"
-
-#: biwak/projects/views.py
-#, python-format
-msgid "%(name)s has been added."
-msgstr "%(name)s wurde hinzugefügt."
 
 #: biwak/projects/views.py
 #, python-format
@@ -6861,6 +7041,11 @@ msgstr "Es gibt bereits ein Team namens „%(name)s“."
 
 #: biwak/teams/operations.py
 #, python-format
+msgid "%(name)s is an integration: it can't be in a team."
+msgstr "%(name)s ist eine Integration und kann in keinem Team sein."
+
+#: biwak/teams/operations.py
+#, python-format
 msgid "Nobody with the ID %(ids)s."
 msgstr "Niemand mit der ID %(ids)s."
 
@@ -6966,6 +7151,8 @@ msgid "Something went wrong. Please try again later."
 msgstr "Etwas ist schiefgelaufen. Bitte versuche es später noch einmal."
 
 #: biwak/templates/_breadcrumbs.html
+#: biwak/templates/integrations/integration.html
+#: biwak/templates/integrations/integrations.html
 #: biwak/templates/organizations/organization_detail.html
 #: biwak/templates/teams/team_detail.html
 msgid "Breadcrumbs"
@@ -7070,10 +7257,6 @@ msgid "Your new token. Copy it now, it won't be shown again:"
 msgstr "Dein neuer Token. Kopiere ihn jetzt, er wird nicht noch einmal angezeigt:"
 
 #: biwak/templates/accounts/api_tokens.html
-msgid "Revoke"
-msgstr "Widerrufen"
-
-#: biwak/templates/accounts/api_tokens.html
 msgid "No API tokens yet."
 msgstr "Noch keine API-Tokens."
 
@@ -7088,12 +7271,9 @@ msgid "Tokens expire %(days)s days after their last use. A token sees what you s
 msgstr "Tokens laufen %(days)s Tage nach ihrer letzten Verwendung ab. Ein Token sieht, was du siehst, Tokens von Kund:innen nur, was für Kund:innen sichtbar ist."
 
 #: biwak/templates/accounts/api_tokens.html
+#: biwak/templates/integrations/token_created.html
 msgid "New token"
 msgstr "Neuer Token"
-
-#: biwak/templates/accounts/api_tokens.html
-msgid "Create token"
-msgstr "Token erstellen"
 
 #: biwak/templates/accounts/api_tokens.html
 msgid "The biwak command line interface"
@@ -7110,8 +7290,9 @@ msgstr "Das README der CLI"
 #: biwak/templates/accounts/api_tokens.html
 #: biwak/templates/accounts/calendar.html
 #: biwak/templates/accounts/two_factor_setup.html
-#: biwak/templates/forwarding/list.html biwak/templates/modal_form.html
-#: biwak/templates/public_links/list.html
+#: biwak/templates/forwarding/list.html
+#: biwak/templates/integrations/integrations.html
+#: biwak/templates/modal_form.html biwak/templates/public_links/list.html
 msgid "More in the help"
 msgstr "Mehr in der Hilfe"
 
@@ -8449,6 +8630,7 @@ msgid "Nobody can edit it until staff make it editable again."
 msgstr "Niemand kann es bearbeiten, bis Mitarbeitende es wieder bearbeitbar machen."
 
 #: biwak/templates/files/doc_live.html
+#: biwak/templates/integrations/token_created.html
 msgid "Done"
 msgstr "Fertig"
 
@@ -8788,6 +8970,52 @@ msgstr "Diese Seite der Hilfe gibt es vorerst nur auf Englisch."
 #: biwak/templates/inbound/rejection.txt
 msgid "Your reply couldn't be posted."
 msgstr "Deine Antwort konnte nicht veröffentlicht werden."
+
+#: biwak/templates/integrations/_integration.html
+msgid "Projects:"
+msgstr "Projekte:"
+
+#: biwak/templates/integrations/_integration.html
+msgid "none yet: add it on a project's people page."
+msgstr "noch keine: Füge sie auf der Personenseite eines Projekts hinzu."
+
+#: biwak/templates/integrations/_integration.html
+msgid "made"
+msgstr "erstellt"
+
+#: biwak/templates/integrations/_integration.html
+#, python-format
+msgid "%(day)s by %(name)s"
+msgstr "%(day)s von %(name)s"
+
+#: biwak/templates/integrations/_integration.html
+msgid "never used"
+msgstr "nie verwendet"
+
+#: biwak/templates/integrations/_integration.html
+msgid "Revoke…"
+msgstr "Widerrufen…"
+
+#: biwak/templates/integrations/_integration.html
+msgid "No tokens."
+msgstr "Keine Tokens."
+
+#: biwak/templates/integrations/integration.html
+msgid "Its tokens never expire: revoke them here when they aren't needed any more. The admins get a mail when a token wasn't used for 30 days. It sees and does what staff do in its projects, nothing outside them."
+msgstr "Die Tokens der Integration laufen nie ab: Widerrufe sie hier, wenn sie nicht mehr gebraucht werden. Die Admins bekommen eine Mail, wenn ein Token 30 Tage nicht verwendet wurde. In ihren Projekten sieht und tut die Integration, was Mitarbeitende tun, ausserhalb davon nichts."
+
+#: biwak/templates/integrations/integrations.html
+msgid "No integrations yet. An integration is the account of a tool working with Biwak unattended, like a server task creating to-dos every day: what it does shows under its name, and its API tokens never expire."
+msgstr "Noch keine Integrationen. Eine Integration ist das Konto eines Werkzeugs, das ohne Aufsicht mit Biwak arbeitet, etwa ein Serverjob, der jeden Tag To-dos erstellt: Was sie tut, erscheint unter ihrem Namen, und ihre API-Tokens laufen nie ab."
+
+#: biwak/templates/integrations/token_created.html
+#, python-format
+msgid "%(title)s for %(name)s"
+msgstr "%(title)s für %(name)s"
+
+#: biwak/templates/integrations/token_created.html
+msgid "The new token. Copy it now, it won't be shown again:"
+msgstr "Der neue Token. Kopiere ihn jetzt, er wird nicht noch einmal angezeigt:"
 
 #: biwak/templates/items/_add_todo.html
 msgid "Add a to-do"
@@ -9135,6 +9363,11 @@ msgstr "Warten auf andere"
 #: biwak/templates/mails/digest.html biwak/templates/mails/digest.txt
 msgid "For you"
 msgstr "Für dich"
+
+#: biwak/templates/mails/integration_unused.html
+#: biwak/templates/mails/integration_unused.txt
+msgid "If its task stopped, it may need looking after; if it isn't needed any more, revoke it:"
+msgstr "Wenn sein Job stillsteht, muss sich vielleicht jemand darum kümmern; wird er nicht mehr gebraucht, widerrufe ihn:"
 
 #: biwak/templates/mails/notification.html
 #: biwak/templates/mails/notification.txt
@@ -9977,6 +10210,11 @@ msgstr "bearbeitet"
 #, python-format
 msgid "Color: %(color)s"
 msgstr "Farbe: %(color)s"
+
+#, fuzzy, python-format
+#~| msgid "At most %(count)s characters."
+#~ msgid "At most %(count)d characters, please."
+#~ msgstr "Höchstens %(count)s Zeichen."
 
 #~ msgid "Ctrl+K"
 #~ msgstr "Ctrl+K"

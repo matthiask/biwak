@@ -27,6 +27,7 @@ from django.utils.translation import gettext as _
 from biwak.activity.operations import is_assigned, is_subscribed
 from biwak.bookmarks.operations import can_manage_links, is_bookmarked
 from biwak.forwarding import operations as forwarding
+from biwak.integrations import operations as integration_ops
 from biwak.items import operations as ops, stale
 from biwak.items.models import Item, Kind, Status
 from biwak.organizations import operations as org_ops
@@ -152,6 +153,9 @@ def everywhere(user):
         actions.append(link(_("Go to templates"), reverse("templates")))
     if org_ops.can_manage(user):
         actions.append(link(_("Go to organizations"), reverse("organizations")))
+    if integration_ops.can_manage(user):
+        # Admins (specs/integrations.md), like the People page's link
+        actions.append(link(_("Go to integrations"), reverse("integrations")))
     if not user.is_client:
         # Staff only (specs/public-links.md), like the account menu
         actions.append(link(_("Public links"), reverse("public_links")))
@@ -428,6 +432,34 @@ def on_teams(user, name, team):
     ]
 
 
+def on_integrations(user, name, integration):
+    """The integrations' pages (specs/integrations.md): admins add one, and
+    on an integration's page edit it, make a token and deactivate or
+    activate it, as the buttons"""
+    if not integration_ops.can_manage(user):
+        return []
+    if name == "integrations":
+        return [modal(_("New integration"), reverse("integration_create"))]
+    if name != "integration" or not getattr(integration, "is_integration", False):
+        return []
+    pk = integration.pk
+    actions = []
+    if integration.is_active:
+        actions.append(
+            modal(_("New token…"), reverse("integration_token_create", args=[pk]))
+        )
+    actions.append(modal(_("Edit"), reverse("integration_edit", args=[pk]), "e"))
+    if integration.is_active:
+        actions.append(
+            modal(_("Deactivate…"), reverse("integration_deactivate", args=[pk]))
+        )
+    else:
+        actions.append(
+            modal(_("Activate…"), reverse("integration_activate", args=[pk]))
+        )
+    return actions
+
+
 def on_person(user, name, person, *, activity=False):
     """A person's page: All activity when the page shows their last
     entries (``activity``, specs/people.md), Activate… or Deactivate… for
@@ -447,6 +479,16 @@ def on_person(user, name, person, *, activity=False):
                 exact=True,
             )
         )
+    if person.is_integration:
+        # Managed on its own page (specs/integrations.md)
+        if integration_ops.can_manage(user):
+            actions.append(
+                link(
+                    _("Manage the integration"),
+                    reverse("integration", args=[person.pk]),
+                )
+            )
+        return actions
     if not person.is_active and activation.can_change(user, person):
         actions.append(
             modal(_("Activate…"), reverse("person_activate", args=[person.pk]))
@@ -517,6 +559,7 @@ def for_page(request, context):
         user, name, context.get("person"), activity=bool(context.get("days"))
     )
     page += on_teams(user, name, context.get("team"))
+    page += on_integrations(user, name, context.get("integration"))
     if name == "templates" and project_ops.can_use_templates(user):
         page.append(modal(_("New template"), reverse("template_create")))
     return [{**a, "group": "page"} for a in page] + [

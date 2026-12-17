@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% load biwak i18n %}
+{% block title %}{{ integration }} – Biwak{% endblock %}
+
+{% block content %}
+  <nav class="small mb-2 wb-breadcrumbs" aria-label="{% translate 'Breadcrumbs' %}">
+    <a href="{% url 'integrations' %}">{% translate "Integrations" %}</a>
+  </nav>
+  <div class="wb-page-header">
+    <h1 class="wb-title">{{ integration }}</h1>
+    <div class="d-flex gap-2">
+      {% if integration.is_active %}
+        <a
+          href="{% url 'integration_token_create' integration.pk %}"
+          data-modal
+          class="btn btn-sm btn-primary"
+        >{% translate "New token…" %}</a>
+      {% endif %}
+      <a
+        href="{% url 'integration_edit' integration.pk %}"
+        data-modal
+        class="btn btn-sm btn-quiet"
+      >{% translate "Edit" %}</a>
+      <a href="{% url 'person' integration.pk %}" class="btn btn-sm btn-quiet">{% translate "Activity" %}</a>
+      {% if integration.is_active %}
+        <a
+          href="{% url 'integration_deactivate' integration.pk %}"
+          data-modal
+          class="btn btn-sm btn-quiet"
+        >{% translate "Deactivate…" %}</a>
+      {% else %}
+        <a
+          href="{% url 'integration_activate' integration.pk %}"
+          data-modal
+          class="btn btn-sm btn-quiet"
+        >{% translate "Activate…" %}</a>
+      {% endif %}
+    </div>
+  </div>
+  {% include "integrations/_integration.html" with actions=True %}
+  <p class="small text-body-secondary">
+    {% blocktranslate trimmed %}
+      Its tokens never expire: revoke them here when they aren't needed any more. The admins get a mail when a token
+      wasn't used for 30 days. It sees and does what staff do in its projects, nothing outside them.
+    {% endblocktranslate %}
+  </p>
+{% endblock content %}

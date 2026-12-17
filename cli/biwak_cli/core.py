@@ -466,8 +466,18 @@ def names(people, *, away=False, notes=False):
     return ", ".join(name(p) for p in people)
 
 
+def kind_of(person):
+    """ "integration", "client" or "staff" (specs/integrations.md)"""
+    if person.get("is_integration"):
+        return "integration"
+    return "client" if person["is_client"] else "staff"
+
+
 def with_away(person):
-    """The name, "(away until 2026-12-03)" after people away"""
+    """The name, "(away until 2026-12-03)" after people away,
+    "(integration)" after integrations"""
+    if person.get("is_integration"):
+        return f"{person['name']} (integration)"
     if person.get("away_until"):
         return f"{person['name']} (away until {person['away_until']})"
     return person["name"]
