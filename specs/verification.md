@@ -8,7 +8,7 @@ decided 2026-11-28 by the user).
 **Status:** spec written (2026-11-28); rounds 1, 2 and 3 run on
 2026-11-28; round 2's questions were answered and built the same day,
 round 3's too; rounds 4 and 5 and a second check of the risks run,
-decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run, decided and built on 2026-12-03, its risks checked, decided and built the same day; round 15 run, decided and built on 2026-12-04; rounds 16 and 17 and their risks run, decided and built the same day; round 18 run, decided and built on 2026-12-05; round 19 run, decided and built on 2026-12-07; round 20 run, decided and built on 2026-12-08; round 21 run, decided and built on 2026-12-08; round 22 run, decided and built on 2026-12-09; round 23 run, decided and built on 2026-12-09, its risks checked the same day, decided and built on 2026-12-10; round 24 run, decided and built on 2026-12-10; round 25 run, decided and built on 2026-12-11; round 26 run, decided and built on 2026-12-11; round 27 run, decided and built on 2026-12-13; round 28 run, decided and built on 2026-12-13; round 29 run, decided and built on 2026-12-13; round 30 run, decided and built on 2026-12-14; round 31 run, decided and built on 2026-12-14; round 32 run, decided and built on 2026-12-14; round 33 run, decided and built on 2026-12-16; round 34 run, decided and built on 2026-12-17 (its notification items held for the review). What's open now is under "Open now";
+decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run, decided and built on 2026-12-03, its risks checked, decided and built the same day; round 15 run, decided and built on 2026-12-04; rounds 16 and 17 and their risks run, decided and built the same day; round 18 run, decided and built on 2026-12-05; round 19 run, decided and built on 2026-12-07; round 20 run, decided and built on 2026-12-08; round 21 run, decided and built on 2026-12-08; round 22 run, decided and built on 2026-12-09; round 23 run, decided and built on 2026-12-09, its risks checked the same day, decided and built on 2026-12-10; round 24 run, decided and built on 2026-12-10; round 25 run, decided and built on 2026-12-11; round 26 run, decided and built on 2026-12-11; round 27 run, decided and built on 2026-12-13; round 28 run, decided and built on 2026-12-13; round 29 run, decided and built on 2026-12-13; round 30 run, decided and built on 2026-12-14; round 31 run, decided and built on 2026-12-14; round 32 run, decided and built on 2026-12-14; round 33 run, decided and built on 2026-12-16; round 34 run, decided and built on 2026-12-17 (its notification items held for the review); round 35 (integrations) run on 2026-12-17. What's open now is under "Open now";
 the rounds below are the history (each open list says where it was
 settled).
 
@@ -6459,3 +6459,57 @@ parts' specs (dated) as the steps are built. The unused columns
 and `emptied` go in the same deploy (decided 2026-12-17 by the user,
 replacing "in a later deploy"): migrations `activity` 0040/0041,
 `outbox` 0015, `checkins` 0013; the API no longer strips those keys.
+
+### Round 35 (2026-12-17): the integrations
+
+Two agents, read-only in the `biwak-verify-*` worktrees at `50e066b9`
+(`main`, after the notification code's simplification): an
+integration's reach and its tokens (every route of the OpenAPI schema
+with read-only and write tokens, other projects' IDs, every GET for
+leaks); the integration as an actor and everything that lists or names
+people. No leak, no elevation, no crash, no wrong recipient. Held:
+read-only tokens refused on every write but revoking their own; no
+2xx or 500 on another project's IDs; `known_people()` as externals';
+round 34's fixes through every caller; `add_member()` the only way to
+members; tokens' expiry, single sign-on, pruning, revoking under
+`lock_sign_in`; mails per change from its changes, nothing notifying or
+subscribing it, every mail path guarded against a missing address,
+stale to-dos, handover, the importer by address only, merges, the audit
+log's `user-<id>-Newsletter outreach`, the plug avatar, the CLI.
+
+**To fix**
+
+1. Staff and externals see "None" as an integration's address on its
+   page, the People page's and a project's people page's "Integrations"
+   groups, and the People page's inactive and left lists: `shows_email()`
+   answers yes without an address (`accounts/models.py:134`), and
+   `organizations/people.html:95,139` print `user.email` unconditionally.
+2. The unused-token mail's plural subject counts tokens but says "2
+   integrations' tokens" (`integrations/operations.py:239-243`): "%(count)d
+   tokens of integrations weren't used for 30 days".
+
+**Risks** (not shown): no rate limit on the API anywhere (a leaked
+integration token never expires; "Tell them now" without limit), the
+same for personal tokens and externals.
+
+**Questions**
+
+1. An integration's write token copying or moving a list into a limited
+   project it's in adds the list's assignees as members (the plan names
+   them before the confirm), as for externals (`lists-across-projects.md`):
+   accepted, said in `integrations.md`? Recommended: yes.
+2. `PUT checkins/<id>/mail/` with its token answers the mode and
+   subscribes nothing: accepted like the notification levels ("Chosen
+   while building" 4)? Recommended: yes.
+3. An admin may read a limited project through a token they make for an
+   integration that's in it (only the audit log records the token): said
+   in `integrations.md`? Recommended: yes.
+4. Admins see "Remove image" on an integration's person page (they manage
+   it on its page anyway); "Assigned to" on the to-dos page lists
+   integrations (picking one lists nothing); a deactivated integration
+   shows under "People who left"; the API answers in the language of an
+   `Accept-Language` header for an integration (it has no language of
+   its own, like a person without one): all accepted, `integrations.md`'s
+   wording about the language adjusted? Recommended: yes.
+5. No rate limit on the API: accepted until abuse shows? Recommended:
+   yes.
