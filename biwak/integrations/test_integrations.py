@@ -289,6 +289,35 @@ class PagesTest(TestCase):
         response = self.client.get("/people/")
         self.assertNotContains(response, 'data-people-group="integration"')
 
+    def test_no_address_shown(self):
+        """Without an address nothing is printed in its place, not "None"
+        (verification round 35)"""
+        pia = external("Pia")
+        self.website.memberships.create(user=pia)
+        pages = [
+            "/people/",
+            f"/people/{self.tool.pk}/",
+            f"/projects/{self.website.pk}/people/",
+        ]
+        for user in (self.root, self.ada, pia):
+            self.client.force_login(user)
+            for url in pages:
+                with self.subTest(user=user, url=url):
+                    content = self.client.get(url).content.decode()
+                    self.assertNotRegex(content, r">\s*None\s*<")
+        self.client.force_login(self.root)
+        for left_at, url in [
+            (None, "/people/?inactive=1"),
+            (today(), "/people/?left=1"),
+        ]:
+            User.objects.filter(pk=self.tool.pk).update(
+                is_active=False, left_at=left_at
+            )
+            with self.subTest(url):
+                response = self.client.get(url)
+                self.assertContains(response, "Newsletter outreach")
+                self.assertNotRegex(response.content.decode(), r">\s*None\s*<")
+
     def test_staff_dont_get_it_offered_to_add(self):
         other = project("Shop", members=[self.ada])
         self.client.force_login(self.ada)

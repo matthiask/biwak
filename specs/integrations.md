@@ -447,6 +447,15 @@ all confirmed by the user (decided 2026-12-17 by the user, issue #15).
    the kinds an undeliverable address stops, `STOPPED_BY_UNDELIVERABLE`,
    `mail-sending.md`). No code changed.
 
+## Verification round 35 (2026-12-17)
+
+1. **No address shown** (found 2026-12-17 in verification round 35):
+   staff and externals saw "None" as an integration's address on its
+   page, the People page's and a project's people page's "Integrations"
+   groups and the People page's inactive and left lists;
+   `shows_email()` answers no for a missing address, and the People
+   page's lists print an address only when there is one.
+
 ## Done when
 
 1. **Models:** `User.is_integration`, `User.email` nullable with the
