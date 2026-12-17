@@ -6346,3 +6346,32 @@ follows (the user, the same day: "a simple model with some rough edges
 instead of a complex model with unknown edge cases"): to fix 7 and 8 and
 decisions 6 and 7 are built only if that review keeps the rules they
 refine.
+
+Built (2026-12-17, `fix51-integrations`): to fix 1–3 with decision 1,
+integrations managed only on `/integrations/<id>/`: the People pages'
+and `people/` endpoints' activating and deactivating (`people_for()`,
+`person_to_change()`) refuse one with "Newsletter outreach is an
+integration: manage it on its page." (403), `activation.activate()`
+refuses the mail for one, `User.objects.invited()` and `is_invited`
+leave integrations out (one invited before isn't listed, `GET
+invitations/` answers); `accounts.operations.set_name()` refuses an
+integration whoever asks, its own token too; `can_set_away()` is false
+for it and `set_away()`/`end_away()` say why. To fix 4 and 5 with
+decision 3: joining with its token is a 403 "Only staff can join
+projects.", `PUT items/<id>/subscription/` a 400 "Integrations aren't
+subscribed.". To fix 6 with decision 2: `merging.merge_notes()` names
+integrations "(integration)", the source's and the target's. Decision
+4: `project_ops.can_change_settings()` (own staff) for the all-access
+switch and archiving: `PATCH projects/<id>/` a 403 for externals and
+integrations ("Only own staff switch projects between all-access and
+limited.", "Only own staff archive projects."), the edit form without
+the switch, the project menu without archiving, `update_project()`
+refusing the switch; the palette offers neither; `access.md`, the
+help's "Orientation", CLI 0.103.1 (help texts "(own staff)"). Decision
+5 said in `integrations.md`, no code. Tests: `biwak/integrations/
+test_person_paths.py`, `biwak/projects/test_own_staff_settings.py`,
+`test_merging_views`. Decided on the way: the person paths answer 403
+(the pages a plain 403, as they never offer these for integrations;
+"Set away…" stays a 404 like for anybody one can't set away); the
+help's CLI chapter says integrations are managed only on their page and
+never away.

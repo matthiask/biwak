@@ -16,7 +16,9 @@ teams, check-ins, notifications and staff counts, the People pages'
 "Integrations" groups, the palette, the read-only admin, `biwak
 integrations` and `biwak integration-tokens` (CLI 0.103.0) and the
 help's section. The choices made while building were confirmed by the
-user (2026-12-17): "Chosen while building".
+user (2026-12-17): "Chosen while building". Verification round 34's
+findings fixed (2026-12-17, branch `fix51-integrations`): "Verification
+round 34".
 
 **Depends on:** `api-cli.md` (personal tokens, `extend()`,
 `locks.check_actor()`), `access.md` (who sees what, externals, who
