@@ -212,7 +212,9 @@ Stunde rückgängig macht, wird nicht gezeigt, auch gefiltert nicht: ein To-do e
 wieder geöffnet, irgendwohin verschoben und zurück, eine Liste oder
 eine Mitteilung in ein anderes Projekt verschoben und zurück, eine
 Liste für Kund:innen sichtbar und wieder intern gemacht, etwas in den
-Papierkorb gelegt und wiederhergestellt. Ein To-do, das in ein
+Papierkorb gelegt und wiederhergestellt. Eine Liste, die in ein anderes
+Projekt und zurück verschoben wurde, bleibt stehen, wenn etwas
+dazwischen in sie verschoben wurde. Ein To-do, das in ein
 anderes Projekt und dort weiter verschoben wurde, nennt beides, „Ada
 hat Offener Punkt von Website nach In Arbeit verschoben“; das Projekt,
 das es verlassen hat, behält seine Zeile, „Ada hat 1 To-do nach Inbox in

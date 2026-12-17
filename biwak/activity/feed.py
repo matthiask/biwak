@@ -1234,6 +1234,35 @@ def _of_trace(trace, move):
     )
 
 
+def _filled(moves):
+    """The IDs of the ``moves`` of lists, messages, docs … to another project
+    and back (hidden as a round trip) something was moved into between the
+    first and the last of an item's: shown after all, as each move (decided
+    2026-12-17 by the user, verification round 34: "moved Open point from
+    Website to Shop" left standing alone, untrue). A query, only where
+    there are such moves."""
+    trips = {}
+    for move in moves:
+        if (
+            move.action == Action.MOVED
+            and "from_project_id" in move.data
+            and "to_id" not in move.data
+        ):
+            trips.setdefault(move.item_id, []).append(move)
+    if not trips:
+        return set()
+    within = Q()
+    for item_id, its in trips.items():
+        times = [move.created_at for move in its]
+        within |= Q(data__to_id=item_id, created_at__range=(min(times), max(times)))
+    into = set(
+        Event.objects.filter(within, action=Action.MOVED).values_list(
+            "data__to_id", flat=True
+        )
+    )
+    return {move.pk for its in trips.values() if its[0].item_id in into for move in its}
+
+
 def without_round_trips(events):
     """``events`` without the projects' lines of to-dos moved to another
     project which came back to it within the hour, or which only passed
@@ -1290,6 +1319,7 @@ def without_round_trips(events):
         ),
         together=_together,
     )
+    hidden -= _filled([move for move in own if move.pk in hidden])
     back = {}  # trace -> how many of its to-dos came back
     for move in own:
         if move.pk not in hidden:
@@ -1587,6 +1617,10 @@ def netted(events, *, others=None, user=None):
         events, together=_together, others=others
     )
     spans = run_spans(events, together=_together, others=others)
+    kept = _filled([e for e in [*events, *others] if e.pk in hidden])
+    hidden -= kept
+    for pk in kept:
+        spans.pop(pk, None)
     for event in events:
         # None where there's none: none left over from an earlier netting
         # of fewer events (``latest()``)

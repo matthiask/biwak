@@ -451,3 +451,55 @@ class ItemBackAcrossRunsTest(FeedBase):
         self.assertIn("Ada moved Plans from Third to Website", text)
         self.assertIn("Bob moved Plans from Shop to Third", text)
         self.assertIn("Ada moved Plans from Website to Shop", text)
+
+
+@time_machine.travel(NOW, tick=False)
+class FilledOnItsWayTest(FeedBase):
+    """A list moved to another project and back within the hour stays shown
+    when something was moved into it meanwhile (decided 2026-12-17 by the
+    user, verification round 34: "moved Open point from Website to Shop"
+    was left standing alone, untrue)"""
+
+    def setUp(self):
+        super().setUp()
+        self.shop = project("Shop", members=[self.ada, self.cleo])
+        self.plans = ops.create_list(
+            project=self.project, title="Plans", creator=self.ada, visible=True
+        )
+        Event.objects.all().delete()
+
+    def text(self, user, url):
+        self.client.force_login(user)
+        return activity(page_text(self.client.get(url)))
+
+    def move_plans(self, minutes, target):
+        at(
+            NOW - dt.timedelta(minutes=minutes),
+            ops.move_to_project,
+            self.plans,
+            project=target,
+            actor=self.ada,
+        )
+
+    def test_shown(self):
+        self.move_plans(30, self.shop)
+        at(
+            NOW - dt.timedelta(minutes=25),
+            ops.move_todos_to,
+            [self.todo],
+            todolist=self.plans,
+            actor=self.ada,
+        )
+        self.move_plans(20, self.project)
+        for user in [self.ada, self.cleo]:
+            for url in ["/feed/", f"/feed/?person={self.ada.pk}"]:
+                with self.subTest(user=user, url=url):
+                    text = self.text(user, url)
+                    self.assertIn("Ada moved Open point from Website to Shop", text)
+                    self.assertIn("Ada moved Plans from Shop to Website", text)
+                    self.assertIn("Ada moved Plans from Website to Shop", text)
+
+    def test_nothing_moved_into_it(self):
+        self.move_plans(30, self.shop)
+        self.move_plans(20, self.project)
+        self.assertNotIn("moved Plans", self.text(self.ada, "/feed/"))

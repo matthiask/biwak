@@ -165,7 +165,11 @@ From the events (`biwak/activity/`, `notifications.md`);
   messages, docs, folders, files and check-in questions moved to another
   project the same, their moves netted like a to-do's into another list
   and the lines both projects keep left out, decided 2026-12-16 by the
-  user, verification round 33: moved there and back read as four lines);
+  user, verification round 33: moved there and back read as four lines;
+  shown after all, each move and line, when something was moved into it
+  in between, `feed._filled()`, decided 2026-12-17 by the user,
+  verification round 34: "moved Open point from Website to Shop" left
+  standing alone, untrue);
   projects merged into this one "merged 2 projects", each
   row the project they came from. The project's own events (edited,
   archived, created from a template …) are one row, the project's: no
