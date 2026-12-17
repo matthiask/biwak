@@ -101,8 +101,10 @@ What the decisions settle without another question; the rest is under
   authenticator app, no connected account, no session; the admin's
   login refuses it like everybody without `is_admin`. So none of what
   belongs to a signed-in person applies: the settings page, the
-  language chosen (it reads the installation's default language: the
-  API's texts and errors), quiet hours, working time, out of office
+  language chosen (the API's texts and errors follow the request's
+  `Accept-Language`, else the installation's default language, as for a
+  person without a language of their own; decided 2026-12-17 by the
+  user, verification round 35), quiet hours, working time, out of office
   (never away, `away_until` stays empty), the passkey offer, sessions,
   the calendar link, push devices, the CLI's browser login
   (`/accounts/cli-login/` needs a session), Home, the lantern's page.
@@ -464,6 +466,22 @@ all confirmed by the user (decided 2026-12-17 by the user, issue #15).
    to-dos page, which listed every member of the projects, and a list's
    filter). The activity's filter by person keeps it: it filters by who
    did something.
+4. **Accepted as they are** (decided 2026-12-17 by the user,
+   verification round 35):
+   - Its write token copying or moving a list into a limited project
+     it's in adds the list's assignees as members (the plan names them
+     before the confirm), as for externals (`lists-across-projects.md`).
+   - `PUT checkins/<id>/mail/` with its token answers the mode and
+     subscribes nothing, like the notification levels ("Chosen while
+     building" 4): it's never told anyway.
+   - An admin may read a limited project they aren't in through a token
+     they make for an integration that's in it; only the audit log
+     records it (the token made, with the admin who made it, and what
+     the token changes, as the integration).
+   - No rate limit on the API, for its tokens as for people's: accepted
+     until abuse shows.
+   - Admins see "Remove image" on its person page (it's managed on its
+     page anyway); a deactivated one shows under "People who left".
 
 ## Done when
 
