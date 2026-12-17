@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-17 08:46+0100\n"
+"POT-Creation-Date: 2026-12-17 08:50+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -3860,6 +3860,10 @@ msgstr "Du kannst nur deine eigenen Kommentare ändern."
 #: biwak/items/api.py
 msgid "There's no such checkbox."
 msgstr "Dieses Kästchen gibt es nicht."
+
+#: biwak/items/api.py
+msgid "Integrations aren't subscribed."
+msgstr "Integrationen abonnieren nichts."
 
 #: biwak/items/api.py
 msgid "Send at least one person."

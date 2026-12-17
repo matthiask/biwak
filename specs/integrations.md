@@ -425,6 +425,10 @@ all confirmed by the user (decided 2026-12-17 by the user, issue #15).
    join`) with its token is a 403 "Only staff can join projects.", as
    for clients; admins add it. Found the same day: a 500
    (`add_member()`'s `PermissionError` uncaught).
+5. **Isn't subscribed** (decided 2026-12-17 by the user, verification
+   round 34): `PUT items/<id>/subscription/` with its token is a 400
+   "Integrations aren't subscribed."; found the same day answering
+   `"subscribed": true` and subscribing nothing.
 
 ## Done when
 

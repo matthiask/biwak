@@ -179,3 +179,18 @@ class JoinAndSubscribeTest(Base):
         )
         self.assertEqual(response.status_code, 403)
         self.assertEqual(response.json()["detail"], "Only staff can join projects.")
+
+    def test_subscribing_refused(self):
+        from biwak.activity.models import Subscription
+        from biwak.items import operations as ops
+
+        todolist = ops.create_list(
+            project=self.website, title="Outreach", creator=self.root
+        )
+        todo = ops.create_todo(todolist=todolist, title="Call", creator=self.root)
+        response = self.send(
+            "put", f"items/{todo.pk}/subscription/", headers=self.tool_headers
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json()["detail"], "Integrations aren't subscribed.")
+        self.assertFalse(Subscription.objects.filter(user=self.tool).exists())

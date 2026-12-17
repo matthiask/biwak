@@ -1658,6 +1658,10 @@ def subscription_detail(request, item_id: int):
 @router.put("items/{item_id}/subscription/", response=SubscriptionOut)
 def subscription_create(request, item_id: int):
     item = item_for(request, item_id)
+    if request.user.is_integration:
+        # Never subscribed (``subscribe()``): said, not answered "subscribed"
+        # (decided 2026-12-17 by the user, verification round 34)
+        bad_request(_("Integrations aren't subscribed."))
     subscribe_oneself(request.user, item)
     return {"item_id": item.pk, "subscribed": True}
 
