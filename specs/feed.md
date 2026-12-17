@@ -270,8 +270,9 @@ From the events (`biwak/activity/`, `notifications.md`);
   person's page:
   - Fixed columns: a gutter with the entry's time and a small icon of
     what happened (`activity/_action_icon.html`: created, completed,
-    commented, edited, assigned, moved …), the actor's avatar (2rem),
-    then the body. A conversation's mark (decided 2026-12-14 by the
+    commented, edited, assigned, moved …), the actor's avatar (2rem;
+    Biwak itself, its jobs and the import, with its logo, decided
+    2026-12-17 by the user), then the body. A conversation's mark (decided 2026-12-14 by the
     user, comparing with Basecamp: the viewer's own face as the latest
     commenter told them nothing): the first other person to comment in
     front, the next others and then the viewer, if they commented too,

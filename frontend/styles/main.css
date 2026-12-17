@@ -1648,6 +1648,12 @@ html:not(.js) .wb-handle {
   --wb-avatar-size: 2rem;
 }
 
+/* Biwak itself acting in the feed: its logo, inside the round mark */
+.wb-avatar-biwak {
+  padding: 0.3rem;
+  object-fit: contain;
+}
+
 /* A team's mark (specs/teams.md): the people icon on the quiet fill */
 .wb-team-mark {
   color: var(--bs-body-color);

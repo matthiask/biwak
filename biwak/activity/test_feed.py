@@ -1819,6 +1819,16 @@ class ToggleNetTest(FeedBase):
             ops.reopen(self.todo, actor=None)
         self.assertEqual(self.shown(), [Action.REOPENED, Action.MARKED_OBSOLETE])
 
+    def test_biwak_acting_shows_its_logo(self):
+        """Without an actor, the entry has Biwak's logo where a person's
+        avatar would be (decided 2026-12-17 by the user)"""
+        Event.objects.all().delete()
+        ops.mark_obsolete(self.todo, actor=None)
+        self.client.force_login(self.ada)
+        html = self.client.get("/feed/").content.decode()
+        self.assertIn("wb-avatar-biwak", html)
+        self.assertIn("biwak/favicon", html)
+
     def test_lines_of_biwak_and_the_import_arent_merged(self):
         other = ops.create_todo(todolist=self.shared, title="Other", creator=self.ada)
         Event.objects.all().delete()

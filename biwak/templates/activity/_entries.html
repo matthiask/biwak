@@ -1,4 +1,4 @@
-{% load biwak i18n %}
+{% load biwak i18n static %}
 {% comment %}
   The feed's entries by day (the feed, Home, a person's page): fixed
   columns, the time and what happened in a gutter, who did it, then the
@@ -50,6 +50,16 @@
                 </span>
               {% elif event.actor %}
                 {% avatar event.actor "md" %}
+              {% else %}
+                {# Biwak itself acting (its jobs, the import): its logo (decided 2026-12-17 by the user) #}
+                <img
+                  class="wb-avatar wb-avatar-md wb-avatar-biwak"
+                  src="{% static 'biwak/favicon.svg' %}"
+                  width="32"
+                  height="32"
+                  alt=""
+                  title="{% translate 'Biwak' %}"
+                >
               {% endif %}
             </div>
             {# The project, linked (decided 2026-12-14 by the user): the viewer sees its entries, so they may open it #}
