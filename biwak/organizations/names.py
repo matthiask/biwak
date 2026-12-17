@@ -48,6 +48,8 @@ def display_names(viewer):
                 "full_name",
                 "short_name",
                 "email",
+                # ``short_name_for()`` asks it (specs/integrations.md)
+                "is_integration",
                 "organization_id",
                 "organization__name",
             )
