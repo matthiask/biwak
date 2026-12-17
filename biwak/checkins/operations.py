@@ -1153,7 +1153,7 @@ def update_answer(answer, content, *, actor, base=None):
         event=event,
         previous=mentions.titled(item.title, previous),
     )
-    mentions.uncarried(item, content, events=[event])
+    mentions.uncarried(item, content)
     read_by_acting(actor, item)
 
 

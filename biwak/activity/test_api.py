@@ -321,23 +321,19 @@ class NewEventDataTest(FeedBase):
                 )
 
     def test_unmentioned_is_left_out(self):
-        """``unmentioned`` is ``notify()``'s bookkeeping, people by ID:
-        neither the feed nor the lantern shows it to anybody (found
+        """``unmentioned``, bookkeeping older events still have (people by
+        ID): neither the feed nor the lantern shows it to anybody (found
         2026-12-02, verification round 13: clients read it)"""
         from biwak.activity import mentions
 
         dan = person("Dan")
         with self.captureOnCommitCallbacks(execute=True):
             comment = ops.add_comment(
-                self.todo,
-                author=self.ada,
-                content=f"{mentions.syntax(dan)} {mentions.syntax(self.bob)}",
+                self.todo, author=self.ada, content=f"{mentions.syntax(self.bob)}"
             )
-        with self.captureOnCommitCallbacks(execute=True):
-            ops.edit_comment(
-                comment, actor=self.ada, content=f"{mentions.syntax(self.bob)}"
-            )
-        self.assertEqual(ops.comment_event(comment).data["unmentioned"], [dan.pk])
+        event = ops.comment_event(comment)
+        event.data["unmentioned"] = [dan.pk]
+        event.save(update_fields=["data"])
         for user in [self.ada, self.cleo]:
             (event,) = [e for e in self.get(user) if e["action"] == "commented"]
             with self.subTest(user=user):

@@ -373,15 +373,6 @@ class WhatPushesTest(PushBase):
         self.assertEqual(Notification.objects.filter(user=self.bob).count(), 1)
         self.assertEqual(push.send_due(self.later(12)), 1)
 
-    def test_a_mention_removed_before_its_push(self):
-        """Bob, subscribed before, keeps the notification, no longer as
-        mentioned: nothing pushed (decided 2026-12-02)"""
-        self.mention(self.bob)
-        comment = self.todo.comments.get()
-        self.act(lambda: ops.edit_comment(comment, actor=self.ada, content="Poles?"))
-        self.assertEqual(Notification.objects.filter(user=self.bob).count(), 1)
-        self.assertEqual(push.send_due(self.later()), 0)
-
     def test_a_revived_mention_isnt_pushed_twice(self):
         """Pushed, then marked sent without a mail and told again by a
         merged edit: the mention was pushed already (verification round
@@ -571,28 +562,6 @@ class QuietTest(PushBase):
         self.assertEqual(push.send_due(self.later()), 0)
         self.assertEqual(self.pushed(), [])
         self.assertIsNotNone(Notification.objects.get(user=self.bob).pushed_at)
-
-    def test_dropped_while_away_isnt_pushed(self):
-        """Dropped while away, the notification wasn't pushed: a mention
-        removed meanwhile isn't mailed afterwards (found 2026-12-02,
-        verification round 13: it counted as pushed, so seen)"""
-        from biwak.accounts.models import User
-        from biwak.test_utils import person
-
-        dan = person("Dan")
-        self.project.memberships.create(user=dan)
-        subscribe_device(dan, created_at=self.start)
-        dan.away_until = timezone.localdate() + dt.timedelta(days=2)
-        dan.save()
-        self.mention(dan)
-        self.assertEqual(push.send_due(self.later()), 0)
-        comment = self.todo.comments.get()
-        self.act(
-            lambda: ops.edit_comment(comment, actor=self.ada, content="The poles?")
-        )
-        User.objects.filter(pk=dan.pk).update(away_until=None)
-        self.send(self.later(60))
-        self.assertFalse(Notification.objects.filter(user=dan))
 
     def test_dropped_while_away_isnt_pushed_later(self):
         """Back again, an edit merged into it doesn't push the mention

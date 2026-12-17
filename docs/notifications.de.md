@@ -43,8 +43,10 @@ mich über“ eines von:
 
 Erwähnungen, Reaktionen auf das, was du geschrieben hast, und Personen,
 die dich auf etwas hinweisen, erreichen dich auf beiden Stufen;
-Reaktionen nur in der Laterne. Um weniger zu hören, abonniere Einträge
-oder Ordner nicht mehr, oder wähle unten „Keine Mails“.
+Reaktionen nur in der Laterne. Eine Erwähnung, die gleich wieder
+entfernt wird, hat trotzdem benachrichtigt. Um weniger zu hören,
+abonniere Einträge oder Ordner nicht mehr, oder wähle unten „Keine
+Mails“.
 
 Ein Projekt kann eine eigene Stufe haben („Mehr“, dann
 „Benachrichtigungen…“ auf der Seite des Projekts), eine Liste auch

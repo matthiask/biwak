@@ -513,22 +513,6 @@ class TellingTest(Fixture, TestCase):
         self.assertNotIn("mentioned", edit.data)
         self.assertEqual(Mention.objects.filter(item=hall).count(), 2)
 
-    def test_removing_the_mention_before_the_mail(self):
-        """Like any mention removed before its mail (``forget_mentions()``),
-        unless another to-do of the adding still mentions the person"""
-        event = self.add()
-        hall = Item.objects.get(parent=self.list, title="Book the hall")
-        with self.captureOnCommitCallbacks(execute=True):
-            ops.update_todo(hall, actor=self.ada, notes="Ask nobody")
-        event.refresh_from_db()
-        self.assertEqual(event.data["mentioned"], [self.bob.pk])
-        self.assertEqual(
-            list(
-                Notification.objects.filter(event=event).values_list("user", flat=True)
-            ),
-            [self.bob.pk],
-        )
-
     def test_through_the_page(self):
         self.client.force_login(self.ada)
         with self.captureOnCommitCallbacks(execute=True):

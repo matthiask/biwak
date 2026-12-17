@@ -40,9 +40,9 @@ In **Settings**, under Notifications, "Notify me about" is one of:
   everything new in the lists you follow.
 
 Mentions, reactions to what you wrote and people telling you about
-something reach you on both levels; reactions only in the lantern. To
-hear less, unsubscribe from items or folders, or choose "No mails"
-below.
+something reach you on both levels; reactions only in the lantern. A
+mention removed again right away was told all the same. To hear less,
+unsubscribe from items or folders, or choose "No mails" below.
 
 A project can have its own level ("More", then "Notifications…" on the
 project's page), and so can a list ("Notifications…" in its "More"

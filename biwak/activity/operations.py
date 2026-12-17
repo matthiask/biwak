@@ -330,29 +330,6 @@ def subscribe(user, item, *, added_by=None, explicit=True, even_inactive=False):
     return subscription
 
 
-def bring_back(user, item):
-    """The item's events leave the person out (``unmentioned``,
-    ``notify.forget_mentions()``) only while the removed mention was their
-    one reason to be told: subscribing, being assigned or commenting later
-    brings them back (decided 2026-12-02 by the user, verification round
-    12)."""
-    keys = ["unmentioned"]
-    # One query for both keys (the importer's budget, ``QueriesTest``)
-    found = Q()
-    for key in keys:
-        found |= Q(**{f"data__{key}__contains": [user.pk]})
-    for event in Event.objects.filter(found, item=item):
-        for key in keys:
-            if user.pk not in event.data.get(key, ()):
-                continue
-            rest = [pk for pk in event.data[key] if pk != user.pk]
-            if rest:
-                event.data[key] = rest
-            else:
-                del event.data[key]
-        event.save(update_fields=["data"])
-
-
 def locked_seen(user, item):
     """The item's project's lock (``lock_projects_of()``), and ``Gone``
     when the person doesn't see the item anymore (decided 2026-11-29 by the
@@ -369,9 +346,7 @@ def subscribe_oneself(user, item):
     """The person's own "Subscribe" (the pages, the API): under the item's
     project lock, ``Gone`` when they don't see it anymore"""
     locked_seen(user, item)
-    subscription = subscribe(user, item)
-    bring_back(user, item)
-    return subscription
+    return subscribe(user, item)
 
 
 class StillAssigned(ValueError):
@@ -452,7 +427,6 @@ def share(item, people, *, actor, notify=False, note="", unattended=False):
             )
     for user in people:
         subscribe(user, item, added_by=actor)
-        bring_back(user, item)
     if people and notify:
         record(
             actor=actor,

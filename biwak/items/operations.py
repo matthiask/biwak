@@ -35,7 +35,6 @@ from biwak.activity.notify import (
     who_can_see,
 )
 from biwak.activity.operations import (
-    bring_back,
     is_importing,
     read_by_acting,
     record,
@@ -665,8 +664,6 @@ def create_message(
         item=item, content=content, category=category, last_activity_at=item.created_at
     )
     event = created(item, creator)
-    # Those told anyway subscribed before the mentions: a mention removed
-    # before the mail keeps their notification (``notify.told_anyway()``)
     notify_people(item, actor=creator, also=also)
     mentions.update(item, mentions.titled(title, content), actor=creator, event=event)
     return item
@@ -730,8 +727,6 @@ def create_doc(
         doc_id=item.pk, title=title, content=content, created_by=creator
     )
     event = created(item, creator)
-    # Those told anyway subscribed before the mentions: a mention removed
-    # before the mail keeps their notification (``notify.told_anyway()``)
     notify_people(item, actor=creator, also=also)
     mentions.update(item, mentions.titled(title, content), actor=creator, event=event)
     return item
@@ -859,8 +854,6 @@ def _create_upload(
     if batch and more:
         data["more"] = True
     event = created(item, creator, **data)
-    # Those told anyway subscribed before the mentions: a mention removed
-    # before the mail keeps their notification (``notify.told_anyway()``)
     notify_people(item, actor=creator, also=also)
     mentions.update(
         item, mentions.titled(item.title, description), actor=creator, event=event
@@ -893,8 +886,7 @@ def add_comment(item, *, author, content):
     item = found
     content = attachments.link(item, content, actor=author, before="")
     comment = Comment.objects.create(item=item, author=author, content=content)
-    if subscribe(author, item, explicit=False) is not None:
-        bring_back(author, item)
+    subscribe(author, item, explicit=False)
     event = record(
         actor=author,
         action=Action.COMMENTED,
@@ -1432,7 +1424,6 @@ def assign(item, users, *, actor, mentioned=None, assigned_by=None, batch=None):
         todo.assignees.add(user, through_defaults={"assigned_by": by})
     for user in users:
         subscribe(user, item, added_by=actor)
-        bring_back(user, item)
     if users:
         both = set()
         if mentioned is not None:

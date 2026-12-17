@@ -1248,18 +1248,13 @@ def give_up_to(address, reason, *, now=None):
 
 
 def _give_up(row, now, error, *, notifications=None):
-    """Its notifications (``notifications``, their IDs, when they're put
-    back) count as never mailed: mentions removed meanwhile are forgotten
-    (``notify.forget_after_mail()``, decided 2026-12-03 by the user)"""
-    from biwak.activity.notify import forget_after_mail
-
+    """Gives the row up; ``notifications`` (their IDs, when they're put
+    back) no longer matter: a mention removed meanwhile stays told
+    (decided 2026-12-17 by the user, review of the notification code)"""
     row.given_up_at = now
     row.next_attempt_at = None
     row.last_error = error
     row.save()
-    if notifications is None:
-        notifications = list(row.notifications.values_list("pk", flat=True))
-    forget_after_mail(notifications)
 
 
 def retry(*, now=None):

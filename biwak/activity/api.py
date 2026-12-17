@@ -135,14 +135,12 @@ def event_out(event, user):
     # ID: for the timeline only
     for key in ("to_was", "group_id", "group_was", "folder_id", "folder_was"):
         data.pop(key, None)
-    # Whom a removed mention no longer tells: ``notify()``'s bookkeeping,
-    # for nobody (found 2026-12-02, verification round 13)
-    data.pop("unmentioned", None)
     # Who was taken off again within the creation's minute:
     # ``feed.mark_taken_off()``'s, for the feed only
     data.pop("taken_off", None)
     # Bookkeeping of rules gone since 2026-12-17 (review of the
     # notification code), still on older events
+    data.pop("unmentioned", None)
     data.pop("replaced", None)
     # The lists a merge carried an adding from and when: ``told_anyway()``'s; the
     # to-dos it didn't carry: ``mails.added_count()``'s

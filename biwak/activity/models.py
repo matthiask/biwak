@@ -343,11 +343,8 @@ class Notification(models.Model):
         related_name="notifications",
         verbose_name=_("mail"),
     )
-    # A mention, made then, removed while the mail was waiting for a retry
-    # (``notify.forget_mentions()``): the mail given up or built again
-    # counts as never mailed, so the notification goes then as an unmailed
-    # one would (``notify.forget_after_mail()``; decided 2026-12-03 by the
-    # user, verification round 14)
+    # Unused since 2026-12-17 (removed mentions stay told, review of the
+    # notification code); dropped in a later deploy
     removed_mention_at = models.DateTimeField(
         _("removed mention at"), null=True, blank=True
     )

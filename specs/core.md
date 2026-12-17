@@ -157,10 +157,10 @@ by editing built 2026-12-02.
   `notify(event, only=)` after the commit for them alone. Someone mailed
   about the comment already gets a new notification ("mentioned since",
   `notify.event_mentions()`: the comment's mentions, also for pushes and
-  "marked unread"). A mention removed before its mail went out sends
-  none (`notify.forget_mentions()`, as for items' texts,
-  `notifications.md`); deleting a comment removes all its mentions. The
-  subscription a mention made stays. Notifications and mails already
+  "marked unread"). A mention removed stays told, as for items' texts
+  (decided 2026-12-17 by the user, review of the notification code,
+  `notifications.md`); deleting a comment removes all its mentions' rows,
+  not what told of them. The subscription a mention made stays. Notifications and mails already
   sent, the comment's other subscribers' notifications, mail replies
   and subscriptions stay as they were. The open pages of the item
   update (`announce.changed()`).

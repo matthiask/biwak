@@ -8,7 +8,7 @@ mails, merged per item or as a daily digest.
 import datetime as dt
 
 from django.db import models, transaction
-from django.db.models import Case, F, Q, When
+from django.db.models import F, Q
 from django.utils import timezone
 from django.utils.text import get_text_list
 from django.utils.translation import gettext, ngettext
@@ -334,17 +334,6 @@ def candidates(event):
         )
     ids |= set(event.data.get("mentioned", ()))
     ids |= set(event.data.get("warned", ()))
-    # Mentioned and removed again before the mail: not told by this event
-    # (``forget_mentions()``), unless mentioned again since. To-dos added
-    # from text: still told as watchers of the list it's on now, carried
-    # by a merge to one they watch (found 2026-12-10, verification round
-    # 24: a watcher of the target was never told)
-    unmentioned = set(event.data.get("unmentioned", ())) - set(
-        event.data.get("mentioned", ())
-    )
-    if event.action == Action.ADDED_TODOS:
-        unmentioned -= {user.pk for user in watchers(item)}
-    ids -= unmentioned
     if event.action == Action.ASSIGNED:
         ids |= set(event.data.get("assignees", ()))
     else:
@@ -412,35 +401,13 @@ def event_mentions(event):
     """The mentions an event tells of: its comment's for ``commented``
     (``data["comment"]``, its ID), those of the to-dos added from text
     for ``added_todos`` (``data["mentioning"]``) not trashed, wherever
-    they are now (``forget_left()``; who sees them there,
-    ``still_mentioned()``), the item's own texts' for the others"""
+    they are now, the item's own texts' for the others"""
     if event.action == Action.ADDED_TODOS:
         return Mention.objects.filter(
             item__in=event.data.get("mentioning", ()), comment=None
         ).exclude(item__status=Status.TRASHED)
     comment = event.data.get("comment") if event.action == Action.COMMENTED else None
     return Mention.objects.filter(item=event.item_id, comment=comment)
-
-
-def still_mentioned(event, users, *, besides=None):
-    """The IDs of ``users`` the event's mentions (``event_mentions()``)
-    still tell of, but those of ``besides`` (an item): for ``added_todos``
-    only by a to-do of the adding the person sees now, wherever it is
-    (mentions follow the to-do, decided 2026-12-08 by the user,
-    verification round 21)"""
-    found = event_mentions(event).filter(user__in=users)
-    if besides is not None:
-        found = found.exclude(item=besides)
-    if event.action != Action.ADDED_TODOS:
-        return set(found.values_list("user", flat=True))
-    items = {}
-    for user_id, item_id in found.values_list("user", "item"):
-        items.setdefault(user_id, set()).add(item_id)
-    return {
-        user.pk
-        for user in User.objects.filter(pk__in=items)
-        if Item.objects.visible_to(user).filter(pk__in=items[user.pk]).exists()
-    }
 
 
 def answers_not_wanted(user, notifications):
@@ -576,48 +543,9 @@ def told_anyway(event, user_id, since):
 
 
 def forget_left(todos, *, moved=False):
-    """To-dos added from text trashed before the mail: the list's
-    ``added_todos`` event drops their mentions as if they had been removed
-    (``forget_mentions()``), unless another to-do of the adding the person
-    sees still mentions them (decided 2026-12-08 by the user, verification
-    round 20). ``moved``: moved to another list or project, mentions follow
-    the to-do, as a form's to-do's do: dropped only for those who can't see
-    it there (decided 2026-12-08 by the user, verification round 21,
-    replacing round 20's "moved away drops its mentions"; a client was
-    still told after the to-do moved into an internal list)"""
-    removed = {}
-    for item_id, user_id, at in Mention.objects.filter(
-        item__in=[todo.pk for todo in todos], comment=None
-    ).values_list("item", "user", "created_at"):
-        removed.setdefault(item_id, {})[user_id] = at
-    if moved:
-        for todo in Item.objects.filter(pk__in=removed):
-            seeing = set(
-                who_can_see(todo)
-                .filter(pk__in=removed[todo.pk])
-                .values_list("pk", flat=True)
-            )
-            removed[todo.pk] = {
-                user_id: at
-                for user_id, at in removed[todo.pk].items()
-                if user_id not in seeing
-            }
-    # All their addings' events locked at once, in ID order, as a merge
-    # carrying them does (``items.operations._carry_additions()``), before
-    # ``forget_mentions()`` and ``forget_emptied()`` lock them again (found
-    # 2026-12-11, verification round 26: locked per to-do, the to-dos of
-    # two addings moved together deadlocked against the merge of their
-    # old list)
+    """To-dos added from text trashed or moved away before the mail: what
+    their addings no longer tell goes (``forget_emptied()``)"""
     _lock_addings(todos)
-    for todo in todos:
-        if mentioned := removed.get(todo.pk):
-            forget_mentions(
-                todo,
-                mentioned,
-                only=Event.objects.filter(
-                    action=Action.ADDED_TODOS, data__mentioning__contains=[todo.pk]
-                ),
-            )
     forget_emptied(todos)
 
 
@@ -703,171 +631,6 @@ def forget_emptied(todos):
                 item=event.item,
                 visible=event.is_client_visible,
             )
-
-
-def forget_mentions(item, removed, *, comment=None, events=(), only=None):
-    """A save removed these mentions (``{person ID: when mentioned}``,
-    ``mentions.update()``) from the item's texts or from ``comment``: what
-    waits to tell them about it goes, nothing is mailed (decided
-    2026-12-02 by the user). The events telling of them (the comment's
-    ``commented``; else the item's events but comments and assignments):
-    unless their notification has been seen
-    since the mention (mailed, pushed, read or marked unread in the
-    lantern: it stays, and so does "mentioned"; decided 2026-12-02 by the
-    user, verification round 12), they're no longer "mentioned", and their
-    unmailed notification (unsent, or marked sent without a mail:
-    ``skipped``, verification round 13) is deleted unless the event tells
-    them anyway
-    (``told_anyway()``); then the event leaves them out from then on
-    (``unmentioned``: a merged edit tells its subscribers again, until
-    ``operations.bring_back()``). Mailed before the mention, the
-    notification waiting since, which only the mention brought
-    (``_tell()``), goes; the mail was about the event, not the mention
-    (found 2026-12-02, verification round 12). The subscription the
-    mention made stays (decided 2026-12-02: undoing it would need more
-    stored data). ``events``: this save's instances, changed in place;
-    ``only``: these events alone (``forget_after_mail()``,
-    ``forget_left()``)."""
-    if not removed:
-        return
-    own = {event.pk: event for event in events if event is not None}
-    # Locked, then read: a merge carrying an adding
-    # (``items.operations._carry_additions()``) changes its ``data`` and
-    # item too, holding another project's lock when the to-do was moved
-    # there (the risks of verification round 24); locked with the item
-    # joined, the join isn't read again (as ``items.operations.lock_lists()``)
-    locked = list(
-        _telling(item, comment, only)
-        .select_for_update()
-        .order_by("pk")
-        .values_list("pk", flat=True)
-    )
-    telling = [
-        own.setdefault(stored.pk, stored)
-        for stored in Event.objects
-        .filter(pk__in=locked)
-        .select_related("item")
-        .order_by("pk")
-    ]
-    for event in telling:
-        ids = set(event.data.get("mentioned", ())) & set(removed)
-        if ids and event.item_id != item.pk:
-            # Still mentioned by another to-do of the adding they see:
-            # still told
-            ids -= still_mentioned(event, ids, besides=item)
-        if not ids:
-            continue
-        notifications = Notification.objects.filter(event=event, user__in=ids)
-        seen, mailed_before = set(), set()
-        waiting = {}
-        for pk, user_id, pending, mailed, pushed, *looked in notifications.values_list(
-            "pk",
-            "user",
-            Q(mail__sent_at=None, mail__given_up_at=None, mail__isnull=False),
-            # A mail given up counts as never sent (decided 2026-12-03)
-            Case(When(skipped=False, mail__given_up_at=None, then="sent_at")),
-            Case(When(push_skipped=False, then="pushed_at")),
-            "read_at",
-            "marked_unread_at",
-        ):
-            since = removed[user_id]
-            if any(at is not None and at >= since for at in [pushed, *looked]):
-                seen.add(user_id)
-            elif mailed is not None and mailed >= since:
-                seen.add(user_id)
-                if pending:
-                    # Its mail waits for a retry: forgotten if that's
-                    # given up or built again (``forget_after_mail()``)
-                    waiting[pk] = since
-            elif mailed is not None:
-                mailed_before.add(user_id)
-        for pk, since in waiting.items():
-            Notification.objects.filter(pk=pk).update(removed_mention_at=since)
-        mailed_before -= seen
-        unmentioned = {
-            user_id
-            for user_id in ids - seen - mailed_before
-            if not told_anyway(event, user_id, removed[user_id])
-        }
-        gone = mailed_before | unmentioned
-        # Not mailed: unsent, or marked sent without a mail (``skipped``:
-        # the item trashed or hidden from them at the time; found
-        # 2026-12-02, verification round 13)
-        unmailed = notifications.filter(
-            Q(sent_at=None) | Q(skipped=True) | Q(mail__given_up_at__isnull=False),
-            user__in=gone,
-        )
-        deleted = set(unmailed.values_list("user", flat=True))
-        unmailed.delete()
-        mentioned = sorted(set(event.data["mentioned"]) - (ids - seen))
-        if mentioned:
-            event.data["mentioned"] = mentioned
-        else:
-            del event.data["mentioned"]
-        if unmentioned:
-            event.data["unmentioned"] = sorted(
-                set(event.data.get("unmentioned", ())) | unmentioned
-            )
-        event.save(update_fields=["data"])
-        live.lantern_changed(deleted, item=item, visible=event.is_client_visible)
-
-
-def _telling(item, comment, only):
-    """The events telling of the mentions ``forget_mentions()`` forgets"""
-    if only is not None:
-        return only.filter(data__has_key="mentioned")
-    found = Event.objects.filter(item=item, data__has_key="mentioned")
-    if comment is not None:
-        return found.filter(action=Action.COMMENTED, data__comment=comment.pk)
-    # Not assignments: the notification stays as it was, "(and mentioned
-    # you)" too (decided 2026-12-14 by the user, verification round 30).
-    # Nor a list's ``added_todos``: it tells of its to-dos' mentions, not
-    # of the description's (found 2026-12-11, verification round 25: the
-    # description's mention removed forgot the adding's, a to-do still
-    # mentioning them; a carried adding's, the target's description)
-    found = found.exclude(
-        action__in=[Action.COMMENTED, Action.ASSIGNED, Action.ADDED_TODOS]
-    )
-    if item.kind == Kind.TODO:
-        # A to-do added from text: the event of the list it was added to
-        # told of its mentions (``event_mentions()``), wherever it is now
-        # (found 2026-12-08, verification round 20: looked for on its list
-        # now, a to-do moved since wasn't forgotten)
-        found = found | Event.objects.filter(
-            action=Action.ADDED_TODOS, data__mentioning__contains=[item.pk]
-        )
-    return found
-
-
-def forget_after_mail(pks):
-    """The notifications of a mail given up or built again (``pks``,
-    ``outbox.sending._give_up()``) count as never mailed: those whose
-    mention was removed while the mail waited (``removed_mention_at``,
-    ``forget_mentions()``) go now as unmailed ones would, unless the person
-    is mentioned again since (decided 2026-12-03 by the user, verification
-    round 14)"""
-    found = Notification.objects.filter(
-        pk__in=pks, removed_mention_at__isnull=False
-    ).select_related("event__item")
-    for notification in found:
-        event = notification.event
-        Notification.objects.filter(pk=notification.pk).update(removed_mention_at=None)
-        if still_mentioned(event, [notification.user_id]):
-            continue
-        comment = (
-            Comment(pk=event.data.get("comment"))
-            if event.action == Action.COMMENTED
-            else None
-        )
-        # Only the notification's event: for the list's ``added_todos``
-        # the list's own events would lose a still valid mention of its
-        # description (found 2026-12-08, after verification round 20)
-        forget_mentions(
-            event.item,
-            {notification.user_id: notification.removed_mention_at},
-            comment=comment,
-            only=Event.objects.filter(pk=event.pk),
-        )
 
 
 @transaction.atomic
