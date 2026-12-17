@@ -941,10 +941,8 @@ class WarningMailTest(StaleBase):
 
 
 class WarningRetryTest(StaleBase):
-    """A stale to-dos mail's retry: built again without the to-dos its
-    person can't see any more or that aren't stale any more, held while
-    their mails wait (decided 2026-12-04 by the user, verification round
-    16)"""
+    """A stale to-dos mail's retry goes as it was built (decided
+    2026-12-17 by the user, review of the notification code)"""
 
     def setUp(self):
         super().setUp()
@@ -971,87 +969,14 @@ class WarningRetryTest(StaleBase):
         ):
             return outbox.retry(now=when)
 
-    def to_bob(self):
-        return [m for m in mail.outbox if m.to == [self.bob.email]]
-
-    def bobs(self):
-        return OutgoingMail.objects.filter(recipients=[self.bob.email])
-
     def test_as_it_was(self):
-        self.assertEqual(self.retry(NOW.replace(hour=8, minute=2)), {outbox.SENT: 2})
-
-    def test_one_trashed(self):
+        """One of its to-dos trashed meanwhile: still named"""
         self.at(
             NOW.replace(hour=8, minute=1), lambda: ops.trash(self.first, actor=self.ada)
         )
-        self.assertEqual(self.retry(NOW.replace(hour=8, minute=2)), {outbox.REBUILT: 2})
-        self.assertTrue(
-            self
-            .bobs()
-            .earliest("pk")
-            .last_error.startswith(
-                "Not sent: a to-do it names isn't seen or stale any more, the mail"
-                " is built again."
-            )
-        )
-        [message] = self.to_bob()
-        self.assertEqual(message.subject, "[Biwak] 1 to-do will be marked as obsolete")
-        self.assertNotIn("Order the tent", message.body)
-        self.assertEqual(self.bobs().latest("pk").source, {"todos": [self.second.pk]})
-
-    def test_kept(self):
-        """Left out like a kept one when it was built"""
-        self.at(
-            NOW.replace(hour=8, minute=1),
-            lambda: stale.keep(self.first, actor=self.ada),
-        )
-        self.retry(NOW.replace(hour=8, minute=2))
-        [message] = self.to_bob()
-        self.assertNotIn("Order the tent", message.body)
-
-    def test_unsubscribed(self):
-        """Left out (decided 2026-12-05 by the user, verification round
-        18)"""
-        self.at(
-            NOW.replace(hour=8, minute=1), lambda: unsubscribe(self.bob, self.first)
-        )
-        self.retry(NOW.replace(hour=8, minute=2))
-        [message] = self.to_bob()
-        self.assertNotIn("Order the tent", message.body)
-        self.assertIn("Book the bus", message.body)
-
-    def test_none_left(self):
-        for item in [self.first, self.second]:
-            self.at(
-                NOW.replace(hour=8, minute=1),
-                lambda item=item: ops.trash(item, actor=self.ada),
-            )
-        self.assertEqual(self.retry(NOW.replace(hour=8, minute=2)), {outbox.REBUILT: 2})
-        self.assertEqual(mail.outbox, [])
-        self.assertEqual(self.bobs().count(), 1)
-
-    def test_in_quiet_hours(self):
-        self.bob.quiet_hours = True
-        self.bob.working_until = dt.time(8, 1)
-        self.bob.save()
-        self.assertEqual(
-            self.retry(NOW.replace(hour=8, minute=2)), {outbox.HELD: 1, outbox.SENT: 1}
-        )
-        self.assertEqual(self.to_bob(), [])
-        held = self.bobs().get(given_up_at=None)
-        self.assertEqual(held.created_at, NOW.replace(day=8, hour=8))
-        self.assertEqual(self.retry(NOW.replace(day=8, hour=8)), {outbox.SENT: 1})
-        self.assertEqual(len(self.to_bob()), 1)
-
-    def test_away(self):
-        self.bob.away_until = NOW.date() + dt.timedelta(days=2)
-        self.bob.save()
-        self.assertEqual(
-            self.retry(NOW.replace(hour=8, minute=2)), {outbox.HELD: 1, outbox.SENT: 1}
-        )
-        self.assertEqual(self.retry(NOW.replace(day=9, hour=23)), {})
-        self.assertEqual(self.retry(NOW.replace(day=10, hour=0)), {outbox.SENT: 1})
-        self.assertEqual(len(self.to_bob()), 1)
+        self.assertEqual(self.retry(NOW.replace(hour=8, minute=2)), {outbox.SENT: 2})
+        [message] = [m for m in mail.outbox if m.to == [self.bob.email]]
+        self.assertIn("Order the tent", message.body)
 
 
 class DroppedWarningTest(StaleBase):
@@ -1096,26 +1021,6 @@ class DroppedWarningTest(StaleBase):
         self.send(NOW.replace(hour=8))
         self.assertEqual(self.to_bob(), [])
         self.at(NOW.replace(hour=9), lambda: ops.unarchive(self.list, actor=self.ada))
-        self.warned_again()
-
-    def test_project_archived_at_retry_time(self):
-        with failing(), self.assertLogs("biwak.outbox.sending", "WARNING"):
-            self.send(NOW.replace(hour=8))
-        mail.outbox = []
-        self.at(
-            NOW.replace(hour=8, minute=1),
-            lambda: project_ops.archive_project(self.project, actor=self.ada),
-        )
-        with (
-            time_machine.travel(NOW.replace(hour=8, minute=2), tick=False),
-            self.captureOnCommitCallbacks(execute=True),
-        ):
-            outbox.retry(now=NOW.replace(hour=8, minute=2))
-        self.assertEqual(self.to_bob(), [])
-        self.at(
-            NOW.replace(hour=9),
-            lambda: project_ops.unarchive_project(self.project, actor=self.ada),
-        )
         self.warned_again()
 
     def test_not_for_the_person(self):

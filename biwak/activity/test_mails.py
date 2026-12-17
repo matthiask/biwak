@@ -339,9 +339,8 @@ class MailsTest(MailsBase):
     def test_trashed_before_sending_and_restored(self):
         """Not mailed while the item is trashed, but kept (decided
         2026-11-28): restoring brings them back unread in the lantern, not
-        mailed late. Restored after the hour: within it, an Undo, the
-        restoring isn't told (decided 2026-12-16 by the user, verification
-        round 33)"""
+        mailed late. Restoring tells nobody (decided 2026-12-17 by the user,
+        review of the notification code)"""
         self.act(
             lambda: ops.add_comment(
                 self.todo, author=self.ada, content="Bring the pegs"
@@ -354,15 +353,11 @@ class MailsTest(MailsBase):
         with time_machine.travel(later, tick=False):
             self.act(lambda: ops.restore(self.todo, actor=self.ada))
         self.assertEqual(
-            sorted(
-                n.event.action for n in lantern.notifications_for(self.bob, unread=True)
-            ),
-            [Action.COMMENTED, Action.RESTORED],
+            [n.event.action for n in lantern.notifications_for(self.bob, unread=True)],
+            [Action.COMMENTED],
         )
-        self.send(later + dt.timedelta(minutes=11))
-        (message,) = mail.outbox
-        self.assertIn("restored", message.body)
-        self.assertNotIn("Bring the pegs", message.body)
+        self.assertEqual(self.send(later + dt.timedelta(minutes=11)), 0)
+        self.assertEqual(mail.outbox, [])
 
     def test_invisible_for_now_in_no_digest(self):
         """Hidden from clients before the digest: in no digest, then or
@@ -835,113 +830,17 @@ class MailsTest(MailsBase):
 
 
 class BackAndForthTest(MailsBase):
-    """Completing and reopening back and forth (decided 2026-11-21): what
-    cancels out among the unsent notifications isn't mailed; once the
-    completion went out, the reopening does too"""
+    """Completing and reopening back and forth: both mailed, nothing nets
+    out (decided 2026-12-17 by the user, review of the notification code)"""
 
-    def test_what_cancels_out_isnt_mailed(self):
+    def test_both_mailed(self):
         self.act(lambda: ops.complete(self.todo, actor=self.ada))
         self.act(lambda: ops.reopen(self.todo, actor=self.ada))
-        mail.outbox.clear()
-        self.assertEqual(self.send(timezone.now() + dt.timedelta(minutes=11)), 0)
-        self.assertEqual(mail.outbox, [])
-        self.assertFalse(Notification.objects.filter(user=self.bob).exists())
-
-    def test_a_completion_skipped_without_a_mail_cancels_out_too(self):
-        """Marked sent without a mail (``skipped``), unread in the lantern:
-        its reopening cancels out in mails as in the lantern (found
-        2026-11-29, verification: the reopening was mailed alone)"""
-        self.bob.mail_undeliverable_at = timezone.now()
-        self.bob.save()
-        self.act(lambda: ops.complete(self.todo, actor=self.ada))
-        # Mail to them works again (the admin): what waited is skipped
-        self.bob.mail_undeliverable_at = None
-        self.bob.save()
-        self.assertTrue(Notification.objects.get(user=self.bob).skipped)
-        self.act(lambda: ops.reopen(self.todo, actor=self.ada))
-        self.assertEqual(lantern.menu(self.bob)[1], [])
-        mail.outbox.clear()
-        self.assertEqual(self.send(timezone.now() + dt.timedelta(minutes=11)), 0)
-        self.assertEqual(mail.outbox, [])
-        self.assertEqual(lantern.menu(self.bob)[1], [])
-
-    def test_the_net_change_is_mailed_once(self):
-        for run in [ops.complete, ops.reopen, ops.complete]:
-            self.act(lambda run=run: run(self.todo, actor=self.ada))
         mail.outbox.clear()
         self.assertEqual(self.send(timezone.now() + dt.timedelta(minutes=11)), 1)
         (message,) = mail.outbox
-        self.assertEqual(message.body.count("completed"), 1)
-        self.assertNotIn("reopened", message.body)
-
-    def test_a_mailed_completion_is_followed_by_the_reopening(self):
-        self.act(lambda: ops.complete(self.todo, actor=self.ada))
-        mail.outbox.clear()
-        now = timezone.now()
-        self.assertEqual(self.send(now + dt.timedelta(minutes=11)), 1)
-        self.act(lambda: ops.reopen(self.todo, actor=self.ada))
-        self.assertEqual(self.send(now + dt.timedelta(minutes=22)), 1)
-        self.assertIn("completed", mail.outbox[0].body)
-        self.assertIn("reopened", mail.outbox[1].body)
-
-    def test_a_digest_tells_the_net_change_over_midnight(self):
-        # Completed in the evening, reopened before the digest at 07:00:
-        # nothing to tell, today or tomorrow
-        self.bob.mail_delivery = MailDelivery.DIGEST
-        self.bob.save()
-        self.act(lambda: ops.complete(self.todo, actor=self.ada))
-        Notification.objects.update(
-            created_at=dt.datetime(2026, 11, 19, 23, 0, tzinfo=ZURICH)
-        )
-        self.act(lambda: ops.reopen(self.todo, actor=self.ada))
-        Notification.objects.filter(event__action=Action.REOPENED).update(
-            created_at=dt.datetime(2026, 11, 20, 6, 0, tzinfo=ZURICH)
-        )
-        mail.outbox.clear()
-        self.assertEqual(self.send(dt.datetime(2026, 11, 20, 7, 0, tzinfo=ZURICH)), 0)
-        self.assertEqual(self.send(dt.datetime(2026, 11, 21, 7, 0, tzinfo=ZURICH)), 0)
-        self.assertEqual(mail.outbox, [])
-        self.assertFalse(Notification.objects.filter(user=self.bob).exists())
-
-    def test_a_digest_tells_a_visibility_switched_back_over_midnight(self):
-        """Switched at 23:50 and back at 00:10: in neither day's digest
-        (found 2026-12-14, verification round 32: ``done_neighbours()``
-        read only completing and reopening)"""
-        self.bob.mail_delivery = MailDelivery.DIGEST
-        self.bob.save()
-        subscribe(self.bob, self.internal)
-        self.act(
-            lambda: ops.set_visibility(self.internal, visible=True, actor=self.ada)
-        )
-        Notification.objects.update(
-            created_at=dt.datetime(2026, 11, 19, 23, 50, tzinfo=ZURICH)
-        )
-        self.act(
-            lambda: ops.set_visibility(self.internal, visible=False, actor=self.ada)
-        )
-        Notification.objects.filter(event__data__visible=False).update(
-            created_at=dt.datetime(2026, 11, 20, 0, 10, tzinfo=ZURICH)
-        )
-        self.assertEqual(Notification.objects.filter(user=self.bob).count(), 2)
-        mail.outbox.clear()
-        self.assertEqual(self.send(dt.datetime(2026, 11, 20, 7, 0, tzinfo=ZURICH)), 0)
-        self.assertEqual(self.send(dt.datetime(2026, 11, 21, 7, 0, tzinfo=ZURICH)), 0)
-        self.assertEqual(mail.outbox, [])
-        self.assertFalse(Notification.objects.filter(user=self.bob).exists())
-
-    def test_digests_too(self):
-        self.bob.mail_delivery = MailDelivery.DIGEST
-        self.bob.save()
-        self.act(lambda: ops.complete(self.todo, actor=self.ada))
-        self.act(lambda: ops.add_comment(self.todo, author=self.ada, content="Oops"))
-        self.act(lambda: ops.reopen(self.todo, actor=self.ada))
-        mail.outbox.clear()
-        tomorrow = timezone.localtime() + dt.timedelta(days=1)
-        self.assertEqual(self.send(tomorrow.replace(hour=8)), 1)
-        (message,) = mail.outbox
-        self.assertIn("1 comment by Ada Example.", message.body)
-        self.assertNotIn("completed", message.body)
-        self.assertNotIn("reopened", message.body)
+        self.assertIn("Ada Example completed it.", message.body)
+        self.assertIn("Ada Example reopened it.", message.body)
 
 
 class CreatedAndAssignedTest(MailsBase):

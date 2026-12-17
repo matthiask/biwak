@@ -535,33 +535,6 @@ def _skip(pks):
         )
 
 
-def unsubscribed_since(user, notifications):
-    """Those of the person's ``notifications`` (mailed, about to be put
-    back: ``outbox.sending``) about items they unsubscribed from since the
-    notifications were made which unsubscribing would have skipped
-    (``_skip_waiting()``), their IDs: they were marked mailed then, and
-    unsubscribing passed them by (found 2026-12-05, verification round 18:
-    a digest built again after a failed attempt named them)"""
-    notifications = list(notifications)
-    if not notifications:
-        return set()
-    since = min(n.created_at for n in notifications)
-    among = Notification.objects.filter(pk__in=[n.pk for n in notifications])
-    skipped = set()
-    for unsubscription in Unsubscription.objects.filter(
-        user=user, created_at__gt=since
-    ).select_related("item"):
-        skipped.update(_skipped(user, unsubscription.item, among))
-    return skipped
-
-
-def skip_unsubscribed(user, notifications):
-    """The person's ``notifications`` put back to be mailed again are
-    skipped as unsubscribing skips what waits, for the items they
-    unsubscribed from since (``unsubscribed_since()``)"""
-    _skip(unsubscribed_since(user, notifications))
-
-
 def is_subscribed(user, item):
     return Subscription.objects.filter(user=user, item=item).exists()
 
@@ -643,11 +616,6 @@ def set_notification_settings(
         raise ValidationError(gettext("Choose at least one working day."))
     if fields:
         user.save(update_fields=fields)
-    if timing:
-        from biwak.outbox.sending import follow_release
-
-        # The mails held for the working time go at the next release now
-        follow_release(user)
 
 
 def _working_days(days):

@@ -816,10 +816,7 @@ def send_held_summaries(*, now=None):
             occurrences = [h.occurrence for h in going if answers_of(h.occurrence)]
             if not occurrences:
                 continue
-            # Built again by the outbox: given up after 24 hours of trying
-            # in all, the mail it continues included (``outbox.sending.tried()``)
-            tried_for = max((h.tried_for for h in going), default=None)
-            mails.queue(mails.summary_mail, occurrences, [user], tried_for=tried_for)
+            mails.queue(mails.summary_mail, occurrences, [user])
         count += 1
     return count
 
@@ -1184,11 +1181,9 @@ def _tell_unsummarized(question, user):
     the occurrences not summarized yet or whose summary waits for the
     person (``HeldSummary``), go as their mails (decided 2026-12-07 by the
     user, verification round 19: the summary at 07:00 left them out, they
-    weren't summary people any more), and so do those of a failed summary
-    waiting for its retry, which the switch gives up
-    (``outbox.sending.dropped_summaries()``, decided 2026-12-08 by the
-    user, verification round 20: lost; given up, found 2026-12-09,
-    verification round 22: switching back sent it too): their ``created`` events notify
+    weren't summary people any more; a failed summary waiting for its
+    retry goes as built, decided 2026-12-17 by the user, review of the
+    notification code): their ``created`` events notify
     the person again, after the commit, as ``notify()`` decides (seeing
     them, not their own). Answers in the trash too (``even_trashed``), as
     the held summary would have waited for them: restored, they reach the
@@ -1196,13 +1191,10 @@ def _tell_unsummarized(question, user):
     verification round 20, fixed 2026-12-08: they reached nobody)."""
     from biwak.activity.models import Event
     from biwak.activity.notify import notify
-    from biwak.outbox.sending import dropped_summaries
 
     held = HeldSummary.objects.filter(user=user, occurrence__question=question)
     occurrences = Occurrence.objects.filter(question=question).filter(
-        Q(summarized_at__isnull=True)
-        | Q(pk__in=held.values("occurrence"))
-        | Q(pk__in=dropped_summaries(user))
+        Q(summarized_at__isnull=True) | Q(pk__in=held.values("occurrence"))
     )
     answers = Answer.objects.filter(occurrence__in=occurrences)
     events = list(

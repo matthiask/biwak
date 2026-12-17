@@ -23,7 +23,7 @@ from django.utils.translation import gettext as _, gettext_lazy, ngettext
 
 from biwak.accounts.languages import language_for
 from biwak.accounts.models import MailDelivery, User
-from biwak.activity import digest, feed, mentions, timeline
+from biwak.activity import digest, feed, mentions
 from biwak.activity.models import Action, Mention, Notification
 from biwak.activity.operations import is_subscribed
 from biwak.activity.reading import read_url
@@ -601,127 +601,7 @@ def _item(item, user):
     return context
 
 
-# What cancels out (``timeline.NET_TOGGLES``): completing and reopening,
-# switching the visibility (found 2026-12-14, verification round 32: a
-# switch at 23:50 and back at 00:10 was in both days' digests)
-NETTED = tuple(
-    action for actions, _state in timeline.NET_TOGGLES.values() for action in actions
-)
-
-
-def done_neighbours(queryset, notifications):
-    """The unread notifications of ``queryset`` completing, reopening or
-    switching the visibility of the items completed, reopened or switched
-    among the unread ``notifications`` (``NETTED``), but not those: what
-    cancels out may be split by a page's edge, a menu's limit or a
-    digest's midnight (``_deliverable(others=)``)"""
-    items = {
-        n.event.item_id
-        for n in notifications
-        if n.read_at is None and n.event.action in NETTED
-    }
-    if not items:
-        return []
-    return list(
-        queryset
-        .filter(read_at__isnull=True, event__item__in=items, event__action__in=NETTED)
-        .exclude(pk__in=[n.pk for n in notifications])
-        .select_related("event")
-    )
-
-
-def _move_partners(events):
-    """The moves of the to-dos ``events`` moved into another list, by
-    anybody, within ``timeline.MERGE_WINDOW`` of them, which aren't among
-    ``events``: a move into a list tells its watchers, the move back the
-    other list's, so each holds one half of it (decided 2026-11-28 by the
-    user, verification round 2). One query, none without such moves."""
-    from biwak.activity.models import Event
-    from biwak.activity.notify import moved_in
-    from biwak.activity.timeline import MERGE_WINDOW
-
-    moves = [e for e in events if moved_in(e)]
-    if not moves:
-        return []
-    near = Q()
-    for event in moves:
-        near |= Q(
-            item_id=event.item_id,
-            created_at__range=(
-                event.created_at - MERGE_WINDOW,
-                event.created_at + MERGE_WINDOW,
-            ),
-        )
-    return list(
-        Event.objects.filter(near, action=Action.MOVED).exclude(
-            pk__in=[e.pk for e in events]
-        )
-    )
-
-
-def _untold_halves(events, user):
-    """The events nobody told the person of, within ``feed.MERGE_WINDOW``
-    (an hour) before the same person's undoing them among ``events``,
-    which aren't among them, counted by ``timeline.cancelled()`` as that
-    person's run (``timeline._runs()``): for clients the switches to
-    internal before a switch back, the missing half of "made it visible to
-    clients" (decided 2026-12-14 by the user, verification round 32), and
-    for everybody the trashing before a restoring, which tells nobody, so
-    an Undo doesn't say "restored it from the trash" (decided 2026-12-16
-    by the user, verification round 33, as the feed nets them out). One
-    query, none without such events."""
-    from biwak.activity.models import Event
-
-    near = Q()
-    for event in events:
-        if event.action == Action.RESTORED:
-            missing = Q(action=Action.TRASHED)
-        elif (
-            user.is_client
-            and event.action == Action.VISIBILITY_CHANGED
-            and event.data.get("visible")
-        ):
-            missing = Q(action=Action.VISIBILITY_CHANGED, is_client_visible=False)
-        else:
-            continue
-        near |= missing & Q(
-            item_id=event.item_id,
-            actor_id=event.actor_id,
-            created_at__range=(event.created_at - feed.MERGE_WINDOW, event.created_at),
-        )
-    if not near:
-        return []
-    return list(Event.objects.filter(near).exclude(pk__in=[e.pk for e in events]))
-
-
-def _cancelled(notifications, others, user):
-    """The events not to tell of the unread ones: completing and reopening
-    which cancel out, the visibility switched back (for clients also
-    after the same person's switch to internal they weren't told of),
-    restoring after the same person's trashing (``_untold_halves()``),
-    and moves back to where the to-do was
-    (``timeline.moved_back()``, decided 2026-11-26), also a move into a
-    list and back told to the watchers of each list (``_move_partners()``),
-    whoever made them, within ``timeline.MERGE_WINDOW`` of each other
-    (decided 2026-11-28 by the user, verification round 3)"""
-    from biwak.activity.timeline import MERGE_WINDOW, cancelled, moved_back
-
-    events = [n.event for n in [*notifications, *others] if n.read_at is None]
-    moves = [*events, *_move_partners(events)]
-    return (
-        cancelled(events, others=_untold_halves(events, user))
-        | moved_back(moves)
-        | moved_back(
-            moves,
-            anybody=True,
-            together=lambda older, newer: (
-                newer.created_at - older.created_at <= MERGE_WINDOW
-            ),
-        )
-    )
-
-
-def _deliverable(notifications, user, *, others=()):
+def _deliverable(notifications, user):
     """Those the person may still get: the item visible to them now (which
     excludes the inactive), and for clients only events which were visible
     to clients when they happened (the same rule as ``notify()``, in case a
@@ -729,17 +609,13 @@ def _deliverable(notifications, user, *, others=()):
     (``notify()``); subscribing is the switch (specs/notifications.md,
     "Subscriptions"), so a level changed since doesn't hold the mail back. Item
     mails and digests both pass here, and the lantern (``lantern.wanted()``).
-    Of the unread ones, those of completing and reopening which cancel out
-    aren't (``timeline.cancelled()``, decided 2026-11-21), nor moves back
-    to where the to-do was (``_cancelled()``): the net change,
-    if any, is the last one; ``others`` (``done_neighbours()``) are the
-    neighbours to count with, outside ``notifications``. The same number of
-    queries for any number of items."""
+    Nothing nets out: a to-do completed and reopened is told twice
+    (decided 2026-12-17 by the user, review of the notification code; the
+    feed nets). The same number of queries for any number of items."""
     items = {n.event.item_id: n.event.item for n in notifications if n.event.item}
     visible = set(
         Item.objects.visible_to(user).filter(pk__in=items).values_list("pk", flat=True)
     )
-    hidden = _cancelled(notifications, others, user)
     # To-dos added from text all trashed or moved away: nothing left to
     # tell of (decided 2026-12-08, the count of what the reader sees now)
     add_added_counts([n.event for n in notifications], user)
@@ -748,7 +624,6 @@ def _deliverable(notifications, user, *, others=()):
         for notification in notifications
         if notification.event.item_id in visible
         and (notification.event.is_client_visible or not user.is_client)
-        and not (notification.read_at is None and notification.event_id in hidden)
         and _adding_wanted(notification.event, user)
     ]
 
@@ -1089,27 +964,12 @@ def _prepare(user, pks, now, build, kind):
     claimed = _claim(pks, now)
     if not claimed:
         return False
-    # Completing and reopening not mailed yet, after the digest's midnight
-    # too: what cancels out is never mailed, today or tomorrow. Those
-    # marked sent without a mail and unread too, as in the lantern (found
-    # 2026-11-29, verification: the reopening of a completion skipped
-    # while the address bounced was mailed alone)
-    others = done_neighbours(
-        Notification.objects.filter(Q(**MAILABLE) | Q(**SKIPPED_UNREAD), user=user),
-        claimed,
-    )
-    deliverable = _deliverable(claimed, user, others=others)
+    deliverable = _deliverable(claimed, user)
     # New answers of a question switched to the summary or to none since:
     # marked sent without a mail, like a dropped retry (decided 2026-12-05
     # by the user, verification round 18)
     unwanted = answers_not_wanted(user, deliverable)
     deliverable = [n for n in deliverable if n.pk not in unwanted]
-    if others:
-        hidden = _cancelled(claimed, others, user)
-        Notification.objects.filter(
-            Q(**MAILABLE) | Q(**SKIPPED_UNREAD),
-            pk__in=[n.pk for n in others if n.event_id in hidden],
-        ).delete()
     message = None
     if deliverable:
         with (
@@ -1136,14 +996,8 @@ def _prepare(user, pks, now, build, kind):
         if kind == MailKind.NOTIFICATION and len(items) == 1
         else None
     )
-    # Made when the notifications were claimed (``sent_at``); a retry
-    # finds them by their ``mail`` (``outbox.sending._mailed()``)
-    # Continuing mails the outbox built again (held, rebuilt): given up
-    # after 24 hours of trying in all (``outbox.sending.tried()``)
-    tried_for = max((n.tried_for for n in deliverable), default=None)
-    row = outbox.send(
-        message, kind, person=user, item=about, now=now, tried_for=tried_for
-    )
+    # Made when the notifications were claimed (``sent_at``)
+    row = outbox.send(message, kind, person=user, item=about, now=now)
     Notification.objects.filter(pk__in=sent).update(mail=row)
     return True
 

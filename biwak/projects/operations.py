@@ -174,7 +174,7 @@ def add_member(
     return created
 
 
-def tell_added(projects, user, *, actor, message="", now=None, tried_for=None):
+def tell_added(projects, user, *, actor, message="", now=None):
     """The mail "Ada added you" to somebody added to ``projects`` (one
     round of inviting names them all) by somebody else (specs/notifications.md, "Added to a project";
     decided 2026-11-29, verification round 9: nobody was told). A
@@ -183,13 +183,10 @@ def tell_added(projects, user, *, actor, message="", now=None, tried_for=None):
     inactive people, "No mails", an address marked undeliverable, while
     importing. The round's personal ``message`` is quoted above it, like in
     the invitation (decided 2026-11-29 by the user, GitHub issue #5).
-    The row keeps the actor and message: held, it's built again naming only
-    the projects the person is still in (``outbox.sending._narrow()``,
-    decided 2026-12-03 by the user); it replaces the person's held ones
-    naming one of its projects (``outbox.replace_added()``, decided
-    2026-12-05 by the user). ``now``: when (that retry's time),
-    ``tried_for``: how long the mail it continues was tried (the outbox's
-    ``tried()``)."""
+    Held, it goes as built, unless the person is in none of its projects
+    any more (``outbox.sending._undeliverable()``; no narrowing or
+    replacing, decided 2026-12-17 by the user, review of the notification
+    code). ``now``: when."""
     from biwak.accounts.models import MailDelivery
     from biwak.accounts.quiet import next_release
 
@@ -228,18 +225,14 @@ def tell_added(projects, user, *, actor, message="", now=None, tried_for=None):
             context=context,
             from_name=_("%(name)s (Biwak)") % {"name": actor} if actor else "Biwak",
         )
-    row = outbox.send(
+    outbox.send(
         mail,
         MailKind.NOTIFICATION,
         person=user,
         projects=[project.pk for project in projects],
-        added={"actor": actor.pk if actor else None, "message": message},
         now=given,
         held_until=release if release > now else None,
-        tried_for=tried_for,
     )
-    # One mail per person and project (decided 2026-12-05 by the user)
-    outbox.replace_added(row, now=now)
 
 
 @transaction.atomic

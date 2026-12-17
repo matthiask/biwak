@@ -81,11 +81,10 @@ latest read ones. The page "All notifications" has the whole list, with
   told about the change replacing them ("Ada assigned Dan."), nor about
   what happened meanwhile that they only heard of as assignees (a
   comment, an edit). What they read already stays.
-- **What's undone isn't told:** a to-do completed and reopened, moved
-  somewhere and back, shown to clients and made internal again, or
-  something moved to the trash and restored by the same person within
-  the hour (an Undo): no lantern entry, mail or push notification about
-  it.
+- **Each change is told, also when it's undone:** a to-do completed and
+  reopened shows both in the lantern, the mail and the push
+  notification; the feed shows only what's left. Restoring something from the trash tells nobody,
+  like moving it to the trash.
 - Bookmarked items with notifications stay in a "Bookmarked" section,
   and rows on Home with unread notifications are marked.
 - Settings has an option for a dot on the browser tab's icon.
@@ -129,7 +128,10 @@ it. Each device is chosen on its own, independent of mails.
 
 - They come like mails, about ten minutes after the change, and not when
   you've read it in the lantern. Not in your quiet hours (they come when
-  your working time starts) and not while you're away.
+  your working time starts) and not while you're away. One that can't be
+  delivered for 12 hours is dropped.
+- A mention added by editing a text you were already pushed about isn't
+  pushed again. Turning them on doesn't bring what happened before.
 - A tap opens the item.
 - "Rename…" gives a device a name ("Work laptop"); "Send a test" sends a
   notification to it at once.

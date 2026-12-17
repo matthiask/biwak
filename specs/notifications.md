@@ -30,7 +30,9 @@ board's column, decided 2026-11-26, `notify.column_move()`) **and into
 another list, to its watchers** (decided 2026-11-28,
 `notify.moved_in()`): "Watching a list" below. **Pausing and resuming
 a check-in tell nobody** either (decided 2026-12-13 by the user,
-verification round 28, `checkins.md`): the feed says it.
+verification round 28, `checkins.md`): the feed says it. **Nor does
+restoring from the trash** (decided 2026-12-17 by the user, review of
+the notification code), like trashing.
 
 **Edits merge:** an `edited` event by the same person on the same item
 within 10 minutes of their last one updates that event's time instead of
@@ -463,20 +465,12 @@ outside changed nothing but fields the batch changed (decided
   2026-12-02: undoing it would need new stored data, since an explicit
   subscription also deletes an earlier unsubscription), so the person
   hears about later changes as a subscriber.
-- **A mail whose comment changed before it went out** (decided
-  2026-12-03 by the user, verification round 14, replacing 2026-12-02's
-  giving up when all its comments changed: a typo fixed dropped the
-  mention's mail): a mail built but not sent yet (the outbox retrying
-  it) with a comment deleted, or edited after it was built, is built
-  again: the deleted comments' notifications go, the rest wait to be
-  mailed again with the text as it is then; a digest likewise, with its
-  to-dos; nothing left, no mail (`mail-sending.md`, "Retries to people
-  who can't get them any more"). The same for an answer or message it
-  quotes edited since, and for what the person can't see any more, which
-  the mail built again leaves out (decided 2026-12-04 by the user,
-  verification round 16). Every digest's retry is built again, with its
-  to-dos as they are then (decided 2026-12-04 by the user, verification
-  round 17).
+- **A mail whose comment changed before it went out** goes as built: a
+  retry isn't built again after an edit, a deleted comment, an answer or
+  message edited, nor for what the person can't see any more (given up
+  then, the lantern keeps it); every digest's retry likewise
+  (`mail-sending.md`; the rebuilding decided 2026-12-03 and 2026-12-04,
+  verification rounds 14, 16 and 17, was reversed 2026-12-17 by the user, review of the notification code).
 - **The API and mail replies** may write `@ada@example.org`, the syntax,
   or `@Ada` when exactly one person who can see the item matches. What
   clients write resolves and notifies the project's members only, and
@@ -581,21 +575,12 @@ subscribed to a list with "everything" as their level for it
   Review."). Moving within its group, into another list or another
   project stays silent. Moves into any of the groups tell; watching
   single groups was left for later (the user, 2026-11-26).
-- Moves merge like edits (`record()`); a person's moves back to where
-  the to-do was aren't mailed or shown in the lantern
-  (`timeline.moved_back()` in `mails._cancelled()`, like completing and
-  reopening). **A move into a list and back within the window tells
-  nobody** (decided 2026-11-28 by the user, verification round 2): the
-  target list's watchers hear the move in, the other list's the move
-  back, so each holds one half; `mails._move_partners()` counts the
-  to-do's moves within `timeline.MERGE_WINDOW` (10 minutes) of the
-  reader's own, told or not, in the lantern and in mails. **Whoever made
-  the moves** (decided 2026-11-28 by the user, verification round 3:
-  Ada's move in and Bob's move back told both lists' watchers): a
-  move into another list and back, each within the window of the one
-  before, cancels out also across people (`moved_back(anybody=True)`);
-  other moves (columns, onwards) still count per person. The
-  subscriptions the move gave stay (decided).
+- Moves merge like edits (`record()`). A move back to where the to-do
+  was is told like any move: the lantern, mails and pushes don't net
+  (moves back left out, decided 2026-11-26, and a move into a list and
+  back telling nobody, decided 2026-11-28, verification rounds 2 and 3,
+  were reversed 2026-12-17 by the user, review of the notification code; the feed still nets them). The subscriptions the move
+  gave stay (decided).
 - The unsubscribe link of a new to-do's mail unsubscribes from the
   to-do, since they're subscribed to it (`unsubscribe_url()`), like a
   post in a followed folder; the list stays subscribed (confirmed by
@@ -710,30 +695,13 @@ verification round 14: it went to somebody who had switched to "No
 mails"): not sent to somebody deactivated, on "No mails" or with an
 address marked undeliverable meanwhile, nor to somebody who isn't a
 member of any of its projects any more (`OutgoingMail.projects`, "Not
-sent: the recipient isn't in the project any more."). One naming several
-projects whose recipient left some of them meanwhile is built again
-naming only those they're still in, from the same actor with the round's
-personal message, in their language then (decided 2026-12-03 by the
-user; `outbox.sending._narrow()`: the row keeps the actor and message,
-`OutgoingMail.added`; the old row is given up quietly, "Not sent: the
-recipient left some of its projects, the mail is built again.", the new
-one goes at once or waits again for their working time). Held, or
-retried after a failure, while their mails wait again (away meanwhile,
-quiet hours), it waits like a notification mail's retry (decided
-2026-12-04 by the user, verification round 15: one held for Monday
-morning went to somebody away until Wednesday, its retries at night):
-built again for the start of their working time or their return, the
-old row given up quietly ("Not sent: the recipient's mails wait, it goes
-with the mail after."). Rows made before the actor was kept go as they
-are. A held one, or one waiting for its retry, is replaced by a later
-one for the same person and project (decided 2026-12-05 by the user,
-verification round 18: removed and added again overnight gave two
-identical mails; waiting retries since 2026-12-07, the risks of
-verification round 19: the same during the working time): given up quietly
-("Not sent: a later mail about the project replaces it."), built again
-naming the rest when it names other projects too; the later one carries
-on how long it was tried (`outbox.sending.replace_added()`). Not a
-member any more when it's released, it's dropped as above.
+sent: the recipient isn't in the project any more."). Otherwise it goes
+as built (decision 8 of the review, 2026-12-17): naming every project it
+was made with, at the working time it waited for, also when the person
+went away meanwhile; removed and added again overnight, two mails.
+Narrowing it to the projects they're still in (2026-12-03), holding it
+again (2026-12-04) and replacing it by a later one (2026-12-05) were
+reversed 2026-12-17 by the user, review of the notification code.
 
 Notification records are kept
 (decided 2026-11-21: small rows, pruned only if the table actually grows
@@ -856,48 +824,16 @@ large).
   (link checkers), the `POST` unsubscribes; only who still sees the item
   is shown its title. Through a container, it unsubscribes from the
   container, except for to-dos (always the to-do, "Watching a list"). Digests: the settings page, no one-click.
-- **Completing and reopening back and forth** (decided 2026-11-21):
-  every one is
-  recorded and notifies as usual. Of a person's unsent notifications,
-  those of one person's consecutive completing and reopening of an item
-  are mailed as the net change (`timeline.cancelled()` in
-  `mails._deliverable()`): the last one, or nothing (and they're deleted)
-  when the to-do is back where it started. Those not mailed yet outside
-  the mail count too (`mails.done_neighbours()`, decided 2026-11-22): a
-  to-do completed in the evening and reopened before the 07:00 digest is
-  in no digest, and the cancelled ones after midnight are deleted with
-  the others; a visibility switched at 23:50 and back at 00:10 the same
-  (`mails.NETTED`, every action of `timeline.NET_TOGGLES`; found
-  2026-12-14, verification round 32). A completion already mailed is
-  followed by a mail of the reopening, so the inbox ends up right. One
-  marked sent without a mail (`skipped`, e.g. while the address
-  bounced) and still unread counts as not mailed: its reopening cancels
-  out in mails as in the lantern, both deleted (verification,
-  2026-11-29: the reopening was mailed alone). The
-  lantern does the same with the unread ones (`lantern.md`), also when
-  one of them was mailed already: someone may get both mails while the
-  lantern shows neither, by design (the inbox ends up right, the lantern
-  shows what's left to see).
-- **Switching the visibility and back** cancels out the same way
-  (`timeline.NET_TOGGLES`, decided 2026-12-14 by the user, verification
-  round 31). Clients are never told of the switch to internal (an
-  internal event), so they'd hold only "Ada made it visible to
-  clients.": their "made it visible to clients" is left out when the
-  same person made it internal within the hour before
-  (`feed.MERGE_WINDOW`), the missing half read as `_move_partners()`
-  does for moves (`mails._untold_halves()`, counted as that
-  person's run by `timeline._runs()`; decided 2026-12-14 by the user,
-  verification round 32). Made visible again by someone else, or after
-  the hour, they're told.
-- **Trashing and restoring** cancel out the same way
-  (`timeline.NET_TOGGLES`, decided 2026-12-16 by the user, verification
-  round 33, as the feed nets them out). Trashing tells nobody (the item
-  is in the trash), so everybody would hold only "Ada restored it from
-  the trash.": it's left out when the same person trashed the item
-  within the hour before (`feed.MERGE_WINDOW`), the trashing read as the
-  missing half (`mails._untold_halves()`), in the lantern, mails,
-  digests and pushes. Restored by someone else, or after the hour,
-  they're told.
+- **Nothing nets out in the lantern, mails and pushes** (decided
+  2026-12-17 by the user, review of the notification code): a to-do
+  completed and reopened, a visibility switched and back, is told as
+  each change, two mails or lantern lines where the feed shows the net
+  change (`feed.md`, `timeline.cancelled()`). The netting of
+  completing and reopening (decided 2026-11-21, 2026-11-22 across a
+  mail's edge), of visibility switches (2026-12-14, verification rounds
+  31 and 32) and of trashing and restoring (2026-12-16, round 33) was
+  reversed 2026-12-17 by the user, review of the notification code.
+  Restoring from the trash tells nobody (`notify.SILENT`, above).
 - **Checked again when sending:** inactive people and people who can't
   see the item any more get nothing, and read ones are left out
   (`lantern.md`). Inactive people's notifications are deleted, and so

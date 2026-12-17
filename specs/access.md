@@ -729,14 +729,10 @@ on the hot path.
     (`ops.try_lock_project_of(job=…)`, also asking check-ins: the
     item's project without waiting, `locks.try_lock_projects_of()`, a
     move meanwhile followed without waiting; skipped when held, and an
-    error in Sentry after ten minutes of skipping the same project); and
-    the outbox's retries of mails with notifications, which may forget
-    removed mentions in their events (the projects of the notifications'
-    items before the row's lock, found 2026-12-04, the risks of
-    verification round 15, `mail-sending.md`; only while deciding what
-    becomes of the mail: it's sent after that commits, under the row's
-    lock alone, found 2026-12-04, verification round 16: requests there
-    waited up to the mailer's 10 seconds). The stale to-dos' warnings
+    error in Sentry after ten minutes of skipping the same project). The
+    outbox's retries take no project locks any more (they forgot
+    removed mentions, decided 2026-12-04; reversed 2026-12-17 by the
+    user, review of the notification code: a retry goes as built). The stale to-dos' warnings
     (daily) take each project's lock in turn, waiting, and choose its
     to-dos under it (round 10: chosen before `lock_everything()`, which
     held every project while it computed the recipients). An item moved

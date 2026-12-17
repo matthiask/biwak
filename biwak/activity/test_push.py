@@ -358,36 +358,25 @@ class WhatPushesTest(PushBase):
         self.assertIsNotNone(Notification.objects.get(user=self.bob).pushed_at)
 
     def test_not_what_was_before_subscribing(self):
-        self.mention(self.bob)
-        self.phone.created_at = self.later(1)
-        self.phone.save()
-        self.assertEqual(push.send_due(self.later()), 0)
+        """The person's first device marks what waits pushed (decided
+        2026-12-17 by the user, review of the notification code); a
+        further device gets what waits"""
+        from biwak.accounts.operations import add_device
 
-    def test_not_a_merged_mention_from_before_subscribing(self):
-        """A merged edit moves ``created_at``, not ``waiting_since`` (found
-        2026-11-29, verification: it was pushed)"""
-        start = timezone.now() + dt.timedelta(minutes=1)
-        with time_machine.travel(start, tick=False):
-            self.act(
-                lambda: ops.update_todo(
-                    self.todo,
-                    actor=self.ada,
-                    notes=f"Two poles, {mentions.syntax(self.bob)}?",
-                )
-            )
-        self.phone.created_at = start + dt.timedelta(minutes=1)
-        self.phone.save()
-        with time_machine.travel(start + dt.timedelta(minutes=2), tick=False):
-            self.act(
-                lambda: ops.update_todo(
-                    self.todo,
-                    actor=self.ada,
-                    notes=f"Three poles, {mentions.syntax(self.bob)}?",
-                )
-            )
-        # Merged: one notification
-        self.assertEqual(Notification.objects.filter(user=self.bob).count(), 1)
-        self.assertEqual(push.send_due(start + dt.timedelta(minutes=13)), 0)
+        self.phone.delete()
+        self.mention(self.bob)
+        data = {
+            "endpoint": "https://push.example.org/send/first",
+            "keys": {"p256dh": "BKeyOfTheDevice", "auth": "secret"},
+        }
+        add_device(self.bob, data)
+        self.assertIsNotNone(Notification.objects.get(user=self.bob).pushed_at)
+        self.assertEqual(push.send_due(self.later()), 0)
+        other = ops.create_todo(todolist=self.shared, title="Pack", creator=self.ada)
+        self.mention(self.bob, item=other)
+        add_device(self.bob, data | {"endpoint": "https://push.example.org/second"})
+        self.assertEqual(push.send_due(self.later()), 1)
+        self.assertEqual(len(self.pushed()), 2)
 
     def edit_notes(self, notes, at_minute):
         with time_machine.travel(
@@ -395,15 +384,19 @@ class WhatPushesTest(PushBase):
         ):
             self.act(lambda: ops.update_todo(self.todo, actor=self.ada, notes=notes))
 
-    def test_a_read_mention_merged_into_isnt_pushed(self):
-        """Read in the lantern, the mention is seen: a merged edit keeping
-        it pushes nothing (found 2026-11-29, verification round 6: reading
-        moved ``waiting_since``, the edit pushed the old mention)"""
-        self.edit_notes(f"Two poles, {mentions.syntax(self.bob)}?", 1)
-        with time_machine.travel(self.start + dt.timedelta(minutes=2), tick=False):
-            lantern.read(self.bob, item=self.todo)
-        self.edit_notes(f"Three poles, {mentions.syntax(self.bob)}?", 3)
-        self.assertEqual(push.send_due(self.start + dt.timedelta(minutes=14)), 0)
+    def test_a_pushed_mention_merged_into_isnt_pushed_again(self):
+        """At most one push per notification (decided 2026-12-17 by the
+        user, review of the notification code): an edit merged in later,
+        mentioning them, isn't pushed"""
+        # An edit session kept going: pushed after ``WAIT_AT_MOST``
+        for minute in [1, 9, 17, 25]:
+            self.edit_notes(f"{minute} poles, {mentions.syntax(self.bob)}?", minute)
+        self.assertEqual(push.send_due(self.start + dt.timedelta(minutes=32)), 1)
+        lantern.read(self.bob, item=self.todo)
+        self.edit_notes(f"Three poles, {mentions.syntax(self.bob)}?", 34)
+        notification = Notification.objects.get(user=self.bob)
+        self.assertIsNone(notification.read_at)
+        self.assertEqual(push.send_due(self.start + dt.timedelta(minutes=60)), 0)
 
     def test_a_mention_new_since_reading_is_pushed(self):
         """Removed and mentioned again after reading: new, pushed"""
@@ -457,67 +450,6 @@ class WhatPushesTest(PushBase):
         notification = Notification.objects.get(user=self.bob)
         self.assertIsNone(notification.sent_at)
         self.assertEqual(push.send_due(self.start + dt.timedelta(minutes=60)), 0)
-
-    def test_a_revived_mention_from_before_subscribing(self):
-        """Marked sent without a mail before the device subscribed, told
-        again by a merged edit: still from before (verification round 6)"""
-        self.edit_notes(f"Two poles, {mentions.syntax(self.bob)}?", 1)
-        Notification.objects.filter(user=self.bob).update(
-            sent_at=self.start + dt.timedelta(minutes=2), skipped=True
-        )
-        self.phone.created_at = self.start + dt.timedelta(minutes=3)
-        self.phone.save()
-        self.edit_notes(f"Three poles, {mentions.syntax(self.bob)}?", 4)
-        self.assertEqual(push.send_due(self.start + dt.timedelta(minutes=20)), 0)
-
-    def trash_and_restore(self, *, mailed):
-        """Mentioned in an edit session kept going, the to-do trashed
-        before the push went (after ``WAIT_AT_MOST``): claimed, nothing
-        delivered; restored, the session's next edit tells Bob again"""
-        for minute in [1, 9, 17, 25]:
-            self.edit_notes(f"{minute} poles, {mentions.syntax(self.bob)}?", minute)
-        with time_machine.travel(self.start + dt.timedelta(minutes=26), tick=False):
-            self.act(lambda: ops.trash(self.todo, actor=self.ada))
-        self.assertEqual(push.send_due(self.start + dt.timedelta(minutes=32)), 0)
-        self.assertEqual(self.pushed(), [])
-        if mailed:
-            self.send(self.start + dt.timedelta(minutes=32))
-        with time_machine.travel(self.start + dt.timedelta(minutes=33), tick=False):
-            self.act(lambda: ops.restore(self.todo, actor=self.ada))
-        self.edit_notes(f"Three poles, {mentions.syntax(self.bob)}?", 34)
-
-    def test_a_push_never_delivered_doesnt_count(self):
-        """Decided 2026-11-29 by the user (verification round 7): claimed
-        but never delivered isn't pushed: revived after a restore, it is"""
-        self.trash_and_restore(mailed=True)
-        self.assertEqual(push.send_due(self.start + dt.timedelta(minutes=60)), 1)
-
-    def test_a_push_never_delivered_restored_before_the_mail(self):
-        self.trash_and_restore(mailed=False)
-        self.assertEqual(push.send_due(self.start + dt.timedelta(minutes=60)), 1)
-        # Once
-        self.edit_notes(f"Four poles, {mentions.syntax(self.bob)}?", 61)
-        self.assertEqual(push.send_due(self.start + dt.timedelta(minutes=90)), 0)
-
-    def test_a_mention_after_marking_unread_gets_its_own_hours(self):
-        """Its 12 hours of trying start again, as for one marked sent
-        without a mail and told again (found 2026-11-29, verification)"""
-        self.act(lambda: ops.update_todo(self.todo, actor=self.ada, notes="Two poles"))
-        long_ago = timezone.now() - dt.timedelta(hours=13)
-        Notification.objects.filter(user=self.bob).update(
-            marked_unread_at=timezone.now(),
-            pushed_at=long_ago,
-            push_tried_at=long_ago,
-        )
-        with time_machine.travel(self.later(1), tick=False):
-            self.act(
-                lambda: ops.update_todo(
-                    self.todo,
-                    actor=self.ada,
-                    notes=f"Two poles, {mentions.syntax(self.bob)}?",
-                )
-            )
-        self.assertEqual(push.send_due(self.later(13)), 1)
 
     def test_nothing_without_keys(self):
         self.mention(self.bob)
@@ -587,14 +519,32 @@ class QuietTest(PushBase):
         """Judged when it would go, held by the working time: it goes at
         its start (decided 2026-11-28 by the user, verification round 2;
         it was marked pushed at once and never went)"""
-        self.quiet_mention("2026-11-20 18:30")
-        self.assertEqual(push.send_due(at("2026-11-20 18:45")), 0)
+        self.quiet_mention("2026-11-20 06:30")
+        self.assertEqual(push.send_due(at("2026-11-20 06:45")), 0)
         self.assertIsNone(Notification.objects.get(user=self.bob).pushed_at)
-        self.assertEqual(push.send_due(at("2026-11-21 10:00")), 0)
-        self.assertEqual(self.pushed(), [])
-        self.assertEqual(push.send_due(at("2026-11-23 08:00")), 1)
+        self.assertEqual(push.send_due(at("2026-11-20 08:00")), 1)
         self.assertEqual(len(self.pushed()), 1)
         # The lantern has it, unread
+        self.assertEqual(lantern.unread_count(self.bob), 1)
+
+    def test_held_overnight_goes_the_next_working_morning(self):
+        """Given up 12 hours after the later of its time and the next start
+        of the working time (decided 2026-12-17 by the user, review of the
+        notification code)"""
+        self.quiet_mention("2026-11-19 18:30")
+        self.assertEqual(push.send_due(at("2026-11-20 08:00")), 1)
+
+    def test_given_up_12_hours_after_the_working_times_start(self):
+        self.quiet_mention("2026-11-19 18:30")
+        self.webpush.side_effect = WebPushException(
+            "failed", response=Mock(status_code=500)
+        )
+        with self.assertLogs("biwak.activity.push", "WARNING"):
+            self.assertEqual(push.send_due(at("2026-11-20 08:00")), 0)
+        self.webpush.side_effect = None
+        self.webpush.reset_mock()
+        self.assertEqual(push.send_due(at("2026-11-20 20:00")), 0)
+        self.webpush.assert_not_called()
         self.assertEqual(lantern.unread_count(self.bob), 1)
 
     def test_a_mention_just_before_the_working_time(self):
@@ -603,17 +553,10 @@ class QuietTest(PushBase):
         self.assertEqual(push.send_due(at("2026-11-20 08:00")), 0)
         self.assertEqual(push.send_due(at("2026-11-20 08:05")), 1)
 
-    def test_a_mention_just_before_the_working_times_end(self):
-        self.quiet_mention("2026-11-20 17:55")
-        self.assertEqual(push.send_due(at("2026-11-20 18:00")), 0)
-        self.assertEqual(push.send_due(at("2026-11-20 18:05")), 0)
-        self.assertIsNone(Notification.objects.get(user=self.bob).pushed_at)
-        self.assertEqual(push.send_due(at("2026-11-23 08:00")), 1)
-
     def test_read_meanwhile_isnt_pushed(self):
-        self.quiet_mention("2026-11-20 18:30")
+        self.quiet_mention("2026-11-20 06:30")
         lantern.read(self.bob, item=self.todo)
-        self.assertEqual(push.send_due(at("2026-11-23 08:00")), 0)
+        self.assertEqual(push.send_due(at("2026-11-20 08:00")), 0)
 
     def test_in_working_time(self):
         self.bob.quiet_hours = True
@@ -631,28 +574,6 @@ class QuietTest(PushBase):
         self.assertEqual(push.send_due(self.later()), 0)
         self.assertEqual(self.pushed(), [])
         self.assertIsNotNone(Notification.objects.get(user=self.bob).pushed_at)
-
-    def test_dropped_while_away_isnt_pushed(self):
-        """Dropped while away, the notification wasn't pushed: a mention
-        removed meanwhile isn't mailed afterwards (found 2026-12-02,
-        verification round 13: it counted as pushed, so seen)"""
-        from biwak.accounts.models import User
-        from biwak.test_utils import person
-
-        dan = person("Dan")
-        self.project.memberships.create(user=dan)
-        subscribe_device(dan, created_at=self.start)
-        dan.away_until = timezone.localdate() + dt.timedelta(days=2)
-        dan.save()
-        self.mention(dan)
-        self.assertEqual(push.send_due(self.later()), 0)
-        comment = self.todo.comments.get()
-        self.act(
-            lambda: ops.edit_comment(comment, actor=self.ada, content="The poles?")
-        )
-        User.objects.filter(pk=dan.pk).update(away_until=None)
-        self.send(self.later(60))
-        self.assertFalse(Notification.objects.filter(user=dan))
 
     def test_dropped_while_away_isnt_pushed_later(self):
         """Back again, an edit merged into it doesn't push the mention
@@ -673,89 +594,6 @@ class QuietTest(PushBase):
             self.start + dt.timedelta(minutes=at_minute), tick=False
         ):
             self.act(lambda: ops.update_todo(self.todo, actor=self.ada, notes=notes))
-
-    def test_held_by_the_working_time_into_being_away(self):
-        """Judged when it would go: away by then, nothing later"""
-        self.quiet_mention("2026-11-20 18:30")
-        self.bob.away_until = dt.date(2026, 11, 23)
-        self.bob.save()
-        self.assertEqual(push.send_due(at("2026-11-23 08:00")), 0)
-        self.assertIsNotNone(Notification.objects.get(user=self.bob).pushed_at)
-        self.assertEqual(push.send_due(at("2026-11-24 08:00")), 0)
-        self.assertEqual(self.pushed(), [])
-
-    def test_held_and_failing_is_tried_again(self):
-        """The 12 hours of trying count from the working time's start, when
-        it became due, not from the mention (found 2026-11-28 building
-        round 2's decisions: held over the weekend, a first failure gave
-        up at once)"""
-        self.quiet_mention("2026-11-20 18:30")
-        self.webpush.side_effect = WebPushException(
-            "failed", response=Mock(status_code=500)
-        )
-        with self.assertLogs("biwak.activity.push", "WARNING"):
-            self.assertEqual(push.send_due(at("2026-11-23 08:00")), 0)
-        self.assertIsNone(Notification.objects.get(user=self.bob).pushed_at)
-        self.webpush.side_effect = None
-        self.assertEqual(push.send_due(at("2026-11-23 08:10")), 1)
-
-    def test_failing_is_given_up_after_the_ttl(self):
-        """The 12 hours count from the first start of the working time
-        after it became due, not from each working day's (found
-        2026-11-28, verification round 3: it was tried again every
-        working day); not pushed at all once they passed"""
-        self.quiet_mention("2026-11-20 10:00")
-        self.webpush.side_effect = WebPushException(
-            "failed", response=Mock(status_code=500)
-        )
-        with self.assertLogs("biwak.activity.push", "WARNING"):
-            self.assertEqual(push.send_due(at("2026-11-20 10:15")), 0)
-            self.assertEqual(push.send_due(at("2026-11-20 17:59")), 0)
-        self.webpush.reset_mock()
-        self.assertEqual(push.send_due(at("2026-11-24 09:00")), 0)
-        self.webpush.assert_not_called()
-
-    def test_held_due_counts_from_the_working_times_start(self):
-        """Due just after the working time's end: the 12 hours count from
-        the next start"""
-        self.quiet_mention("2026-11-20 17:55")
-        self.webpush.side_effect = WebPushException(
-            "failed", response=Mock(status_code=500)
-        )
-        with self.assertLogs("biwak.activity.push", "WARNING"):
-            self.assertEqual(push.send_due(at("2026-11-23 08:00")), 0)
-        self.webpush.side_effect = None
-        self.assertEqual(push.send_due(at("2026-11-23 17:00")), 1)
-
-    def test_quiet_hours_turned_off_meanwhile(self):
-        """The 12 hours count from the first try, not from when it became
-        due by the current settings (decided 2026-11-29 by the user,
-        verification round 4: turning quiet hours off dropped it untried)"""
-        self.quiet_mention("2026-11-20 18:30")
-        self.assertEqual(push.send_due(at("2026-11-21 10:00")), 0)
-        self.bob.quiet_hours = False
-        self.bob.save()
-        self.assertEqual(push.send_due(at("2026-11-21 10:01")), 1)
-
-    def test_working_days_added_meanwhile(self):
-        self.quiet_mention("2026-11-20 18:30")
-        self.assertEqual(push.send_due(at("2026-11-21 10:00")), 0)
-        self.bob.working_days = list(range(7))
-        self.bob.save()
-        self.assertEqual(push.send_due(at("2026-11-22 08:00")), 1)
-
-    def test_failing_just_before_the_working_times_end(self):
-        """One failure at 17:59 is tried again at the next start: the 12
-        hours of trying are the person's working time (decided 2026-11-29
-        building round 4's decisions)"""
-        self.quiet_mention("2026-11-20 17:40")
-        self.webpush.side_effect = WebPushException(
-            "failed", response=Mock(status_code=500)
-        )
-        with self.assertLogs("biwak.activity.push", "WARNING"):
-            self.assertEqual(push.send_due(at("2026-11-20 17:59")), 0)
-        self.webpush.side_effect = None
-        self.assertEqual(push.send_due(at("2026-11-23 08:00")), 1)
 
 
 class FailuresTest(PushBase):
@@ -819,9 +657,10 @@ class FailuresTest(PushBase):
                 self.assertEqual(push.send_due(self.later()), 0)
             self.assertEqual(len(logs.records), 1)
             self.assertEqual(push.pending().count(), 2)
+            # 12 hours after the notifications: given up
             with self.assertLogs("biwak.activity.push", "ERROR"):
                 self.assertEqual(push.send_due(self.later(13 * 60)), 0)
-            self.assertEqual(push.pending().count(), 0)
+            self.assertEqual(push.pending(self.later(13 * 60)).count(), 0)
         self.assertEqual(self.pushed(), [])
 
     def test_given_up_after_the_ttl(self):
@@ -830,8 +669,8 @@ class FailuresTest(PushBase):
         with self.assertLogs("biwak.activity.push", "ERROR"):
             self.assertEqual(push.send_due(self.later()), 0)
         self.assertIsNone(Notification.objects.get(user=self.bob).pushed_at)
-        # Not even tried once the 12 hours passed (decided 2026-11-28)
+        # Not even tried 12 hours after the notification (decided
+        # 2026-12-17 by the user, review of the notification code)
         self.webpush.reset_mock()
         self.assertEqual(push.send_due(self.later(13 * 60)), 0)
         self.webpush.assert_not_called()
-        self.assertIsNotNone(Notification.objects.get(user=self.bob).pushed_at)

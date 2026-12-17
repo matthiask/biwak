@@ -103,29 +103,11 @@ class OutgoingMail(models.Model):
     projects = ArrayField(
         models.IntegerField(), default=list, blank=True, verbose_name=_("projects")
     )
-    # What else an "added you" mail is built from, ``{"actor": pk or None,
-    # "message": the round's personal message}``: one held for the working
-    # time is built again naming only the projects its recipient is still
-    # in (decided 2026-12-03 by the user, verification round 14). None for
-    # other mails.
+    # Unused since 2026-12-17 (the review of the notification code: retries
+    # go as built), dropped in a later deploy
     added = models.JSONField(_("added by"), null=True, blank=True)
-    # What a check-in summary or stale to-dos mail tells about, so a retry
-    # checks it and builds it again (decided 2026-12-04 by the user,
-    # verification round 16): ``{"occurrences": [pks]}`` of a summary,
-    # ``{"todos": [item pks]}`` of the stale to-dos mail. None for other
-    # mails, and those made before it was stored.
     source = models.JSONField(_("built from"), null=True, blank=True)
-    # The language it was built in, of a mail to one person (``person``):
-    # a retry after they switched theirs is built again in the new one
-    # (decided 2026-12-05 by the user, verification round 18). Empty for
-    # rows made before it was stored.
     language = models.CharField(_("language"), max_length=10, blank=True)
-    # How long the mails it continues were tried before (held or rebuilt by
-    # the outbox): it's given up after 24 hours of trying in all
-    # (``sending.tried()``; found 2026-12-04, the risks of verification
-    # round 16: each new row restarted the 24 hours, never given up while
-    # the mailer was down). The time waiting for the recipient (quiet
-    # hours, away) doesn't count (decided 2026-12-04 by the user).
     tried_for = models.DurationField(_("tried for"), default=dt.timedelta)
     # Given up after 24 hours of trying, the admins not told yet: every
     # ``retry()`` tells them, at its start and its end, so a run killed or

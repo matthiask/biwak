@@ -501,14 +501,14 @@ Decisions (2026-11-20 unless dated):
   the visibility too (decided 2026-12-14 by the user, verification round
   31): a person's consecutive switches of an item are the last one, or
   nothing when it's back as it was (visible, internal and visible again;
-  `timeline.NET_TOGGLES`, the lantern and mails too). Trashing and
+  `timeline.NET_TOGGLES`). Trashing and
   restoring too (decided 2026-12-16 by the user, verification round 33:
   an Undo showed both, the timeline's `TOGGLES` combining them): trashed
-  and restored is nothing, trashed, restored and trashed again the last;
-  the lantern and mails only get the restoring (trashing tells nobody),
-  and leave it out when the same person trashed the item within the hour
-  before (`notifications.md`, decided 2026-12-16 by the user,
-  verification round 33). What a client
+  and restored is nothing, trashed, restored and trashed again the last.
+  The feed and the timeline only: the lantern, mails and pushes net
+  nothing, and neither trashing nor restoring tells anybody (decided
+  2026-12-17 by the user, review of the notification code,
+  `notifications.md`). What a client
   doesn't see still counts (found 2026-12-14, verification round 31: a
   to-do moved into an internal list and back showed the client "moved …
   to Shared", staff nothing): the same person's moves and switches out

@@ -106,46 +106,6 @@ class ForgettingTest(AddedTodosBase, TestCase):
         event.refresh_from_db()
         self.assertEqual(event.data["mentioned"], [self.bob.pk])
 
-    def test_the_retry_given_up_keeps_a_mention_made_again(self):
-        """The mentions removed from the to-dos while the mail waited, then
-        one mentioning them again, the mail given up: still mentioned, so
-        it's kept and told again (``forget_after_mail()``)"""
-        event = self.add(f"- Call {syntax(self.bob)}\n- Ask {syntax(self.bob)}\n")
-        later = timezone.now() + dt.timedelta(minutes=11)
-        with (
-            failing(),
-            self.assertLogs("biwak.outbox.sending", "WARNING"),
-            self.captureOnCommitCallbacks(execute=True),
-        ):
-            send_mails(now=later)
-        mail.outbox.clear()
-        call = self.todo(f"Call {syntax(self.bob)}")
-        ask = self.todo(f"Ask {syntax(self.bob)}")
-        with (
-            time_machine.travel(later + dt.timedelta(minutes=1), tick=False),
-            self.captureOnCommitCallbacks(execute=True),
-        ):
-            ops.update_todo(call, actor=self.ada, title="Call nobody")
-            ops.update_todo(ask, actor=self.ada, title="Ask nobody")
-        self.assertIsNotNone(
-            Notification.objects.get(event=event, user=self.bob).removed_mention_at
-        )
-        call.refresh_from_db()
-        with (
-            time_machine.travel(later + dt.timedelta(minutes=2), tick=False),
-            self.captureOnCommitCallbacks(execute=True),
-        ):
-            ops.update_todo(call, actor=self.ada, title=f"Call {syntax(self.bob)}")
-        with (
-            self.assertLogs("biwak.outbox.sending", "ERROR"),
-            self.captureOnCommitCallbacks(execute=True),
-        ):
-            outbox.retry(now=later + dt.timedelta(hours=25))
-        notification = Notification.objects.get(event=event, user=self.bob)
-        self.assertIsNone(notification.removed_mention_at)
-        event.refresh_from_db()
-        self.assertIn(self.bob.pk, event.data["mentioned"])
-
 
 @override_settings(BASE_URL="https://biwak.example.org")
 class MovedAwayTest(AddedTodosBase, TestCase):
@@ -506,82 +466,6 @@ class ListHiddenForNowTest(AddedTodosBase, TestCase):
                 user=self.cleo, event__action=Action.ADDED_TODOS
             ).exists()
         )
-
-
-@override_settings(BASE_URL="https://biwak.example.org")
-class RetryTest(AddedTodosBase, TestCase):
-    """A retry of an "added N to-dos" mail says what its reader sees now:
-    built again when an added to-do was trashed, moved, restored or had a
-    mention edited out since
-    (found 2026-12-08, verification round 21: a client mentioned in a
-    to-do moved into an internal list was still told, staff got the old
-    count)"""
-
-    def failed(self, text, *, before=None):
-        self.add(text)
-        if before is not None:
-            with self.captureOnCommitCallbacks(execute=True):
-                before()
-        self.later = timezone.now() + dt.timedelta(minutes=11)
-        with (
-            failing(),
-            self.assertLogs("biwak.outbox.sending", "WARNING"),
-            self.captureOnCommitCallbacks(execute=True),
-        ):
-            send_mails(now=self.later)
-        mail.outbox.clear()
-
-    def meanwhile(self):
-        """After the mail was built"""
-        return time_machine.travel(self.later + dt.timedelta(minutes=1), tick=False)
-
-    def retried(self):
-        at = self.later + dt.timedelta(hours=1)
-        with self.captureOnCommitCallbacks(execute=True):
-            outbox.retry(now=at)
-            send_mails(now=at + dt.timedelta(minutes=11))
-            outbox.retry(now=at + dt.timedelta(minutes=11))
-        return {m.to[0]: m.body for m in mail.outbox}
-
-    def test_moved_into_an_internal_list(self):
-        self.failed(f"- Call {syntax(self.cleo)}\n- Other\n")
-        call = self.todo(f"Call {syntax(self.cleo)}")
-        with self.meanwhile(), self.captureOnCommitCallbacks(execute=True):
-            ops.move_todos([call], todolist=self.internal, actor=self.ada)
-        self.assertNotIn(self.cleo.email, self.retried())
-
-    def test_trashed_staff_get_the_count_now(self):
-        subscribe(self.bob, self.list)
-        self.failed("- One\n- Two\n")
-        with self.meanwhile(), self.captureOnCommitCallbacks(execute=True):
-            ops.trash(self.todo("One"), actor=self.ada)
-        body = self.retried()[self.bob.email]
-        self.assertIn("Ada Example added 1 to-do.", body)
-
-    def test_a_mention_edited_out_of_a_to_do_moved_away(self):
-        """Counted where it was moved while it mentioned them; the mention
-        edited out since, it isn't (found 2026-12-09, verification round
-        23: the retry kept the old count)"""
-        subscribe(self.bob, self.list)
-        title = f"Call {syntax(self.bob)}"
-        self.failed(
-            f"- {title}\n- Other\n",
-            before=lambda: ops.move_todos(
-                [self.todo(title)], todolist=self.internal, actor=self.ada
-            ),
-        )
-        with self.meanwhile(), self.captureOnCommitCallbacks(execute=True):
-            ops.update_todo(self.todo(title), actor=self.ada, title="Call nobody")
-        self.retried()
-        (body,) = [m.body for m in mail.outbox if "added" in m.body]
-        self.assertIn("Ada Example added 1 to-do.", body)
-        self.assertNotIn("You were mentioned", body)
-
-    def test_unchanged_goes_as_it_is(self):
-        subscribe(self.bob, self.list)
-        self.failed("- One\n- Two\n")
-        body = self.retried()[self.bob.email]
-        self.assertIn("Ada Example added 2 to-dos.", body)
 
 
 @override_settings(BASE_URL="https://biwak.example.org")
@@ -1102,35 +986,6 @@ class MergedTest(AddedTodosBase, TestCase):
         self.assertEqual(list(self.mailed()), [self.bob.email])
         self.assertIsNotNone(Notification.objects.get(user=dan).read_at)
 
-    def test_a_failed_mail_waiting_for_its_retry_is_carried(self):
-        """As unmailed (decided 2026-12-09 by the user, verification round
-        22: the retry was dropped with the trashed source, nobody told)"""
-        dan = person("Dan")
-        self.project.memberships.create(user=dan)
-        subscribe(dan, self.list)
-        subscribe(self.bob, self.target)
-        self.add("- One\n- Two\n")
-        later = timezone.now() + dt.timedelta(minutes=11)
-        with (
-            failing(),
-            self.assertLogs("biwak.outbox.sending", "WARNING"),
-            self.captureOnCommitCallbacks(execute=True),
-        ):
-            send_mails(now=later)
-        mail.outbox.clear()
-        with time_machine.travel(later + dt.timedelta(minutes=1), tick=False):
-            self.merge()
-        at = later + dt.timedelta(hours=1)
-        with self.captureOnCommitCallbacks(execute=True):
-            outbox.retry(now=at)
-            send_mails(now=at + dt.timedelta(minutes=11))
-            outbox.retry(now=at + dt.timedelta(minutes=11))
-        mailed = sorted(m.to[0] for m in mail.outbox)
-        self.assertEqual(mailed, sorted([dan.email, self.bob.email]))
-        for m in mail.outbox:
-            self.assertIn("Ada Example added 2 to-dos.", m.body)
-            self.assertIn(f"/lists/{self.target.pk}/", m.body)
-
 
 @override_settings(BASE_URL="https://biwak.example.org")
 class LeftWithItsListTest(AddedTodosBase, TestCase):
@@ -1236,58 +1091,6 @@ class LeftWithItsListTest(AddedTodosBase, TestCase):
         self.assertFalse(push.wanted(notification))
         self.assertEqual(self.mailed(), [self.cleo.email])
         self.assertIn("Ada Example added 1 to-do.", mail.outbox[0].body)
-
-    def test_a_retry_isnt_sent(self):
-        later = timezone.now() + dt.timedelta(minutes=11)
-        with (
-            failing(),
-            self.assertLogs("biwak.outbox.sending", "WARNING"),
-            self.captureOnCommitCallbacks(execute=True),
-        ):
-            send_mails(now=later)
-        mail.outbox.clear()
-        with (
-            time_machine.travel(later + dt.timedelta(minutes=1), tick=False),
-            self.captureOnCommitCallbacks(execute=True),
-        ):
-            ops.set_visibility(self.other, visible=False, actor=self.ada)
-        at = later + dt.timedelta(hours=1)
-        with self.captureOnCommitCallbacks(execute=True):
-            outbox.retry(now=at)
-            send_mails(now=at + dt.timedelta(minutes=11))
-            outbox.retry(now=at + dt.timedelta(minutes=11))
-        self.assertEqual(mail.outbox, [])
-
-    def test_a_retry_counts_what_a_watcher_sees_now(self):
-        """Their list trashed since the mail was built: built again"""
-        subscribe(self.bob, self.list)
-        Event.objects.all().delete()
-        Notification.objects.all().delete()
-        self.add(f"- Ask {syntax(self.bob)}\n- More\n")
-        ask = self.todo(f"Ask {syntax(self.bob)}")
-        with self.captureOnCommitCallbacks(execute=True):
-            ops.move_todos([ask], todolist=self.other, actor=self.ada)
-        later = timezone.now() + dt.timedelta(minutes=11)
-        with (
-            failing(),
-            self.assertLogs("biwak.outbox.sending", "WARNING"),
-            self.captureOnCommitCallbacks(execute=True),
-        ):
-            send_mails(now=later)
-        mail.outbox.clear()
-        self.other.refresh_from_db()
-        with (
-            time_machine.travel(later + dt.timedelta(minutes=1), tick=False),
-            self.captureOnCommitCallbacks(execute=True),
-        ):
-            ops.trash(self.other, actor=self.ada)
-        at = later + dt.timedelta(hours=1)
-        with self.captureOnCommitCallbacks(execute=True):
-            outbox.retry(now=at)
-            send_mails(now=at + dt.timedelta(minutes=11))
-            outbox.retry(now=at + dt.timedelta(minutes=11))
-        bodies = {m.to[0]: m.body for m in mail.outbox}
-        self.assertIn("Ada Example added 1 to-do.", bodies[self.bob.email])
 
 
 @override_settings(BASE_URL="https://biwak.example.org")

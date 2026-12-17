@@ -31,7 +31,7 @@ built (2026-11-23); in the lantern only, not mailed (2026-12-03).
   reactions' unsent notifications were marked so, and the notification
   mails and digests waiting for a retry were given up and built again
   without them ("Not sent: reactions aren't mailed any more, the mail
-  is built again."), as a retry with a comment changed is
+  is built again."), as a retry with a comment changed was then
   (`mail-sending.md`); those with a mention removed meanwhile were left
   to their retry, and so were those migration 0032 left without their
   notifications (two mails to one person in one run): given up, what

@@ -32,9 +32,9 @@ own time zone per question goes (`checkins.md`, decided 2026-11-22).
   now" wait too.
 - **Not held:** sign-in codes, security mails, invitations, mail reply
   errors, check-in questions (they're asked at their own time, which
-  the person can set); a question mail's retry after a failed attempt
-  does wait, like other retries (decided 2026-12-04 by the user,
-  verification round 16, `mail-sending.md`). Bounce handling unchanged.
+  the person can set), nor any retry after a failed attempt (it goes as
+  built, `mail-sending.md`; holding retries, decided 2026-11-29 and
+  2026-12-04, was reversed 2026-12-17 by the user, review of the notification code). Bounce handling unchanged.
 - **Check-in summaries are held** (decided 2026-11-22) during quiet
   hours and while away, like other mails: `summarize_due()` keeps a
   `HeldSummary` per person whose mails wait, `send_held_summaries()`
@@ -61,11 +61,7 @@ own time zone per question goes (`checkins.md`, decided 2026-11-22).
 - Where it's decided: in the sending loop (`send_mails`): a
   notification whose recipient is in quiet time is left unsent and
   looked at again on later runs; nothing is dropped. A mail that failed
-  and is retried in quiet time waits the same way (`mail-sending.md`,
-  decided 2026-11-29 by the user, verification round 9), check-in and
-  stale to-dos mails too (decided 2026-12-04 by the user, verification
-  round 16). The waiting doesn't count towards the outbox's 24 hours of
-  trying: released, it's tried again (decided 2026-12-04 by the user).
+  is retried in quiet time too (above).
 
 ## Out of office
 
@@ -142,10 +138,8 @@ own time zone per question goes (`checkins.md`, decided 2026-11-22).
   switching back to a mail per change sends them, and whatever piled up
   meanwhile, as this one mail (decided 2026-11-28, `lantern.md`);
   switching from the daily digest to a mail per change sends what
-  waited for the digest as this one mail too (decided 2026-11-28), a
-  digest whose mail failed and waits for its retry too: its retry puts
-  them back held, since when they were due (decided 2026-12-07 by the
-  user, verification round 19: they went as a mail per item).
+  waited for the digest as this one mail too (decided 2026-11-28); a
+  digest whose mail failed and waits for its retry goes as built.
 - **Digests** with quiet hours: due whenever the person is in their
   working time (so at its start on working days), with the
   notifications before today's midnight and everything held; without
@@ -176,15 +170,10 @@ own time zone per question goes (`checkins.md`, decided 2026-11-22).
   for the person, if their mails wait at that moment, as of then
   (`mails.hold_before_release()`), so it goes at the next release after
   the change. Away ending by itself needs nothing: it ends at midnight,
-  and the next release is after that anyway. The mails the outbox holds
-  as rows (question, stale to-dos and "added you" mails, made for their
-  release) follow the same way (decided 2026-12-04 by the user,
-  verification round 17: held for the old return, a daily question was
-  dropped as not due then): "I'm back", setting the time away and
-  changing the quiet hours or the working time move them to the
-  release after the change, `quiet.next_release()`
-  (`outbox.sending.follow_release()`; at once when the mails don't wait
-  any more).
+  and the next release is after that anyway. An "added you" mail held
+  in the outbox for the working time stays at the release it was made
+  for (moving it after "I'm back" or a change of the working time,
+  decided 2026-12-04, was reversed 2026-12-17 by the user, review of the notification code).
 - **Working time:** `working_from` inclusive, `working_until`
   exclusive, both on the same day (no working time over midnight; quiet hours
   need a working day, turning them off keeps the days and hours);
