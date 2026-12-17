@@ -32,7 +32,7 @@ from biwak.files import references
 from biwak.files.models import REFERENCE, Attachment
 from biwak.inbound.tokens import reply_to
 from biwak.items import stale
-from biwak.items.models import Comment, Item, Kind, Status
+from biwak.items.models import Comment, Item, Kind
 from biwak.outbox import sending as outbox
 from biwak.outbox.models import Kind as MailKind
 
@@ -47,11 +47,6 @@ MERGE_AFTER = dt.timedelta(minutes=10)
 # latest this long after its oldest waiting change (decided 2026-11-28 by
 # the user, verification round 2: it waited without an upper bound)
 WAIT_AT_MOST = dt.timedelta(minutes=30)
-# A notification marked sent without a mail and still unread makes a merge
-# carry its adding (``items.operations._carry_additions()``) only this long
-# after the adding, at every merge (decided 2026-12-13 by the user,
-# verification round 29: it waited at any age)
-WAITING_FOR = dt.timedelta(days=7)
 # Files of a batch still going up (``more`` on the newest one's event):
 # its mail waits for them, but no longer than this after the newest
 # arrived (the rest failed, or the tab was closed)
@@ -373,47 +368,9 @@ def added_count(event, user):
     2026-12-08 by the user, verification round 21): the adding's own
     mentions only, of those it told (``data["mentioned"]``), not a later
     edit's (decided 2026-12-09 by the user, verification round 22); the
-    count of the adding for events from before (no ``added``). Carried by
-    a merge, only those that came with it count in the list
-    (``not_carried``: decided 2026-12-10 by the user, verification round
-    24)"""
+    count of the adding for events from before (no ``added``)"""
     add_added_counts([event], user)
     return event.added_counts[user.pk]
-
-
-def adding_left(event, user):
-    """Whether anything of the ``added_todos`` event is left for the
-    person (``notify.forget_emptied()``): what they see of it now
-    (``added_count()``), or, while its list is hidden from them for now
-    (trashed, made internal, they removed from its project), its to-dos
-    still in the list, which come back with it (decided 2026-12-10 by the
-    user, verification round 24: a to-do trashed or moved away meanwhile
-    deleted the adding for good, nothing being seen now). A to-do
-    mentioning them moved out of their sight counts as gone
-    (``forget_left()``)."""
-    if added_count(event, user):
-        return True
-    if (
-        "added" not in event.data
-        or Item.objects.visible_to(user).filter(pk=event.item_id).exists()
-    ):
-        return False
-    return left_in_list(event)
-
-
-def left_in_list(event):
-    """Whether a to-do the ``added_todos`` event added is still in its
-    list, not trashed, whoever sees it (those of it elsewhere since a merge,
-    ``not_carried``, don't count)"""
-    return (
-        Item.objects
-        .filter(
-            pk__in=set(event.data["added"]) - set(event.data.get("not_carried", ())),
-            parent=event.item_id,
-        )
-        .exclude(status=Status.TRASHED)
-        .exists()
-    )
 
 
 def adding_mentions(event, user):
@@ -468,13 +425,9 @@ def add_added_counts(events, user):
             else set()
         )
         event.added_mentions[user.pk] = bool(own)
-        elsewhere = set(event.data.get("not_carried", ()))
         event.added_counts[user.pk] = (
             sum(
-                pk in parents
-                and (
-                    (parents[pk] == event.item_id and pk not in elsewhere) or pk in own
-                )
+                pk in parents and (parents[pk] == event.item_id or pk in own)
                 for pk in event.data["added"]
             )
             if "added" in event.data
@@ -744,22 +697,11 @@ def _deliverable(notifications, user, *, others=()):
 
 
 def _adding_wanted(event, user):
-    """For an ``added_todos`` event: something of it left to tell the
-    person (``added_count()``), and, told as mentioned, mentioned still
-    (``adding_mentions()``) or told anyway, watching the list (found
-    2026-12-09, verification round 22: a client mentioned in a to-do whose
-    list left their sight was still told). True for other events."""
-    from biwak.activity.notify import told_anyway
-
-    if event.action != Action.ADDED_TODOS:
-        return True
-    if added_count(event, user) == 0:
-        return False
-    return (
-        user.pk not in event.data.get("mentioned", ())
-        or adding_mentions(event, user)
-        or told_anyway(event, user.pk, event.created_at)
-    )
+    """For an ``added_todos`` event: something of it the person sees when
+    the mail is built (``added_count()``; to-dos trashed, moved away or
+    hidden from them since aren't counted, nothing left is no mail). True
+    for other events."""
+    return event.action != Action.ADDED_TODOS or added_count(event, user) > 0
 
 
 def _unseen(notifications, user):

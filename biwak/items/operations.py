@@ -29,7 +29,6 @@ from biwak.accounts.models import Color, User, own_staff
 from biwak.activity import feed, mentions
 from biwak.activity.models import Action, Event, LevelOverride, Subscription
 from biwak.activity.notify import (
-    forget_left,
     notify_people,
     watchers,
     who_can_see,
@@ -2494,10 +2493,6 @@ def move_todos(
     # Moved in from another list (or project): the list's watchers follow
     # them like new to-dos (decided 2026-11-28)
     subscribe_watchers(todolist, [i for i in items if i.pk in moved_in])
-    # Added from text and moved away before the mail: the adding tells of
-    # their mentions only those who see them there (decided 2026-12-08 by
-    # the user, verification round 21: mentions follow the to-do)
-    forget_left([i for i in items if i.pk in moved_in], moved=True)
     # Into an internal list: who can't open them any more is unassigned
     # (decided 2026-11-29 by the user, verification round 5)
     unassign_hidden(list(moved_in), actor=actor)
@@ -2757,11 +2752,6 @@ def trash(item, *, actor, followers=True):
     if item.status == Status.TRASHED:
         return
     _trash(item, actor=actor, at=timezone.now())
-    if item.kind == Kind.TODO:
-        # Added from text and trashed before the mail: the adding no
-        # longer tells of its mentions (decided 2026-12-08 by the user,
-        # verification round 20)
-        forget_left([item])
     for follower in _followers(item) if followers else ():
         if follower.status != Status.TRASHED:
             _trash(follower, actor=actor, at=item.trashed_at)
@@ -4169,11 +4159,7 @@ def merge_list(source, *, into, actor, key=None):
         # The merge's, not activity for stale to-dos (decided 2026-12-02 by
         # the user, verification round 13)
         unassign_hidden(pks, actor=actor, incidental=True)
-    # Before the merge's subscriptions: those it makes are later than the
-    # carry (``_carry_additions()``'s ``carried_at``)
-    carried_at = timezone.now()
     _merge_subscribers(source, target)
-    _carry_additions(source, target, pks, at=carried_at)
     names = {
         "from_list": source.title,
         "from_list_id": source.pk,
@@ -4194,204 +4180,6 @@ def merge_list(source, *, into, actor, key=None):
     trash(source, actor=actor, followers=False)
     live.changed(target, action="reordered", actor=actor)
     return target
-
-
-def _carry_additions(source, target, merged, *, at):
-    """The source's to-dos added from text whose mail hasn't gone yet
-    (``added_todos`` events with a notification still waiting, or none
-    mailed and no older than a mail waits, ``MERGE_AFTER``) are the
-    target's adding: their event moves to the target, whose watchers are
-    told after the commit, those of the source told already once (decided
-    2026-12-08 by the user, verification round 21: to-dos were added
-    there; the trashed source's event told nobody). Also when others were
-    mailed already, who aren't told again (decided 2026-12-09 by the
-    user, verification round 23: those waiting for their digest, quiet
-    hours or a retry were never told).
-    Waiting: unsent, unread, not marked unread, of a person who gets mails
-    (found 2026-12-09, verification round 22: one read in the lantern, or
-    of a person without mails, was taken for waiting days later), or
-    marked sent without a mail and unread (decided 2026-12-11 by the
-    user, verification round 25) of someone who sees the list or the
-    target now, whatever the skip's reason (decided 2026-12-13 by the
-    user, verification round 28), of a person who gets mails, as their
-    unread (decided 2026-12-13 by the user, verification round 29: a skip
-    by unsubscribing of a person without mails waited), for
-    ``WAITING_FOR`` after the adding (decided 2026-12-13 by the user,
-    verification round 29: at any age). A mail
-    failed and waiting for its retry isn't mailed: the adding is carried,
-    the mail built again for the target (``outbox.sending.build_again()``;
-    decided 2026-12-09 by the user, verification round 22: the retry was
-    dropped with the trashed source, nobody was told).
-    It counts only the to-dos that came with the merge (``merged``, IDs):
-    those of the adding elsewhere then (``not_carried``) count only where
-    they mention the reader (``mails.added_count()``), one moved into the
-    target before told its watchers "moved in" already (decided 2026-12-10
-    by the user, verification round 24). ``at``: when the merge began,
-    before it subscribed the source's watchers to the target
-    (``carried_at``): watching the target since doesn't count as watching
-    it before the carry (decided 2026-12-11 by the user, verification
-    round 26)."""
-    from biwak.accounts.models import MailDelivery
-    from biwak.activity.mails import (
-        MAILABLE,
-        MERGE_AFTER,
-        SKIPPED_UNREAD,
-        WAITING_FOR,
-    )
-    from biwak.activity.models import Notification
-    from biwak.outbox.sending import build_again
-
-    now = timezone.now()
-    recent = now - MERGE_AFTER
-    gets_mails = Q(
-        ~Q(user__mail_delivery=MailDelivery.NONE), user__mail_undeliverable_at=None
-    )
-    # Skipped and unread (``Notification.skipped`` says no why: the list
-    # hidden or trashed for now, unsubscribing, a bounce): waiting for
-    # whoever sees the list now, or the target, where it comes back with
-    # the to-dos, not for one who left the project (decided 2026-12-13 by
-    # the user, verification round 28)
-    skipped = User.objects.filter(
-        is_active=True,
-        pk__in=Notification.objects.filter(
-            gets_mails,
-            **SKIPPED_UNREAD,
-            event__item=source,
-            event__action=Action.ADDED_TODOS,
-            event__created_at__gte=now - WAITING_FOR,
-        ).values("user"),
-    )
-    seeing = [
-        user.pk
-        for user in skipped
-        if Item.objects.visible_to(user).filter(pk__in=[source.pk, target.pk]).exists()
-    ]
-    # Locked: ``notify.forget_mentions()`` of a to-do of it in another
-    # project (whose lock this doesn't hold) changes its ``data`` too (the
-    # risks of verification round 24: written back as read before)
-    for event in (
-        Event.objects
-        .select_for_update(of=("self",))
-        .filter(item=source, action=Action.ADDED_TODOS)
-        .order_by("pk")
-    ):
-        notifications = Notification.objects.filter(event=event)
-        retrying = notifications.filter(
-            sent_at__isnull=False,
-            skipped=False,
-            mail__isnull=False,
-            mail__sent_at=None,
-            mail__next_attempt_at__isnull=False,
-        )
-        mailed = (
-            notifications
-            .filter(sent_at__isnull=False, skipped=False)
-            .exclude(pk__in=retrying.values("pk"))
-            .exists()
-        )
-        # Or marked sent without a mail and unread, which comes back unread
-        # with the to-dos (decided 2026-12-11 by the user, verification
-        # round 25: it stayed with the trashed source), of someone who
-        # sees the list or the target now (decided 2026-12-13 by the user,
-        # verification round 28: round 27's "hidden at the merge" lost one
-        # skipped while hidden and shown again before, and counted a
-        # client who left)
-        # Of a person who gets mails (round 22), a skipped one for
-        # ``WAITING_FOR`` after the adding (decided 2026-12-13 by the user,
-        # verification round 29)
-        waiting = notifications.filter(
-            Q(**MAILABLE)
-            | Q(
-                **SKIPPED_UNREAD,
-                user__in=seeing if event.created_at >= now - WAITING_FOR else [],
-            ),
-            gets_mails,
-            user__is_active=True,
-        )
-        # Emptied (``notify.forget_emptied()``): its notifications were
-        # forgotten, not "not mailed yet" (found 2026-12-11, verification
-        # round 25: restored, then merged, it told everyone)
-        if (
-            (mailed or event.created_at < recent or event.data.get("emptied"))
-            and not waiting.exists()
-            and not retrying.exists()
-        ):
-            continue
-        build_again(
-            list(retrying.values_list("pk", flat=True)),
-            "Not sent: its list was merged into another, the mail is built again.",
-        )
-        # The lists it was carried from: their watchers before the adding
-        # are told anyway (``notify.told_anyway()``)
-        event.data["carried_from"] = [*event.data.get("carried_from", ()), source.pk]
-        # When: watching the target before counts too (found 2026-12-11,
-        # verification round 25)
-        event.data["carried_at"] = at.isoformat()
-        if "added" in event.data:
-            event.data["not_carried"] = sorted(set(event.data["added"]) - set(merged))
-        Event.objects.filter(pk=event.pk).update(item=target, data=event.data)
-        transaction.on_commit(lambda pk=event.pk: _tell_carried(pk), robust=True)
-
-
-def _tell_carried(event_pk):
-    """The carried adding's event tells those it didn't tell yet: the
-    target's watchers, not again who has its notification (read in the
-    lantern, or waiting: found 2026-12-09, verification round 22, a
-    reader the merge made a watcher of the target got it unread and
-    mailed again). Nor those with nothing of it left (``mails.added_count()``,
-    as ``notify.forget_emptied()``): nothing left, nothing is told, also
-    after a restore (found 2026-12-10, verification round 24: an adding
-    emptied by trashing, then merged, told the target's watchers after a
-    restore). Emptied once (``emptied``, ``notify.forget_emptied()``), it
-    tells nobody new, the target's watchers neither: restored or moved
-    back, nobody is told again (decided 2026-12-11 by the user,
-    verification round 25); carried for those still waiting only.
-
-    After the merge's commit, under the event's lock, read then: what
-    changes who is told of it (its to-dos trashed or moved,
-    ``notify.forget_left()``, a mention edited out,
-    ``notify.forget_mentions()``) locks it too, so it waits and forgets
-    what was written, or came first and is read (found 2026-12-11,
-    verification round 26: read unlocked, a trashing emptying it meanwhile
-    left the target's watcher a notification, mailed after a restore). No
-    project's lock: nothing else is locked meanwhile, as the events' rows
-    come after the projects' and items' locks (specs/notifications.md).
-
-    A watcher counts as ``notify.told_anyway()`` says of one watching
-    since the adding: the target's before the carry, a list it was carried
-    from before the adding; a watcher the merge made, watching the source
-    only since the adding, isn't told (decided 2026-12-11 by the user,
-    verification round 26)."""
-    from biwak.activity.mails import added_count
-    from biwak.activity.models import Notification
-    from biwak.activity.notify import candidates, notify, told_anyway
-
-    with transaction.atomic():
-        event = (
-            Event.objects
-            .select_for_update(of=("self",))
-            .select_related("item")
-            .filter(pk=event_pk)
-            .first()
-        )
-        if event is None or event.item is None or event.data.get("emptied"):
-            return
-        told = set(
-            Notification.objects.filter(event=event).values_list("user", flat=True)
-        )
-        mentioned = set(event.data.get("mentioned", ()))
-        notify(
-            event_pk,
-            only={
-                user.pk
-                for user in candidates(event).exclude(pk__in=told)
-                if added_count(event, user)
-                and (
-                    user.pk in mentioned
-                    or told_anyway(event, user.pk, event.created_at)
-                )
-            },
-        )
 
 
 def _merge_subscribers(source, target):
