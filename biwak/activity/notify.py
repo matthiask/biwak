@@ -403,7 +403,12 @@ def notify(event_pk, *, only=None, even_trashed=False):
         # The event happened while the item was internal: clients never
         # hear of it, whatever the item's visibility is now (specs/access.md)
         seeing = seeing.filter(is_client=False)
-    people = candidates(event).filter(pk__in=seeing.values("pk"))
+    # Integrations are never told (decided 2026-12-17 by the user, issue #15)
+    people = (
+        candidates(event)
+        .filter(pk__in=seeing.values("pk"))
+        .exclude(is_integration=True)
+    )
     if only is not None:
         people = people.filter(pk__in=only)
     people = list(people)
@@ -1377,7 +1382,11 @@ def everybody(project, item=None, *, visible):
     (specs/notifications.md, "Subscriptions"). ``item`` is the new item
     or, before it exists, the container it goes into (``None`` at the
     top): it has no level of its own yet."""
-    people = list(people_who_see(project, visible).filter(memberships__project=project))
+    people = list(
+        people_who_see(project, visible)
+        .filter(memberships__project=project)
+        .exclude(is_integration=True)
+    )
     levels = effective_levels(people, item, project=project)
     return [user for user in people if levels[user.pk] == NotificationLevel.EVERYTHING]
 
@@ -1394,7 +1403,7 @@ def told_by_default(project, container=None, *, visible, actor=None):
     people = {user.pk: user for user in everybody(project, container, visible=visible)}
     if container is not None:
         for user in people_who_see(project, visible).filter(
-            subscriptions__item=container
+            subscriptions__item=container, is_integration=False
         ):
             people.setdefault(user.pk, user)
     if actor is not None:

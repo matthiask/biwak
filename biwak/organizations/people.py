@@ -23,6 +23,7 @@ from biwak.accounts.models import User, own_staff, shows_email
 from biwak.activity import feed
 from biwak.activity.feed import people_visible_to
 from biwak.forms import Form, next_url
+from biwak.integrations import operations as integration_ops
 from biwak.modals import form_response
 from biwak.organizations import activation, operations as org_ops
 from biwak.projects import operations as project_ops
@@ -41,6 +42,8 @@ class Group:
 
 
 def role(user):
+    if user.is_integration:
+        return _("integration")
     if user.is_client:
         return _("client")
     if user.is_admin:
@@ -64,7 +67,8 @@ def known_people(viewer):
     known = Q(pk__in=shared) | Q(pk=viewer.pk)
     if (
         viewer.is_authenticated
-        and viewer.is_external
+        # Integrations know people as externals do (specs/integrations.md)
+        and (viewer.is_external or viewer.is_integration)
         and Project.objects.accessible_to(viewer).filter(is_all_access=True).exists()
     ):
         known |= own_staff()
@@ -132,6 +136,19 @@ def decorate(user, viewer):
         and user.is_active
         and accounts_ops.can_set_away(viewer, user)
     )
+    if user.is_integration:
+        # Managed on its own page, by admins (specs/integrations.md): no
+        # invitation, name, away time or the people's questions here
+        user.show_invitation = user.manage_invitation = False
+        user.withdraw_invitation = user.resend_invitation = False
+        user.deactivate_invitation = False
+        user.can_activate = user.can_deactivate = user.can_rename = False
+        user.can_set_away = False
+        user.integration_url = (
+            reverse("integration", args=[user.pk])
+            if integration_ops.can_manage(viewer)
+            else None
+        )
     return user
 
 
@@ -173,9 +190,16 @@ def grouped(people, viewer):
     """``people`` by organization in the page's order (specs/organizations.md):
     the own organization, the others by name, then people without one; the
     order within a group is ``people``'s. Every filter of the People page
-    groups this way (decided 2026-11-28, GitHub issue #3)."""
+    groups this way (decided 2026-11-28, GitHub issue #3). Integrations
+    under their own heading at the end, for own staff only (decided
+    2026-12-17 by the user, issue #15)."""
     own, others, without = None, {}, Group(None, "none", _("Without an organization"))
+    tools = Group(None, "integration", _("Integrations"))
     for user in people:
+        if user.is_integration:
+            if knows_everybody(viewer):
+                tools.people.append(decorate(user, viewer))
+            continue
         decorate(user, viewer)
         org = user.organization
         if org is None:
@@ -187,7 +211,7 @@ def grouped(people, viewer):
         else:
             others.setdefault(org.pk, kind_group(org)).people.append(user)
     ordered = sorted(others.values(), key=lambda g: g.organization.name.lower())
-    return [g for g in [own, *ordered, without] if g is not None and g.people]
+    return [g for g in [own, *ordered, without, tools] if g is not None and g.people]
 
 
 def kind_group(org):
@@ -207,9 +231,14 @@ def project_groups(project, rows, *, can_add, viewer):
     (``group.addable``, for "Add people from …")."""
     own, clients, externals = None, {}, {}
     without = Group(None, "none", _("Without an organization"))
+    # Integrations at the end, for everybody who sees the members (decided
+    # 2026-12-17 by the user, issue #15)
+    tools = Group(None, "integration", _("Integrations"))
     for row in rows:
         org = row[0].user.organization
-        if org is None:
+        if row[0].user.is_integration:
+            tools.people.append(row)
+        elif org is None:
             without.people.append(row)
         elif org.is_own:
             if own is None:
@@ -237,6 +266,8 @@ def project_groups(project, rows, *, can_add, viewer):
             group.addable = addable.get(group.organization.pk, 0)
     if without.people:
         groups.append(without)
+    if tools.people:
+        groups.append(tools)
     return groups
 
 
@@ -285,6 +316,8 @@ def people(request):
                 else None
             ),
             "can_manage_teams": team_ops.can_manage(request.user),
+            # Admins (specs/integrations.md)
+            "can_manage_integrations": integration_ops.can_manage(request.user),
         },
     )
 

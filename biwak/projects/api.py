@@ -326,7 +326,8 @@ Notify = Literal["default", "tagged"]
 
 def member_out(project, user, actor):
     notify = None
-    if project_ops.can_change_notify_choice(actor, user):
+    # Integrations are never told (specs/integrations.md)
+    if not user.is_integration and project_ops.can_change_notify_choice(actor, user):
         notify = project_ops.notify_choice(user, project)
     return person_out(user) | {
         "email": user.email if shows_email(actor, user) else None,
@@ -372,7 +373,11 @@ def member_add(request, project_id: int, data: MemberIn):
     user = User.objects.active().filter(pk=data.person_id).first()
     if user is None:
         raise HttpError(404, _("Not found."))
-    project_ops.add_member(project, user, actor=request.user, notify=data.notify)
+    try:
+        project_ops.add_member(project, user, actor=request.user, notify=data.notify)
+    except PermissionError as exc:
+        # An integration added by somebody but an admin (specs/integrations.md)
+        raise HttpError(403, str(exc)) from exc
     return Status(201, member_out(project, user, request.user))
 
 

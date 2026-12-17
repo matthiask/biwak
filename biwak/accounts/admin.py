@@ -101,7 +101,10 @@ def _ends_sign_in(obj, form):
 
 @admin.register(User)
 class UserAdmin(admin.ReadWriteModelAdmin):
-    """Added and changed here; deactivated, never deleted (specs/activation.md)"""
+    """Added and changed here; deactivated, never deleted (specs/activation.md).
+    People only: integrations are shown read only, made and changed on the
+    integrations page (specs/integrations.md), whose operations keep their
+    rules; the add form makes people (``is_integration`` isn't in it)."""
 
     form = UserAdminForm
     list_display = [
@@ -112,7 +115,13 @@ class UserAdmin(admin.ReadWriteModelAdmin):
         "is_active",
         "mail_undeliverable_at",
     ]
-    list_filter = ["is_client", "is_active", "is_admin", UndeliverableFilter]
+    list_filter = [
+        "is_client",
+        "is_integration",
+        "is_active",
+        "is_admin",
+        UndeliverableFilter,
+    ]
     search_fields = ["email", "full_name", "short_name", "organization__name"]
     autocomplete_fields = ["organization"]
     fieldsets = [
@@ -126,6 +135,26 @@ class UserAdmin(admin.ReadWriteModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return False
+
+    def has_change_permission(self, request, obj=None):
+        if obj is not None and obj.is_integration:
+            return False
+        return super().has_change_permission(request, obj)
+
+    def get_fieldsets(self, request, obj=None):
+        if obj is not None and obj.is_integration:
+            return [(None, {"fields": ["full_name", "is_integration", "is_active"]})]
+        return super().get_fieldsets(request, obj)
+
+    def change_view(self, request, object_id, form_url="", extra_context=None):
+        obj = self.get_object(request, object_id)
+        if obj is not None and obj.is_integration:
+            self.message_user(
+                request,
+                _("Integrations are managed on the integrations page."),
+                messages.INFO,
+            )
+        return super().change_view(request, object_id, form_url, extra_context)
 
     def get_form(self, request, obj=None, **kwargs):
         form = super().get_form(request, obj, **kwargs)

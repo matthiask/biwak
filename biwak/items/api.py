@@ -15,7 +15,7 @@ from ninja.errors import HttpError
 from pydantic import StringConstraints
 
 from biwak import schedules
-from biwak.accounts.models import Color
+from biwak.accounts.models import Color, User
 from biwak.activity.mentions import (
     new_item,
     resolve as resolve_mentions,
@@ -707,6 +707,17 @@ def _assignees(request, item, ids, *, keep=False):
     people = ops.assignable_or_assigned if keep else ops.assignable_people
     people = list(people(item, request.user).filter(pk__in=ids))
     if len(people) != len(set(ids)):
+        # Integrations by name (decided 2026-12-17 by the user, issue #15):
+        # those the reader shares the project with, whose names they see
+        found = {person.pk for person in people}
+        for tool in User.objects.filter(
+            pk__in=set(ids) - found,
+            is_integration=True,
+            memberships__project=item.project_id,
+        ):
+            bad_request(
+                _("%(name)s is an integration: it can't be assigned.") % {"name": tool}
+            )
         bad_request(_("Only people who can see the to-do can be assigned."))
     return people
 

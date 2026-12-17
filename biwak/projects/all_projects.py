@@ -67,8 +67,12 @@ def all_projects(
     )
     projects = Project.objects.annotate(
         active_staff=_count(
+            # Not integrations (decided 2026-12-17 by the user, issue #15)
             Membership.objects.filter(
-                project=OuterRef("pk"), user__is_active=True, user__is_client=False
+                project=OuterRef("pk"),
+                user__is_active=True,
+                user__is_client=False,
+                user__is_integration=False,
             )
         ),
         open_todos=_count(open_todos),

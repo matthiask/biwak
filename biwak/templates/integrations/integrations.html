@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% load biwak i18n %}
+{% block title %}{% translate "Integrations" %} – Biwak{% endblock %}
+
+{% block content %}
+  <nav class="small mb-2 wb-breadcrumbs" aria-label="{% translate 'Breadcrumbs' %}">
+    <a href="{% url 'people' %}">{% translate "People" %}</a>
+  </nav>
+  <div class="wb-page-header">
+    <h1 class="wb-title">{% translate "Integrations" %}</h1>
+    <div class="d-flex gap-2">
+      <a
+        href="{% url 'integration_create' %}"
+        data-modal
+        class="btn btn-sm btn-primary"
+      >{% translate "New integration" %}</a>
+    </div>
+  </div>
+  {% for integration in integrations %}
+    <div data-kb-row>{% include "integrations/_integration.html" with linked=True %}</div>
+  {% empty %}
+    <p class="text-body-secondary">
+      {% blocktranslate trimmed %}
+        No integrations yet. An integration is the account of a tool working with Biwak unattended, like a server task
+        creating to-dos every day: what it does shows under its name, and its API tokens never expire.
+      {% endblocktranslate %}
+    </p>
+  {% endfor %}
+  <p class="small"><a href="{% url 'help' 'cli' %}#integrations">{% translate "More in the help" %}</a></p>
+{% endblock content %}

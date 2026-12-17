@@ -1,0 +1,18 @@
+{% load i18n %}
+<!DOCTYPE html>
+<html lang="{{ LANGUAGE_CODE|default:'en' }}">
+  <head>
+    <meta charset="utf-8">
+    <title>Biwak</title>
+  </head>
+  <body style="font-family: system-ui, sans-serif; font-size: 15px; line-height: 1.5; color: #222">
+    {% comment %}Integrations' tokens unused for 30 days (integrations.operations.tell_unused(), specs/integrations.md): each with a link to its integration's page.{% endcomment %}
+    {% for token in tokens %}
+      <p>
+        {{ token.line }}
+        {% translate "If its task stopped, it may need looking after; if it isn't needed any more, revoke it:" %}
+        <a href="{{ token.url }}">{{ token.url }}</a>
+      </p>
+    {% endfor %}
+  </body>
+</html>

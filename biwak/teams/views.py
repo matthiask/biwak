@@ -71,9 +71,12 @@ class TeamForm(Form):
             )
         super().__init__(*args, **kwargs)
         # Anyone, active or not (own staff know everybody)
-        self.fields["members"].queryset = User.objects.select_related(
-            "organization"
-        ).order_by("-is_active", Lower("full_name"), "email")
+        self.fields["members"].queryset = (
+            User.objects
+            .filter(is_integration=False)
+            .select_related("organization")
+            .order_by("-is_active", Lower("full_name"), "email")
+        )
 
     def clean_name(self):
         return team_ops.clean_name(self.cleaned_data["name"], instance=self.instance)

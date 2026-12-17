@@ -1,0 +1,22 @@
+{% extends modal|yesno:"modal.html,base.html" %}
+{% load i18n %}
+{% comment %}
+  A new integration token's secret, shown once (as accounts/api_tokens.html
+  does), in the dialog or as a page
+{% endcomment %}
+{% block title %}{% translate "New token" %} – Biwak{% endblock %}
+
+{% block content %}
+  <div>
+    <h1 class="wb-form-title" {% if modal %}id="modal-title"{% endif %}>
+      {% blocktranslate with title=token name=integration %}{{ title }} for {{ name }}{% endblocktranslate %}
+    </h1>
+    <div class="alert alert-success">
+      <p class="mb-2">{% translate "The new token. Copy it now, it won't be shown again:" %}</p>
+      <code class="user-select-all" data-secret>{{ secret }}</code>
+    </div>
+    <div class="wb-form-actions">
+      <a href="{% url 'integration' integration.pk %}" class="btn btn-primary">{% translate "Done" %}</a>
+    </div>
+  </div>
+{% endblock content %}

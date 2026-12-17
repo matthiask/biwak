@@ -229,8 +229,12 @@ def all_counts(text):
 def mentionable_people(item):
     """Active people who can see the item (``notify.people_who_see()``):
     members of the project, all staff in all-access projects, clients only
-    if they're members and the item is visible to clients"""
-    return people_who_see(item.project, item.is_client_visible)
+    if they're members and the item is visible to clients; never
+    integrations, which nobody mentions or subscribes (decided 2026-12-17
+    by the user, issue #15)"""
+    return people_who_see(item.project, item.is_client_visible).exclude(
+        is_integration=True
+    )
 
 
 def visible_people(item, ids):
@@ -347,6 +351,8 @@ def candidates_for(project, visible, query, *, for_user):
     elif knows_people_of(for_user, project):
         # Externals: the project's people, nobody from outside it
         people = User.objects.active().filter(project.people_q())
+    # Integrations aren't mentioned (decided 2026-12-17 by the user, issue #15)
+    people = people.exclude(is_integration=True)
     for word in query.split():
         people = people.filter(_matching(word, for_user))
     people = list(

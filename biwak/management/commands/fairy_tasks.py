@@ -9,6 +9,7 @@ from biwak.files.operations import mark_unused_docs, save_pending
 from biwak.files.previews import retry as retry_previews
 from biwak.forwarding.operations import delete_old as delete_forwarded
 from biwak.inbound.tokens import prune as prune_replies
+from biwak.integrations.operations import tell_unused
 from biwak.items import stale
 from biwak.items.editing import prune as prune_editing
 from biwak.items.operations import delete_drafts, delete_unused, purge_trash
@@ -23,7 +24,8 @@ logger = logging.getLogger(__name__)
 class Command(BaseCommand):
     help = (
         "Daily tasks: deleting what has been in the trash for 30 days,"
-        " pruning expired API tokens, deleting expired public links, deleting forwarded mails nobody filed after 30 days, deleting received mails and reply tokens after 90 days, deleting sent mails' records after 30 days, deleting attachments whose text was"
+        " pruning expired API tokens, mailing the admins about integrations'"
+        " tokens unused for 30 days, deleting expired public links, deleting forwarded mails nobody filed after 30 days, deleting received mails and reply tokens after 90 days, deleting sent mails' records after 30 days, deleting attachments whose text was"
         " never saved after a day and those no text of their item has used"
         " for a day (marking those of docs nobody edited since their last"
         " version), warning about stale to-dos and marking"
@@ -38,6 +40,8 @@ class Command(BaseCommand):
         tasks = {
             "purge_trash": purge_trash,
             "prune_api_tokens": prune_api_tokens,
+            # Integrations' tokens unused for 30 days (specs/integrations.md)
+            "tell_unused": tell_unused,
             "save_pending": save_pending,
             # After saving: typing left over (offline, a lost connection)
             # links its files, and a draft with text saved is a doc

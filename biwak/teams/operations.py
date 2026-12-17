@@ -73,13 +73,22 @@ def _people(members):
     ``ValidationError`` on ``members`` for unknown IDs and accounts
     deleted meanwhile"""
     ids = {getattr(member, "pk", member) for member in members}
-    found = set(
+    rows = list(
         User.objects
         .select_for_update(no_key=True)
         .filter(pk__in=ids)
         .order_by("pk")
-        .values_list("pk", flat=True)
+        .values_list("pk", "is_integration", "full_name")
     )
+    if integrations := [name for _pk, is_integration, name in rows if is_integration]:
+        # Not in teams (decided 2026-12-17 by the user, issue #15)
+        raise ValidationError({
+            "members": [
+                _("%(name)s is an integration: it can't be in a team.") % {"name": name}
+                for name in integrations
+            ]
+        })
+    found = {pk for pk, _is_integration, _name in rows}
     if missing := ids - found:
         users = {m.pk: m for m in members if isinstance(m, User)}
         errors = [deleted_meanwhile(users[pk]) for pk in sorted(missing & set(users))]

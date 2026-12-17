@@ -1,0 +1,4 @@
+{% load i18n %}{% autoescape off %}{% for token in tokens %}{{ token.line }}
+{% translate "If its task stopped, it may need looking after; if it isn't needed any more, revoke it:" %} {{ token.url }}
+
+{% endfor %}{% endautoescape %}

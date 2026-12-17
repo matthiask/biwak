@@ -38,6 +38,10 @@
             <div class="wb-member">
               {% person_page m.user size="md" name=name %}
               {% if m.user.is_client %}<span class="badge wb-client-badge">{% translate "Client" %}</span>{% endif %}
+              {% if m.user.is_integration %}<span
+                  class="small text-body-secondary"
+                  data-role
+                >{% translate "integration" %}</span>{% endif %}
               {% if m.user.show_email %}<div class="small text-body-secondary">
                   {{ m.user.email }}
                 </div>{% endif %}

@@ -1,10 +1,10 @@
 {% comment %}
   A person's role next to their name: clients' badge; staff nothing, it's
-  the normal case; admins and externals as plain text (decided 2026-12-13
+  the normal case; admins, externals and integrations as plain text (decided 2026-12-13
   by the user, UI review)
 {% endcomment %}
 {% if person.is_client %}
   <span class="badge wb-client-badge">{{ person.role }}</span>
-{% elif person.is_admin or person.is_external %}
+{% elif person.is_admin or person.is_external or person.is_integration %}
   <span class="small text-body-secondary" data-role>{{ person.role }}</span>
 {% endif %}

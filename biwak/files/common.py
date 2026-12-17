@@ -89,8 +89,9 @@ class NotifyForm(Form):
             # No clients, no switch (decided 2026-11-23, specs/access.md)
             del self.fields["visible"]
         field = self.fields["also"]
+        # Never integrations (decided 2026-12-17 by the user, issue #15)
         seeing = people_who_see(project, visible=True).filter(
-            memberships__project=project
+            memberships__project=project, is_integration=False
         )
         if folder is None and "visible" in self.fields and not user.is_client:
             # At the top staff choose (decided 2026-11-22): the line and

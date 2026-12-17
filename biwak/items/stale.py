@@ -402,13 +402,15 @@ def _recipients(item):
 
 
 def _warnable(people, item):
-    """``people`` who are active staff and see the to-do, by ID"""
+    """``people`` who are active staff and see the to-do, by ID; not
+    integrations (decided 2026-12-17 by the user, issue #15)"""
     return sorted(
         (
             user
             for user in people
             if user.is_active
             and not user.is_client
+            and not user.is_integration
             and Item.objects.visible_to(user).filter(pk=item.pk).exists()
         ),
         key=lambda user: user.pk,

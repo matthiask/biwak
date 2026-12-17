@@ -87,7 +87,8 @@ class QuestionForm(RuleFormMixin, Form):
         # by ``clean()`` and ``operations.set_people()``; clients offer
         # members (specs/access.md). Those already asked stay, also when
         # they were deactivated or left (decided 2026-11-28)
-        people = people_who_see(project, visible=True)
+        # Never integrations (decided 2026-12-17 by the user, issue #15)
+        people = people_who_see(project, visible=True).exclude(is_integration=True)
         asked = item.question.people.all() if item else User.objects.none()
         if not knows_people_of(actor, project):
             people = people.filter(memberships__project=project)
