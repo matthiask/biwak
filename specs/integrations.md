@@ -414,6 +414,12 @@ all confirmed by the user (decided 2026-12-17 by the user, issue #15).
    its own token too, and "Edit the name…". Found 2026-12-17 in
    verification round 34: its own token renamed it, to a person's name
    too (the check was skipped for oneself).
+3. **Never away** (decided 1 of the same day): `can_set_away()` is false
+   for an integration, and `set_away()` and `end_away()` refuse it with
+   the same text: `PUT|DELETE people/<id>/away/` (`biwak away
+   --person`), its own token too, as `me/away/` refused it already; "Set
+   away…" is a 404 for it. Found 2026-12-17 in verification round 34:
+   its own token and admins set it away.
 
 ## Done when
 

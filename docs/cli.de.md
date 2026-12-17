@@ -48,7 +48,8 @@ Benachrichtigungen. Admins erstellen Integrationen unter Personen,
 - **Deaktivieren** auf ihrer Seite oder mit `biwak integrations
   deactivate` widerruft ihre Tokens; wieder aktiviert, braucht sie
   einen neuen. Verwaltet wird sie nur dort, auch ihr Name: `biwak
-  people activate`, `deactivate` und `rename` lehnen sie ab.
+  people activate`, `deactivate` und `rename` lehnen sie ab. Abwesend
+  ist sie nie.
 
 ## Die CLI installieren
 

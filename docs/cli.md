@@ -43,7 +43,7 @@ and the notifications. Admins make integrations under People,
 - **Deactivating it** on its page or with `biwak integrations
   deactivate` revokes its tokens; activated again, it needs a new one.
   It's managed only there, its name too: `biwak people activate`,
-  `deactivate` and `rename` refuse it.
+  `deactivate` and `rename` refuse it. It's never away.
 
 ## Installing the CLI
 

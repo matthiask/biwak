@@ -2,6 +2,8 @@
 user, verification round 34): the person paths (activating, deactivating,
 names, away; pages and API) refuse them, its own token too"""
 
+import datetime as dt
+
 from django.test import TestCase
 from django.utils import timezone
 
@@ -141,3 +143,28 @@ class NameTest(Base):
         self.assertEqual(response.status_code, 302)
         self.tool.refresh_from_db()
         self.assertEqual(self.tool.full_name, "Outreach")
+
+
+class AwayTest(Base):
+    def test_api(self):
+        until = (timezone.localdate() + dt.timedelta(days=3)).isoformat()
+        for headers in (self.tool_headers, self.admin_headers):
+            for method, data in (("put", {"until": until}), ("delete", None)):
+                with self.subTest(method, headers=headers):
+                    response = self.send(
+                        method, f"people/{self.tool.pk}/away/", data, headers=headers
+                    )
+                    self.assertEqual(response.status_code, 403)
+                    self.assertEqual(response.json()["detail"], REFUSAL)
+        self.tool.refresh_from_db()
+        self.assertIsNone(self.tool.away_until)
+
+    def test_page(self):
+        self.client.force_login(self.root)
+        until = timezone.localdate() + dt.timedelta(days=3)
+        response = self.client.post(
+            f"/people/{self.tool.pk}/away/", {"away_until": until.isoformat()}
+        )
+        self.assertEqual(response.status_code, 404)
+        self.tool.refresh_from_db()
+        self.assertIsNone(self.tool.away_until)
