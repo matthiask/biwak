@@ -698,10 +698,9 @@ class AboutAnItemTest(MailsBase):
             outbox.retry(now=later + dt.timedelta(minutes=2)), {"dropped": 1}
         )
 
-    def test_a_mail_of_several_items_given_up_when_one_is_trashed(self):
-        """Its notifications' items: not built again without it, given up
-        quietly, the lantern keeps the rest (decided 2026-12-17 by the
-        user, review of the notification code)"""
+    def test_a_digest_goes_as_built_when_one_of_its_items_is_trashed(self):
+        """Visible when it was built: not checked again (decided 2026-12-17
+        by the user, review of the notification code)"""
         other = ops.create_todo(
             todolist=self.shared, title="Pack the stove", creator=self.ada
         )
@@ -716,13 +715,10 @@ class AboutAnItemTest(MailsBase):
         with failing(), self.assertLogs("biwak.outbox.sending", "WARNING"):
             self.assertEqual(self.send(later), 1)
         self.act(lambda: ops.trash(other, actor=self.ada))
-        self.assertEqual(
-            outbox.retry(now=later + dt.timedelta(minutes=2)), {"dropped": 1}
-        )
-        self.assertEqual(
-            OutgoingMail.objects.get().last_error,
-            "Not sent: the recipient can't see some of it any more. OSError: down",
-        )
+        mail.outbox.clear()
+        self.assertEqual(outbox.retry(now=later + dt.timedelta(minutes=2)), {"sent": 1})
+        (message,) = mail.outbox
+        self.assertIn("Pack the stove", message.body)
 
     def test_sent_as_built(self):
         """A comment edited since: the retry goes with the text it was

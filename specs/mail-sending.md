@@ -76,11 +76,12 @@ coming in are `notifications.md`.
     was marked undeliverable."), or every recipient switched to "No
     mails" ("Not sent: the recipient switched to no mails.");
   - the item it's about (`OutgoingMail.item`: a notification mail of one
-    item, check-in mails) or one of the items its notifications are
-    about (`Notification.mail`: digests, mails after quiet hours) not
-    visible to them any more, trashed or deleted too ("Not sent: the
-    recipient can't see it any more." / "… some of it any more."); the
-    lantern keeps the notifications;
+    item, check-in mails) not visible to them any more, trashed or
+    deleted too ("Not sent: the recipient can't see it any more."); the
+    lantern keeps the notifications. A mail about several items (a
+    digest, the mail after quiet hours) goes as built: it was visible
+    when built (decided 2026-12-17 by the user, review of the
+    notification code);
   - the stale to-dos mail to somebody made a client since ("Not sent:
     the recipient isn't staff any more.");
   - an "added you" mail held for the working time whose recipient is in
@@ -90,8 +91,8 @@ coming in are `notifications.md`.
   mail to one person), not whoever has its address, and the retry goes
   to their address now (decided 2026-12-04). Addresses that aren't a
   person's never stop a mail. Rough edges, accepted: a retry may quote a
-  text edited since, name a to-do moved or trashed since (when its item
-  is still visible), go during quiet hours or while away, or in the
+  text edited since, name a to-do moved or trashed since (in a digest,
+  or when its item is still visible), go during quiet hours or while away, or in the
   language the person had when it was built; an "added you" mail names
   every project it was built with and isn't replaced when the person is
   added again. Withdrawing an invitation whose account is deleted gives

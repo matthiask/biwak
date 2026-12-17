@@ -331,8 +331,7 @@ class Notification(models.Model):
     # after it (decided 2026-11-28, specs/notifications.md)
     waiting_since = models.DateTimeField(_("waiting since"), default=timezone.now)
     sent_at = models.DateTimeField(_("sent at"), null=True, blank=True)
-    # The mail telling about it (``mails._prepare()``), whose retry checks
-    # the person still sees its item (``outbox.sending._sees_notified()``)
+    # The mail telling about it (``mails._prepare()``)
     mail = models.ForeignKey(
         "outbox.OutgoingMail",
         on_delete=models.SET_NULL,

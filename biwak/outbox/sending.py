@@ -146,9 +146,9 @@ def _undeliverable(row):
     """Why the row isn't to be tried again, or "": every recipient is a
     person deactivated since, or one whose address was marked undeliverable
     or who switched to "No mails" (for the kinds that stops; decided
-    2026-11-28), or who can't see an item it's about any more (decided
-    2026-11-29 by the user, verification round 4; the items of its
-    notifications too, decided 2026-12-17) or who isn't in any of the
+    2026-11-28), or who can't see the item it's about any more (decided
+    2026-11-29 by the user, verification round 4; a mail about several
+    items, a digest, goes as built, decided 2026-12-17) or who isn't in any of the
     projects it tells about (an "added you" mail held for their working
     time, decided 2026-12-03 by the user, verification round 14); its
     person deleted. Addresses which aren't a person's don't stop anything.
@@ -184,8 +184,6 @@ def _undeliverable(row):
         return "Not sent: the recipient isn't staff any more."
     if row.item_id and not _seeing(row.item_id, pks):
         return "Not sent: the recipient can't see it any more."
-    if person is not None and not _sees_notified(row, person):
-        return "Not sent: the recipient can't see some of it any more."
     if row.projects and not _in_projects(row.projects, pks):
         return "Not sent: the recipient isn't in the project any more."
     return ""
@@ -218,27 +216,6 @@ def _in_projects(projects, people):
     from biwak.projects.models import Membership
 
     return Membership.objects.filter(project__in=projects, user__in=people).exists()
-
-
-def _sees_notified(row, person):
-    """Whether the person still sees every item the row's notifications
-    are about (``Notification.mail``: a notification mail or digest); a
-    retry naming one they can't see any more is given up, the lantern
-    keeps the rest (decided 2026-12-17 by the user, review of the
-    notification code: no rebuilding)"""
-    from biwak.activity.models import Notification
-    from biwak.items.models import Item
-
-    items = set(
-        Notification.objects.filter(mail=row, user=person).values_list(
-            "event__item", flat=True
-        )
-    )
-    items.discard(None)
-    if not items:
-        return True
-    seen = Item.objects.visible_to(person).filter(pk__in=items).count()
-    return seen == len(items)
 
 
 def _wait(row):
