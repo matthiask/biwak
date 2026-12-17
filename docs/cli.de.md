@@ -17,6 +17,37 @@ dem du es erstellt hast, wo deine Organisation Single Sign-on verlangt
 ([Anmelden](sign-in.de.md)); es funktioniert bis zum Ende dieses Tages.
 „Widerrufen“ beendet es jederzeit.
 
+## Integrationen
+
+Eine Integration ist das Konto eines Werkzeugs, das ohne Aufsicht mit
+Biwak arbeitet, etwa ein Serverjob, der jeden Tag To-dos erstellt und
+prüft, ob sie erledigt wurden. Sie hat einen Namen und ein Bild (ohne
+eines einen Stecker), kann sich nicht anmelden, und was sie tut,
+erscheint unter ihrem Namen, in der Aktivität und in den
+Benachrichtigungen. Admins erstellen Integrationen unter Personen,
+„Integrationen“, oder mit `biwak integrations create`.
+
+- **Ihre Tokens** werden auf ihrer Seite erstellt („Neues Token…“, oder
+  `biwak integration-tokens create INTEGRATION TITEL --access
+  read|write`), nur lesen oder lesen und schreiben; das Secret wird
+  einmal gezeigt. Sie laufen nie ab, und Single Sign-on begrenzt sie
+  nicht.
+- **Wurde ein Token 30 Tage nicht verwendet**, bekommen die Admins eine
+  Mail mit einem Link zur Seite seiner Integration, einmal, und wieder
+  erst, nachdem er verwendet wurde und wieder stillsteht. Widerrufe
+  einen Token dort („Widerrufen…“) oder mit `biwak integration-tokens
+  delete TOKEN`, wenn er nicht mehr gebraucht wird.
+- **Ihre Projekte:** Admins fügen sie auf der Personenseite eines
+  Projekts oder mit `biwak members add` hinzu. Dort sieht und tut sie,
+  was Mitarbeitende tun, auch Internes; ausserhalb davon nichts. Wer
+  die Personen eines Projekts verwaltet, kann sie entfernen.
+- **Niemand gibt ihr Arbeit:** Sie wird nicht zugewiesen, nicht
+  erwähnt, von Check-ins nicht gefragt und ist in keinem Team, und sie
+  bekommt keine Benachrichtigungen. Sie zählt nicht als jemand, der sich
+  um ein Projekt kümmert.
+- **Deaktivieren** widerruft ihre Tokens; wieder aktiviert, braucht sie
+  einen neuen.
+
 ## Die CLI installieren
 
 Mit [uv](https://docs.astral.sh/uv/):
@@ -96,6 +127,8 @@ biwak people deactivate 14
 biwak projects --all --inactive-todos
 biwak people reset-sign-in 12
 biwak teams show 3
+biwak integrations create "Newsletter outreach"
+biwak integration-tokens create 21 "Workbench production" --access write
 biwak feed --team 3
 biwak todos --team 3
 biwak settings --language de

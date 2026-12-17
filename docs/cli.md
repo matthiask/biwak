@@ -16,6 +16,33 @@ created it where your organization requires single sign-on ([Signing
 in](sign-in.md)); it works until the end of that day.
 "Revoke" ends it at any time.
 
+## Integrations
+
+An integration is the account of a tool working with Biwak unattended,
+like a server task creating to-dos every day and checking whether they
+were completed. It has a name and an image (a plug without one), it
+can't sign in, and what it does shows under its name, in the activity
+and the notifications. Admins make integrations under People,
+"Integrations", or with `biwak integrations create`.
+
+- **Its tokens** are made on its page ("New token…", or `biwak
+  integration-tokens create INTEGRATION TITLE --access read|write`),
+  read only or read and write; the secret is shown once. They never
+  expire and single sign-on doesn't limit them.
+- **When a token wasn't used for 30 days**, the admins get a mail with
+  a link to its integration's page, once, and again only after it was
+  used and stopped again. Revoke a token there ("Revoke…") or with
+  `biwak integration-tokens delete TOKEN` when it isn't needed any more.
+- **Its projects:** an admin adds it to a project on the project's
+  people page or with `biwak members add`. There it sees and does what
+  staff do, internal items too; nothing outside them. Anybody managing
+  a project's people may remove it.
+- **Nobody hands it work:** it isn't assigned, mentioned, asked by
+  check-ins or in teams, and it gets no notifications. It doesn't count
+  as somebody looking after a project.
+- **Deactivating it** revokes its tokens; activated again, it needs a
+  new one.
+
 ## Installing the CLI
 
 With [uv](https://docs.astral.sh/uv/):
@@ -95,6 +122,8 @@ biwak people deactivate 14
 biwak projects --all --inactive-todos
 biwak people reset-sign-in 12
 biwak teams show 3
+biwak integrations create "Newsletter outreach"
+biwak integration-tokens create 21 "Workbench production" --access write
 biwak feed --team 3
 biwak todos --team 3
 biwak settings --language de

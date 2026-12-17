@@ -62,7 +62,7 @@ def clean_name(name):
         raise ValidationError(_("An integration needs a name."))
     if len(name) > NAME_LENGTH:
         raise ValidationError(
-            _("At most %(count)d characters, please.") % {"count": NAME_LENGTH}
+            _("At most %(count)s characters.") % {"count": NAME_LENGTH}
         )
     return name
 
@@ -73,7 +73,7 @@ def clean_title(title):
         raise ValidationError(_("A token needs a title."))
     if len(title) > TITLE_LENGTH:
         raise ValidationError(
-            _("At most %(count)d characters, please.") % {"count": TITLE_LENGTH}
+            _("At most %(count)s characters.") % {"count": TITLE_LENGTH}
         )
     return title
 

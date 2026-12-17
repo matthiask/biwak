@@ -5,6 +5,7 @@ from biwak_cli import (  # noqa: F401 Register the commands
     checkins,
     feed,
     files,
+    integrations,
     links,
     messages,
     notifications,
