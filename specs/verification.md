@@ -6513,3 +6513,9 @@ same for personal tokens and externals.
    wording about the language adjusted? Recommended: yes.
 5. No rate limit on the API: accepted until abuse shows? Recommended:
    yes.
+
+**Decided** (2026-12-17, the user): questions 1–3 and 5 as recommended;
+of 4, filters by assignee leave integrations out, since nothing can be
+assigned to them (the activity's person filter keeps them: there it
+filters by who did something); the rest of 4 accepted (an integration
+under "People who left" is fine).
