@@ -191,7 +191,8 @@ def tell_unused(*, now=None):
     integrations' tokens unused for 30 days (``unused_tokens()``): one mail
     per admin and run listing them all, in the admin's language, held for
     their working time like other mails, also for those on "No mails"
-    (it's about the installation); then each token's ``unused_told_on``
+    and those whose address bounced (it's about the installation; decided
+    2026-12-17 by the user, verification round 34); then each token's ``unused_told_on``
     is set, so it's told once, again only after it was used and stopped
     again. One transaction. Returns how many tokens it told about."""
     now = now or timezone.now()

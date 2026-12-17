@@ -438,6 +438,12 @@ all confirmed by the user (decided 2026-12-17 by the user, issue #15).
 7. **No all-access switch or archiving** (decided 2026-12-17 by the
    user, verification round 34): own staff only, externals and
    integrations not (`access.md`); `can_manage_project()` had let them.
+8. **The unused-token mail goes on to admins whose address bounced**
+   (decided 2026-12-17 by the user, verification round 34): it's about
+   the installation, like going out to admins on "No mails"; the outbox
+   sends and retries it as other mails (`Kind.INTEGRATION` isn't among
+   the kinds an undeliverable address stops, `STOPPED_BY_UNDELIVERABLE`,
+   `mail-sending.md`). No code changed.
 
 ## Done when
 
