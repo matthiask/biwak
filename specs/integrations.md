@@ -408,6 +408,12 @@ all confirmed by the user (decided 2026-12-17 by the user, issue #15).
    `GET invitations/` was a 500 then; `User.objects.invited()` and
    `is_invited` leave integrations out, so one invited before isn't
    listed.
+2. **Renamed only on its page** (decided 1 of the same day):
+   `accounts.operations.set_name()` refuses an integration, whoever asks,
+   with the same text: `PUT people/<id>/name/` (`biwak people rename`),
+   its own token too, and "Edit the name…". Found 2026-12-17 in
+   verification round 34: its own token renamed it, to a person's name
+   too (the check was skipped for oneself).
 
 ## Done when
 

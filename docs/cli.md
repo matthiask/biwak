@@ -42,8 +42,8 @@ and the notifications. Admins make integrations under People,
   as somebody looking after a project.
 - **Deactivating it** on its page or with `biwak integrations
   deactivate` revokes its tokens; activated again, it needs a new one.
-  It's managed only there: `biwak people activate` and `deactivate`
-  refuse it.
+  It's managed only there, its name too: `biwak people activate`,
+  `deactivate` and `rename` refuse it.
 
 ## Installing the CLI
 

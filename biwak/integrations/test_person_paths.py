@@ -107,3 +107,37 @@ class ActivationTest(Base):
         response = self.send("get", "invitations/", headers=self.admin_headers)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), [])
+
+
+class NameTest(Base):
+    def test_api(self):
+        for headers in (self.tool_headers, self.admin_headers):
+            with self.subTest(headers=headers):
+                response = self.send(
+                    "put",
+                    f"people/{self.tool.pk}/name/",
+                    {"full_name": "Ada Lovelace"},
+                    headers=headers,
+                )
+                self.assertEqual(response.status_code, 403)
+                self.assertEqual(response.json()["detail"], REFUSAL)
+        self.tool.refresh_from_db()
+        self.assertEqual(self.tool.full_name, "Newsletter outreach")
+
+    def test_page(self):
+        self.client.force_login(self.root)
+        response = self.client.post(
+            f"/people/{self.tool.pk}/name/", {"full_name": "Ada Lovelace"}
+        )
+        self.assertEqual(response.status_code, 403)
+        self.tool.refresh_from_db()
+        self.assertEqual(self.tool.full_name, "Newsletter outreach")
+
+    def test_its_page_still_renames_it(self):
+        self.client.force_login(self.root)
+        response = self.client.post(
+            f"/integrations/{self.tool.pk}/edit/", {"name": "Outreach"}
+        )
+        self.assertEqual(response.status_code, 302)
+        self.tool.refresh_from_db()
+        self.assertEqual(self.tool.full_name, "Outreach")

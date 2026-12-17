@@ -43,10 +43,14 @@ def set_name(user, *, full_name, short_name, actor=None):
     word of the full name, ``User.get_short_name()``). By somebody else
     (``actor``): decided on the person read again under their row's lock
     (found 2026-12-02, verification round 13), ``PermissionError`` unless
-    ``activation.can_change()``."""
-    if actor is not None and actor.pk != user.pk:
-        from biwak.organizations import activation, operations as org_ops
+    ``activation.can_change()``. Never an integration's, its own token's
+    neither: renamed on its page (``integrations.operations.rename()``,
+    found 2026-12-17 in verification round 34)."""
+    from biwak.organizations import activation, operations as org_ops
 
+    if user.is_integration:
+        raise PermissionError(activation.managed_on_its_page(user))
+    if actor is not None and actor.pk != user.pk:
         org_ops.read_person_again(
             user, list(User.objects.select_for_update().filter(pk=user.pk))
         )
