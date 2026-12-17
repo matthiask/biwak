@@ -15,8 +15,8 @@ unused tokens in `fairy_tasks`), the exclusions from pickers, `@`,
 teams, check-ins, notifications and staff counts, the People pages'
 "Integrations" groups, the palette, the read-only admin, `biwak
 integrations` and `biwak integration-tokens` (CLI 0.103.0) and the
-help's section. Choices made while building, to confirm: "Chosen while
-building".
+help's section. The choices made while building were confirmed by the
+user (2026-12-17): "Chosen while building".
 
 **Depends on:** `api-cli.md` (personal tokens, `extend()`,
 `locks.check_actor()`), `access.md` (who sees what, externals, who
@@ -351,10 +351,10 @@ recommendation each; the user took every recommendation (decided
     stays off the API because it loosens sign-in, while a token made
     here reaches only the integration's projects.
 
-## Chosen while building (2026-12-17, to confirm)
+## Chosen while building (2026-12-17)
 
 What the decisions didn't settle, chosen conservatively while building;
-each to confirm by the user.
+all confirmed by the user (decided 2026-12-17 by the user, issue #15).
 
 1. **A project's people page** shows integrations in a group of their
    own, "Integrations", after the organizations' groups (not among an
