@@ -2,8 +2,8 @@
 // form or page has data-remember; view choices like the grouping and the
 // order are query parameters too) stores its query in the browser, per
 // path, whenever it loads: going back to the defaults (the empty choices, an
-// empty query) forgets the stored one, and filters it refused or has no
-// field for aren't stored. The links marked data-restore-filters (the top bar's, the
+// empty query) forgets the stored one, and filters it refused, has no
+// field for or has no such choice for aren't stored. The links marked data-restore-filters (the top bar's, the
 // project page's "All to-dos") and the palette's links (through
 // withFilters()) go to such a page with the stored query. "Reset filters"
 // (data-reset-filters) forgets it. Other links keep their own query.
@@ -54,11 +54,29 @@ function hasField(forms, name) {
   )
 }
 
+// Nor are values that aren't among their select's options: the page
+// ignored them too (the to-dos page's unknown ?grouping=, dropped before
+// the form; decided 2026-12-17 by the user, verification round 34)
+function unknown(name, value) {
+  const selects = [...document.getElementsByName(name)].filter(
+    (field) => field instanceof HTMLSelectElement,
+  )
+  return (
+    selects.length > 0 &&
+    !selects.some((select) =>
+      [...select.options].some((option) => option.value === value),
+    )
+  )
+}
+
 function filtersOf(search, forms) {
   const params = new URLSearchParams(search)
   for (const name of NOT_FILTERS) params.delete(name)
   for (const name of new Set(params.keys())) {
     if (invalid(name) || !hasField(forms, name)) params.delete(name)
+  }
+  for (const [name, value] of [...params]) {
+    if (unknown(name, value)) params.delete(name, value)
   }
   return params.toString()
 }

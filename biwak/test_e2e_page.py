@@ -858,6 +858,24 @@ class FiltersTest(E2ETestCase):
         )
         self.assertEqual(self.errors, [])
 
+    def test_values_without_a_choice_are_dropped(self):
+        """An unknown ``?grouping=`` (the page ignores it, by project then)
+        isn't remembered, nor is any value its select has no option for;
+        the valid ones are (decided 2026-12-17 by the user, verification
+        round 34)"""
+        page = self.page
+        self.goto(page, "/todos/?grouping=foo&state=completed")
+        expect(page.locator("#id_grouping")).to_have_value("")
+        expect(page.locator("#id_state")).to_have_value("completed")
+        self.assertEqual(
+            page.evaluate("localStorage.getItem('filters:/todos/')"), "state=completed"
+        )
+        self.goto(page, "/todos/?grouping=due")
+        self.assertEqual(
+            page.evaluate("localStorage.getItem('filters:/todos/')"), "grouping=due"
+        )
+        self.assertEqual(self.errors, [])
+
     def test_search_is_not_remembered(self):
         page = self.page
         self.goto(page, "/search/?q=Plan")

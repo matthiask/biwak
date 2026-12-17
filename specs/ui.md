@@ -245,7 +245,10 @@ read as a verb, binning the project).
   verification round 4: the restoring link showed an empty page for
   good), nor are parameters the page has no field for, which it ignored
   (a client's `?team=`, decided 2026-12-02 by the user, verification
-  round 12).
+  round 12), nor values their select has no option for, which it
+  ignored too (the to-dos page's unknown `?grouping=`, dropped before
+  the form, so not `aria-invalid`; decided 2026-12-17 by the user,
+  verification round 34).
 - **View choices** (groupings, orderings) are query parameters
   remembered like filters, never fields on `User` (2026-11-21: no row,
   no audit entry per click).

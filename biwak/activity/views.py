@@ -115,8 +115,10 @@ def feed_page(request, *, title, url, project=None):
         # "Older" stays and opens the page with the form's error (decided
         # 2026-12-16 by the user, verification round 33)
         return _varies(HttpResponseBadRequest("Invalid filters."))
-    filters = form.cleaned_data if valid else {}
-    # Invalid filter values are ignored, the form shows the errors
+    # A refused filter is ignored, the valid ones apply (decided 2026-12-17
+    # by the user, verification round 34): an invalid form's cleaned_data
+    # keeps its valid fields; the form shows the errors
+    filters = form.cleaned_data if form.is_bound else {}
     events = feed_module.feed_events(
         request.user,
         project=project,
@@ -141,6 +143,11 @@ def feed_page(request, *, title, url, project=None):
     ]
     query = request.GET.copy()
     query.pop("before", None)
+    # Refused when the page was opened: "Older" and "Newest" leave it out,
+    # else every appended page is refused (found 2026-12-17 in verification
+    # round 34); one refused after it was opened still is
+    for name in form.errors:
+        query.pop(name, None)
     # A page further down: "Newest" leads back to the top, filters kept
     newest = f"{url}?{query.urlencode()}" if query else url
     older = None
