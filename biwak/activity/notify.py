@@ -1212,9 +1212,8 @@ def _tell(people, event):
         else:
             last_sent[user] = created_at
     if revived:
-        # A new mail: its own 24 hours of trying, as its push gets its own
-        # (found 2026-12-05, verification round 18: it kept how long the
-        # mail before was tried, ``outbox.sending.tried()``)
+        # Waiting to be mailed again; not pushed again (at most once,
+        # decided 2026-12-17 by the user, review of the notification code)
         Notification.objects.filter(pk__in=revived.values()).update(
             sent_at=None,
             skipped=False,
@@ -1222,7 +1221,6 @@ def _tell(people, event):
             waiting_since=now,
             read_at=None,
             held_at=None,
-            tried_for=dt.timedelta(),
         )
     mentioned_since = {
         user
@@ -1234,11 +1232,9 @@ def _tell(people, event):
     # Sent meanwhile (send_mails claimed it): that mail has the change
     # already, which is told before this notify() runs. Read in the lantern
     # meanwhile: unread again, the change is new (specs/lantern.md).
-    # Read: what's new waits from now (``mails.WAIT_AT_MOST``), a new mail
-    # with its own 24 hours of trying, as when revived (found 2026-12-07,
-    # verification round 19: one put back kept how long it was tried)
+    # Read: what's new waits from now (``mails.WAIT_AT_MOST``)
     existing.filter(user__in=unsent, sent_at=None, read_at__isnull=False).update(
-        waiting_since=now, tried_for=dt.timedelta()
+        waiting_since=now
     )
     existing.filter(user__in=unsent, sent_at=None).update(created_at=now, read_at=None)
     # Marked unread by hand (never mailed): a first mention merged in since
@@ -1256,12 +1252,10 @@ def _tell(people, event):
             .values_list("user", "created_at")
             if created_at > marked[user]
         }
-        # Its mail its own 24 hours (2026-12-07, round 19); not pushed
-        # again (at most once, decided 2026-12-17 by the user)
+        # Not pushed again (at most once, decided 2026-12-17 by the user)
         existing.filter(user__in=mentioned_after_marking, sent_at=None).update(
             marked_unread_at=None,
             waiting_since=now,
-            tried_for=dt.timedelta(),
         )
     new = [
         user
