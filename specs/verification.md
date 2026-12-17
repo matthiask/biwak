@@ -6346,3 +6346,16 @@ follows (the user, the same day: "a simple model with some rough edges
 instead of a complex model with unknown edge cases"): to fix 7 and 8 and
 decisions 6 and 7 are built only if that review keeps the rules they
 refine.
+
+Built (2026-12-17, `fix51-filters`): to fix 9, the feed's opened page
+builds "Older" and "Newest" without the fields it refused
+(`form.errors`), so scrolling goes on without them; a filter refused
+only after the page was opened still makes its appended page a 400; to
+fix 10 with decision 9, a refused filter drops only itself, the valid
+ones apply (an invalid form's `cleaned_data` keeps its valid fields;
+the help already said "the activity shows as without it"); decision 8,
+`filters.js` doesn't remember a value its select has no option for
+(the to-dos page's unknown `?grouping=`, also a spelled-out
+`?grouping=project`, both ignored by the page), the valid ones are.
+Django tests in `activity/test_feed_pages.py`; the browser test in
+`test_e2e_page.py`, not run in the worktree (CI runs it).
