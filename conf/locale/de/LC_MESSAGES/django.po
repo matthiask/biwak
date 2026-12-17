@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-17 07:24+0100\n"
+"POT-Creation-Date: 2026-12-17 08:55+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -3862,6 +3862,10 @@ msgid "There's no such checkbox."
 msgstr "Dieses Kästchen gibt es nicht."
 
 #: biwak/items/api.py
+msgid "Integrations aren't subscribed."
+msgstr "Integrationen abonnieren nichts."
+
+#: biwak/items/api.py
 msgid "Send at least one person."
 msgstr "Sende mindestens eine Person."
 
@@ -4868,6 +4872,11 @@ msgstr "Anzeigen als"
 #: biwak/items/views.py
 msgid "Edit list"
 msgstr "Liste bearbeiten"
+
+#: biwak/organizations/activation.py
+#, python-format
+msgid "%(name)s is an integration: manage it on its page."
+msgstr "%(name)s ist eine Integration: Verwalte sie auf ihrer Seite."
 
 #: biwak/organizations/activation.py
 #, python-format
@@ -6038,6 +6047,10 @@ msgid "Only staff can change projects."
 msgstr "Nur Mitarbeitende können Projekte ändern."
 
 #: biwak/projects/api.py
+msgid "Only own staff archive projects."
+msgstr "Nur Mitarbeitende der eigenen Organisation archivieren Projekte."
+
+#: biwak/projects/api.py
 #, python-format
 msgid "%(field)s can't be empty."
 msgstr "%(field)s darf nicht leer sein."
@@ -6227,8 +6240,20 @@ msgstr[1] "%(names)s sehen, was in %(project)s für Kund:innen sichtbar ist."
 
 #: biwak/projects/merging.py
 #, python-format
+msgid "%(name)s (integration)"
+msgstr "%(name)s (Integration)"
+
+#: biwak/projects/merging.py
+#, python-format
 msgid "%(name)s (external)"
 msgstr "%(name)s (extern)"
+
+#: biwak/projects/merging.py
+#, python-format
+msgid "%(count)d other integration"
+msgid_plural "%(count)d other integrations"
+msgstr[0] "%(count)d weitere Integration"
+msgstr[1] "%(count)d weitere Integrationen"
 
 #: biwak/projects/merging.py
 #, python-format
@@ -6406,6 +6431,10 @@ msgstr "%(actor)s hat dich zu Biwak eingeladen"
 #, python-format
 msgid "%(name)s has been deactivated meanwhile."
 msgstr "%(name)s wurde inzwischen deaktiviert."
+
+#: biwak/projects/operations.py
+msgid "Only own staff switch projects between all-access and limited."
+msgstr "Nur Mitarbeitende der eigenen Organisation machen Projekte offen oder eingeschränkt."
 
 #: biwak/projects/operations.py
 msgid "Templates are for all staff."

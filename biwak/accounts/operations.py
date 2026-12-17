@@ -43,10 +43,14 @@ def set_name(user, *, full_name, short_name, actor=None):
     word of the full name, ``User.get_short_name()``). By somebody else
     (``actor``): decided on the person read again under their row's lock
     (found 2026-12-02, verification round 13), ``PermissionError`` unless
-    ``activation.can_change()``."""
-    if actor is not None and actor.pk != user.pk:
-        from biwak.organizations import activation, operations as org_ops
+    ``activation.can_change()``. Never an integration's, its own token's
+    neither: renamed on its page (``integrations.operations.rename()``,
+    found 2026-12-17 in verification round 34)."""
+    from biwak.organizations import activation, operations as org_ops
 
+    if user.is_integration:
+        raise PermissionError(activation.managed_on_its_page(user))
+    if actor is not None and actor.pk != user.pk:
         org_ops.read_person_again(
             user, list(User.objects.select_for_update().filter(pk=user.pk))
         )
@@ -100,10 +104,24 @@ def set_preferences(
 
 def can_set_away(actor, person):
     """People set their own; admins others' (when someone forgot), not of
-    somebody who left (verification round 4, 2026-11-29: the API did)"""
-    if not person.is_active:
+    somebody who left (verification round 4, 2026-11-29: the API did).
+    Never an integration, which is never away (found 2026-12-17 in
+    verification round 34: its own token and admins set it away)."""
+    if not person.is_active or person.is_integration:
         return False
     return actor.pk == person.pk or (actor.is_admin and actor.is_active)
+
+
+def _check_away(actor, person):
+    """``PermissionDenied`` unless ``can_set_away()``, saying so for an
+    integration (managed on its page, decided 2026-12-17 by the user,
+    verification round 34)"""
+    from biwak.organizations import activation
+
+    if person.is_integration:
+        raise PermissionDenied(activation.managed_on_its_page(person))
+    if not can_set_away(actor, person):
+        raise PermissionDenied
 
 
 def one_line(note):
@@ -131,8 +149,7 @@ def set_away(person, *, until, note="", actor):
     from biwak.accounts.quiet import NOTE_LENGTH
     from biwak.outbox.sending import follow_release
 
-    if not can_set_away(actor, person):
-        raise PermissionDenied
+    _check_away(actor, person)
     if until < timezone.localdate():
         raise ValidationError(_("Choose today or a later day."))
     check_away_until(until)
@@ -156,8 +173,7 @@ def end_away(person, *, actor):
     from biwak.activity.mails import hold_before_release
     from biwak.outbox.sending import follow_release
 
-    if not can_set_away(actor, person):
-        raise PermissionDenied
+    _check_away(actor, person)
     hold_before_release(person)
     person.away_until = None
     person.away_note = ""

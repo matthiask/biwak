@@ -16,7 +16,9 @@ teams, check-ins, notifications and staff counts, the People pages'
 "Integrations" groups, the palette, the read-only admin, `biwak
 integrations` and `biwak integration-tokens` (CLI 0.103.0) and the
 help's section. The choices made while building were confirmed by the
-user (2026-12-17): "Chosen while building".
+user (2026-12-17): "Chosen while building". Verification round 34's
+findings fixed (2026-12-17, branch `fix51-integrations`): "Verification
+round 34".
 
 **Depends on:** `api-cli.md` (personal tokens, `extend()`,
 `locks.check_actor()`), `access.md` (who sees what, externals, who
@@ -391,6 +393,59 @@ all confirmed by the user (decided 2026-12-17 by the user, issue #15).
    decided); deactivated integrations have no tokens to revoke.
 8. **Teams** it sees as externals do (`teams.can_see()`: staff and
    externals see teams, clients don't), never changing them.
+
+## Verification round 34 (2026-12-17)
+
+1. **Managed only on its page** (decided 2026-12-17 by the user,
+   verification round 34): the person paths refuse an integration with
+   "Newsletter outreach is an integration: manage it on its page." (403):
+   activating (with the invitation mail or without) and deactivating on
+   the People pages, `people/<id>/activate/`, `…/deactivate/`,
+   `people/activate/` and `people/deactivate/` (`biwak people activate`
+   and `deactivate`); `activation.activate()` refuses the mail for one.
+   It's activated and deactivated on `/integrations/<id>/` and through
+   `integrations/<id>/activate/` and `…/deactivate/` only. Found
+   2026-12-17 in verification round 34: activating one with the mail
+   queued an invitation without recipients and marked it invited, and
+   `GET invitations/` was a 500 then; `User.objects.invited()` and
+   `is_invited` leave integrations out, so one invited before isn't
+   listed.
+2. **Renamed only on its page** (decided 1 of the same day):
+   `accounts.operations.set_name()` refuses an integration, whoever asks,
+   with the same text: `PUT people/<id>/name/` (`biwak people rename`),
+   its own token too, and "Edit the name…". Found 2026-12-17 in
+   verification round 34: its own token renamed it, to a person's name
+   too (the check was skipped for oneself).
+3. **Never away** (decided 1 of the same day): `can_set_away()` is false
+   for an integration, and `set_away()` and `end_away()` refuse it with
+   the same text: `PUT|DELETE people/<id>/away/` (`biwak away
+   --person`), its own token too, as `me/away/` refused it already; "Set
+   away…" is a 404 for it. Found 2026-12-17 in verification round 34:
+   its own token and admins set it away.
+4. **Doesn't join projects** (decided 2026-12-17 by the user,
+   verification round 34): `POST projects/<id>/join/` (`biwak projects
+   join`) with its token is a 403 "Only staff can join projects.", as
+   for clients; admins add it. Found the same day: a 500
+   (`add_member()`'s `PermissionError` uncaught).
+5. **Isn't subscribed** (decided 2026-12-17 by the user, verification
+   round 34): `PUT items/<id>/subscription/` with its token is a 400
+   "Integrations aren't subscribed."; found the same day answering
+   `"subscribed": true` and subscribing nothing.
+6. **Named in a merge's plan** (decided 2026-12-17 by the user,
+   verification round 34): "Newsletter outreach (integration) will see
+   Shop's items.", the source's and the target's, like externals
+   (`merging.merge_notes()`); no admin needed, the merge takes it along
+   ("Decided too" 3). Found the same day: the source's wasn't named, the
+   target's was "(external)".
+7. **No all-access switch or archiving** (decided 2026-12-17 by the
+   user, verification round 34): own staff only, externals and
+   integrations not (`access.md`); `can_manage_project()` had let them.
+8. **The unused-token mail goes on to admins whose address bounced**
+   (decided 2026-12-17 by the user, verification round 34): it's about
+   the installation, like going out to admins on "No mails"; the outbox
+   sends and retries it as other mails (`Kind.INTEGRATION` isn't among
+   the kinds an undeliverable address stops, `STOPPED_BY_UNDELIVERABLE`,
+   `mail-sending.md`). No code changed.
 
 ## Done when
 

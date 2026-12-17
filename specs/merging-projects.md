@@ -37,7 +37,10 @@ project": `move_to_project()`, `ops.staying()`, `people_plan()`),
   visible items."), externals likewise, joining or the target's ("Pia
   Example (external) will see Website's items.", internal ones too;
   decided 2026-11-29 by the user, verification round 9: they were
-  among the staff added), who loses what (`people_plan()`'s dropped, as for
+  among the staff added), integrations likewise, named as such
+  ("Newsletter outreach (integration) will see Shop's items.", both
+  ways; decided 2026-12-17 by the user, verification round 34: the
+  source's weren't named, the target's were "(external)"), who loses what (`people_plan()`'s dropped, as for
   moves: "Eve Example won't see Pitch's items in Website: they'll be
   unassigned and unsubscribed."; and, from an all-access project into a
   limited one, "Website is limited: staff who aren't members won't see

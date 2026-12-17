@@ -90,6 +90,15 @@ through every entry point (`AGENTS.md`).
     people by ID say nothing about who exists.
   - Externals don't create projects, add or invite people or manage
     organizations: those forms offer everybody (decided 2026-11-21).
+  - **The all-access switch and archiving are own staff's** (decided
+    2026-12-17 by the user, verification round 34): switching a project
+    between all-access and limited, archiving it and bringing it back
+    (`project_ops.can_change_settings()`: the edit form without the
+    switch, no "Archive project" in the menu, `PATCH projects/<id>/`'s
+    `is_all_access` and `archived` a 403, so `biwak projects update
+    --limited`, `archive` and `unarchive`); externals and integrations
+    still change a project's name, description and color
+    (`can_manage_project()`). The palette offers none of them.
   - **Who manages people** (decided 2026-12-02 by the user,
     verification round 12): "Admins manage staff, staff manages
     externals, and staff manages clients." Admins manage the own team

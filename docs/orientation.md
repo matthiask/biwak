@@ -56,7 +56,9 @@ lists, messages, docs and files, check-ins, members.
   to them ([Clients](clients.md)). Whoever can't open a project any
   more (removed, the project limited, moved to another organization)
   is unassigned from its open to-dos. Staff assigned to a to-do, also
-  one moved or copied there, are members.
+  one moved or copied there, are members. Only your own organization's staff
+  limit a project, open it to all staff and archive it; externals
+  don't.
 - The project's page shows its to-do lists, the latest messages, docs
   and files, check-ins waiting for you, links and the latest activity
   ("All activity" for more); "All to-dos" at the top shows the to-dos of

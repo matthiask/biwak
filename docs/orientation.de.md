@@ -63,7 +63,9 @@ Mitteilungen, Dokumente und Dateien, Check-ins, Mitglieder.
   (entfernt, das Projekt eingeschränkt, in eine andere Organisation
   verschoben), wird von seinen offenen To-dos entfernt. Mitarbeitende,
   die einem To-do zugewiesen sind, auch einem dorthin verschobenen oder
-  kopierten, sind Mitglieder.
+  kopierten, sind Mitglieder. Nur Mitarbeitende der eigenen
+  Organisation schränken ein Projekt ein, öffnen es für alle
+  Mitarbeitenden und archivieren es; Externe nicht.
 - Die Seite des Projekts zeigt seine To-do-Listen, die neuesten
   Mitteilungen, Dokumente und Dateien, Check-ins, die auf dich warten,
   Links und die neueste Aktivität („Alle Aktivität“ für mehr); „Alle

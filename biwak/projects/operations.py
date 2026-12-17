@@ -938,8 +938,16 @@ def send_invitation(projects, user, *, actor):
 
 
 def can_manage_project(user):
-    """Staff edit and archive projects; clients don't"""
+    """Staff edit projects; clients don't"""
     return user.is_authenticated and not user.is_client
+
+
+def can_change_settings(user):
+    """The settings only own staff change: switching a project between
+    all-access and limited, archiving it and bringing it back; not
+    externals and integrations (decided 2026-12-17 by the user,
+    verification round 34)"""
+    return user.is_authenticated and user.sees_all_access
 
 
 def can_create_project(user):
@@ -1125,6 +1133,15 @@ def update_project(
     says who made it, specs/import-basecamp.md)."""
     if not (actor is None and is_importing()) and not can_manage_project(actor):
         raise PermissionError("Only staff change projects.")
+    if (
+        actor is not None
+        and is_all_access is not _UNCHANGED
+        and is_all_access != project.is_all_access
+        and not can_change_settings(actor)
+    ):
+        raise PermissionError(
+            _("Only own staff switch projects between all-access and limited.")
+        )
     locks.lock_projects(project)
     given = {
         "name": name if name is _UNCHANGED else name.strip(),

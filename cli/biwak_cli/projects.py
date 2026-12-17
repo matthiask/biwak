@@ -231,7 +231,9 @@ def project_add(
 @click.argument("project_id", metavar="ID", type=int)
 @click.option("--name")
 @click.option("--description", help="Markdown, replaces the description.")
-@click.option("--limited/--all-access", default=None, help="Who can see it (staff).")
+@click.option(
+    "--limited/--all-access", default=None, help="Who can see it (own staff)."
+)
 @color_option
 @json_option
 def project_edit(project_id, name, description, limited, color, as_json):
@@ -261,7 +263,7 @@ def project_edit(project_id, name, description, limited, color, as_json):
 @click.argument("project_id", metavar="ID", type=int)
 @json_option
 def project_archive(project_id, as_json):
-    """Archive the project ID (staff): readable, but out of the way"""
+    """Archive the project ID (own staff): readable, but out of the way"""
     # What it was, to say only what changed (decided 2026-12-14 by the
     # user, verification round 32)
     before = (peek(f"projects/{project_id}/") or {}).get("archived_at")
@@ -279,7 +281,7 @@ def project_archive(project_id, as_json):
 @click.argument("project_id", metavar="ID", type=int)
 @json_option
 def project_unarchive(project_id, as_json):
-    """Bring the project ID back from the archive (staff)"""
+    """Bring the project ID back from the archive (own staff)"""
     # What it was, to say only what changed (decided 2026-12-14 by the
     # user, verification round 32)
     before = (peek(f"projects/{project_id}/") or {}).get("archived_at")

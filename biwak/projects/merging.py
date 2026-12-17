@@ -81,15 +81,27 @@ def _clients(people, project, viewer, sees):
     ) % {"names": get_text_list(names, gettext("and")), "project": sees}
 
 
-def _externals(people, project, viewer, sees):
+def _externals(people, project, viewer, sees, *, integrations=False):
     """``people``, externals, named "(external)", who will see the items of
     ``sees``, internal ones too (decided 2026-11-29 by the user,
-    verification round 9: named apart like clients)"""
+    verification round 9: named apart like clients); with
+    ``integrations`` integrations, named "(integration)" (decided
+    2026-12-17 by the user, verification round 34)"""
     known = project.people_known_to(viewer, people)
-    names = [gettext("%(name)s (external)") % {"name": user} for user in known]
+    if integrations:
+        names = [gettext("%(name)s (integration)") % {"name": u} for u in known]
+    else:
+        names = [gettext("%(name)s (external)") % {"name": u} for u in known]
     if others := len(people) - len(known):
         names.append(
-            ngettext("%(count)d other external", "%(count)d other externals", others)
+            ngettext(
+                "%(count)d other integration", "%(count)d other integrations", others
+            )
+            % {"count": others}
+            if integrations
+            else ngettext(
+                "%(count)d other external", "%(count)d other externals", others
+            )
             % {"count": others}
         )
     return ngettext(
@@ -110,6 +122,11 @@ def merge_notes(plan, viewer):
     ]
     clients = [user for user in plan.joining if user.is_client]
     externals = [user for user in plan.joining + plan.added if user.is_external]
+    # Integrations reach as externals do, named as what they are (decided
+    # 2026-12-17 by the user, verification round 34)
+    tools = [user for user in plan.joining if user.is_integration]
+    target_tools = [user for user in plan.externals if user.is_integration]
+    target_externals = [user for user in plan.externals if not user.is_integration]
     people = ""
     if staff:
         people = ngettext(
@@ -124,8 +141,14 @@ def merge_notes(plan, viewer):
         seeing.append(_clients(plan.seeing, target, viewer, source))
     if externals:
         seeing.append(_externals(externals, source, viewer, target))
-    if plan.externals:
-        seeing.append(_externals(plan.externals, target, viewer, source))
+    if target_externals:
+        seeing.append(_externals(target_externals, target, viewer, source))
+    if tools:
+        seeing.append(_externals(tools, source, viewer, target, integrations=True))
+    if target_tools:
+        seeing.append(
+            _externals(target_tools, target, viewer, source, integrations=True)
+        )
     warnings = []
     if plan.dropped:
         warnings.append(

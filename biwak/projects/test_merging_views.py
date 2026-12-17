@@ -16,6 +16,7 @@ from biwak.test_utils import (
     assert_modal_redirect,
     assert_page,
     external,
+    integration,
     person,
     project,
 )
@@ -119,6 +120,23 @@ class ModalTest(Fixture, TestCase):
             response, "Xia Example (external) will see Pitch&#x27;s items."
         )
         self.assertNotContains(response, "is limited")
+
+    def test_integrations_named_as_such(self):
+        """Both ways, never "(external)" (decided 2026-12-17 by the user,
+        verification round 34)"""
+        Membership.objects.create(project=self.pitch, user=integration())
+        Membership.objects.create(project=self.website, user=integration("Shop sync"))
+        response = self.client.post(
+            self.url, {"project": self.website.pk}, headers=MODAL
+        )
+        self.assertContains(
+            response,
+            "Newsletter outreach (integration) will see Website&#x27;s items.",
+        )
+        self.assertContains(
+            response, "Shop sync (integration) will see Pitch&#x27;s items."
+        )
+        self.assertNotContains(response, "Shop sync (external)")
 
     def test_merges_once_confirmed(self):
         response = self.client.post(
