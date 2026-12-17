@@ -401,8 +401,9 @@ def project_create(request):
 def project_join(request, pk):
     """Staff join all-access projects, admins also limited ones (recorded:
     specs/access.md); joining subscribes to nothing that exists already.
-    Back to ``next`` (the page the marker was on), else to the project"""
-    if request.user.is_client:
+    Back to ``next`` (the page the marker was on), else to the project.
+    Not integrations, which admins add (verification round 34)."""
+    if request.user.is_client or request.user.is_integration:
         raise PermissionDenied
     project = get_object_or_404(project_ops.projects_to_join(request.user), pk=pk)
     # Said, not only the marker gone (decided 2026-11-29 by the user); a

@@ -420,6 +420,11 @@ all confirmed by the user (decided 2026-12-17 by the user, issue #15).
    --person`), its own token too, as `me/away/` refused it already; "Set
    away…" is a 404 for it. Found 2026-12-17 in verification round 34:
    its own token and admins set it away.
+4. **Doesn't join projects** (decided 2026-12-17 by the user,
+   verification round 34): `POST projects/<id>/join/` (`biwak projects
+   join`) with its token is a 403 "Only staff can join projects.", as
+   for clients; admins add it. Found the same day: a 500
+   (`add_member()`'s `PermissionError` uncaught).
 
 ## Done when
 

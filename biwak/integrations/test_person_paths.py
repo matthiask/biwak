@@ -168,3 +168,14 @@ class AwayTest(Base):
         self.assertEqual(response.status_code, 404)
         self.tool.refresh_from_db()
         self.assertIsNone(self.tool.away_until)
+
+
+class JoinAndSubscribeTest(Base):
+    """Decided 2026-12-17 by the user, verification round 34"""
+
+    def test_joining_refused(self):
+        response = self.send(
+            "post", f"projects/{self.website.pk}/join/", headers=self.tool_headers
+        )
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.json()["detail"], "Only staff can join projects.")

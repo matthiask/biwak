@@ -298,8 +298,10 @@ class JoinOut(ProjectOut):
 def project_join(request, project_id: int):
     """Staff join the projects they can open, admins also limited ones
     (recorded as ``joined``); joining twice changes nothing, ``joined``
-    says which (decided 2026-11-29 by the user, verification round 8)"""
-    if request.user.is_client:
+    says which (decided 2026-11-29 by the user, verification round 8).
+    Not integrations: admins add them (decided 2026-12-17 by the user,
+    verification round 34; a 500 before)."""
+    if request.user.is_client or request.user.is_integration:
         raise HttpError(403, _("Only staff can join projects."))
     project = get_object_or_404(
         project_ops.projects_to_join(request.user), pk=project_id
