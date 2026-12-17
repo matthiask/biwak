@@ -81,38 +81,10 @@ verification round 2).
   people taken off again within the minute aren't named ("Dan added
   it." when nobody's left; `feed.joined_with()`, as the feed, decided
   2026-12-13 by the user, verification round 28). Somebody taken off
-  again within the minute isn't told of the assignment at all: the
-  assignment's and, when only the assignment's subscription told them of
-  it (not mentioned by it, not subscribed to the to-do no later than its
-  creation: its list's watchers then, a repeating one's subscribers
-  copied to the next to-do; decided 2026-12-14 by the user, verification
-  round 31: a subscription older than the assignment counts, its
-  `created_at` deciding, whatever they watch now; any
-  subscriber of the list counted until found 2026-12-14 in verification
-  round 30: one on "only what concerns me" kept "Dan added it."), the
-  creation's notification go as they're taken off
-  (`notify.forget_taken_off()`; the
-  subscription stays, as a removed mention's), unless read, marked
-  unread or pushed already: then it stays and nothing is told in its
-  place, in either order with a mention edited out (decided 2026-12-14
-  by the user, verification round 32). Nor are they told of the change
-  taking them off (an edit replacing them, "Assign…" with "Instead
-  of") or of the assignment replacing them in it ("Ada assigned Dan.",
-  `notify.keep_out()`, decided 2026-12-14 by the user, verification
-  round 32), nor, unless seen, of what only the assignment's
-  subscription told them meanwhile (a comment, an edit; not for those
-  mentioned by the to-do or subscribed before its creation; decided
-  2026-12-16 by the user, verification round 33). Assigned and mentioned
-  by the same change, the assignment had told them in its place: told
-  of the assignment no more, that change tells them as without it, the
-  creation those it tells otherwise ("Dan added it." for a watcher), an
-  edit through the subscription kept ("Dan changed it."; found
-  2026-12-14 in verification round 31: nothing was left); mentioned by the to-do,
-  the assignment's notification stays and says "Dan added it (and
-  mentioned you)." until the mention is edited out (found 2026-12-14
-  in verification round 30, `notifications.md`; decided 2026-12-13 by
-  the user, verification round 29: it read "Dan assigned you (and mentioned you).", and those told
-  only by the assignment kept "Dan added it."). "You were mentioned." follows it
+  again within the minute is told all the same, of the assignment and,
+  through its subscription, of the creation, and reads "Dan added it."
+  (decided 2026-12-17 by the user, review of the notification code,
+  reversing rounds 29–33, `notifications.md`). "You were mentioned." follows it
   when the to-do or one of the assignments mentions the person; the
   API's `mentioned` stays each notification's own, as `?mentions=true`
   finds them (decided the same day: joining is the menu's). An item with unread

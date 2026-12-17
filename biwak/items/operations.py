@@ -26,12 +26,10 @@ from django.utils.translation import gettext, gettext_lazy as _, ngettext
 
 from biwak import schedules
 from biwak.accounts.models import Color, User, own_staff
-from biwak.activity import mentions
+from biwak.activity import feed, mentions
 from biwak.activity.models import Action, Event, LevelOverride, Subscription
 from biwak.activity.notify import (
     forget_left,
-    forget_taken_off,
-    keep_out,
     notify_people,
     watchers,
     who_can_see,
@@ -603,9 +601,7 @@ def create_todo(
         **_recurrence_fields(recurrence, recurrence_ends_on, recurrence_count),
         recurrence_anchor=due_on if recurrence else None,
     )
-    # Its list's watchers before the creation's event, as a repeating
-    # to-do's copied subscribers: subscribed no later than the creation,
-    # told of it without an assignment (``notify.forget_taken_off()``)
+    # Its list's watchers follow it (specs/notifications.md)
     subscribe_watchers(todolist, [item])
     event = created(item, creator)
     mentioned = mentions.update(
@@ -1558,14 +1554,13 @@ def assign_todos(items, users, *, actor, replace=False):
     done = {}
     keep = {user.pk for user in users}
     removed = {}
-    taken = {}
     # All removals first, then the assignments: each merges in the feed
     # ("Ada removed people from 3 to-dos", "Ada took on 3 to-dos"; decided
     # 2026-12-14 by the user, verification round 31)
     for item in items if replace else ():
         # Those the actor may not know stay (``unknown_to()``)
         hidden = set(unknown_to(actor, item.project, item.todo.assignees.all()))
-        removed[item], taken[item] = _unassign(
+        removed[item] = unassign(
             item,
             [
                 u
@@ -1576,11 +1571,6 @@ def assign_todos(items, users, *, actor, replace=False):
         )
     for item in items:
         done[item] = assign(item, users, actor=actor, batch=batch)
-        if done[item]:
-            # Taken off within the creation's minute: the assignment
-            # replacing them doesn't tell them (decided 2026-12-14 by the
-            # user, verification round 32)
-            keep_out([_last_assignment(item)], taken.get(item, set()))
         if removed.get(item) or done[item]:
             # Reading by acting, like "Due date…" (specs/lantern.md)
             read_by_acting(actor, item)
@@ -1595,23 +1585,11 @@ def unassign(item, users, *, actor, incidental=False):
     moved, hidden) or of the person's membership or access, not of the
     to-do: no activity for stale to-dos (``stale._activity()``, decided
     2026-12-03 by the user, verification round 14)"""
-    return _unassign(item, users, actor=actor, incidental=incidental)[0]
-
-
-def _last_assignment(item):
-    """The to-do's newest assignment event (``assign()`` just recorded it)"""
-    return Event.objects.filter(item=item, action=Action.ASSIGNED).latest("pk")
-
-
-def _unassign(item, users, *, actor, incidental=False):
-    """``unassign()`` inside the caller's transaction; also returns the IDs
-    of those taken off within the creation's minute
-    (``notify.forget_taken_off()``), for ``notify.keep_out()``"""
     lock_projects_of(item)
     todo = item.todo
     removed = [u for u in users if todo.assignees.filter(pk=u.pk).exists()]
     if not removed:
-        return [], set()
+        return []
     todo.assignees.remove(*removed)
     record(
         actor=actor,
@@ -1621,9 +1599,10 @@ def _unassign(item, users, *, actor, incidental=False):
         assignees=[u.pk for u in removed],
         **({"incidental": True} if incidental else {}),
     )
-    # Taken off again within the creation's minute: not told of the
-    # assignment (decided 2026-12-13 by the user, verification round 29)
-    return removed, forget_taken_off(item, {u.pk for u in removed})
+    # Taken off again within the creation's minute: the feed and Home
+    # leave them out of the assignment (``feed.mark_taken_off()``)
+    feed.mark_taken_off(item, {u.pk for u in removed})
+    return removed
 
 
 def unassign_dropped(user, *, actor, project=None):
@@ -1854,23 +1833,13 @@ def update_todo(
         old = set(todo.assignees.all())
         # Those the actor may not know stay: not shown, not dropped
         new = set(assignees) | set(unknown_to(actor, item.project, old))
-        added = assign(
+        assign(
             item,
             list(new - old),
             actor=actor,
             mentioned=(event, mentioned) if edited or fields else None,
         )
-        _removed, taken = _unassign(item, list(old - new), actor=actor)
-        # Taken off within the creation's minute: neither this edit nor the
-        # assignment replacing them tells them (decided 2026-12-14 by the
-        # user, verification round 32)
-        keep_out(
-            [
-                *([event] if edited or fields else []),
-                *([_last_assignment(item)] if added else []),
-            ],
-            taken,
-        )
+        unassign(item, list(old - new), actor=actor)
     if edited or fields or (assignees is not _UNCHANGED and new != old):
         read_by_acting(actor, item)
     return item

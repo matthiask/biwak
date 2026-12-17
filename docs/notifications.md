@@ -75,12 +75,8 @@ latest read ones. The page "All notifications" has the whole list, with
 - **A new to-do and the people its creator assigned right away** are
   one line where the to-do was added: "Ada added it and assigned you,
   Dan.", in mails, digests and push notifications too. Someone taken
-  off again right away isn't named and isn't told about the assignment:
-  no lantern entry, mail or push notification about it, only "Ada added
-  it (and mentioned you)." when the to-do mentions them. Nor are they
-  told about the change replacing them ("Ada assigned Dan."), nor about
-  what happened meanwhile that they only heard of as assignees (a
-  comment, an edit). What they read already stays.
+  off again right away isn't named there, but was told about the
+  assignment all the same and stays subscribed.
 - **What's undone isn't told:** a to-do completed and reopened, moved
   somewhere and back, shown to clients and made internal again, or
   something moved to the trash and restored by the same person within
@@ -157,8 +153,6 @@ happens.
   mailed meanwhile. The day after, one mail says what happened; "I'm
   back" ends it earlier. Admins set somebody away on their page ("Set
   away…") when they forgot.
-- An item changed in the last ten minutes before then follows as a
-  whole, as usual about ten minutes after its last change.
 - Mentions wait too. Sign-in codes, security mails and invitations go
   out at once; somebody away isn't asked check-in questions.
 

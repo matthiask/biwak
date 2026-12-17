@@ -335,10 +335,8 @@ def bring_back(user, item):
     ``notify.forget_mentions()``) only while the removed mention was their
     one reason to be told: subscribing, being assigned or commenting later
     brings them back (decided 2026-12-02 by the user, verification round
-    12). The same for those a change took off within the creation's
-    minute (``replaced``, ``notify.keep_out()``): a merged edit tells them
-    again."""
-    keys = ["unmentioned", "replaced"]
+    12)."""
+    keys = ["unmentioned"]
     # One query for both keys (the importer's budget, ``QueriesTest``)
     found = Q()
     for key in keys:

@@ -6,7 +6,6 @@ mails, merged per item or as a daily digest.
 """
 
 import datetime as dt
-from functools import partial
 
 from django.db import models, transaction
 from django.db.models import Case, F, Q, When
@@ -348,11 +347,6 @@ def candidates(event):
     ids -= unmentioned
     if event.action == Action.ASSIGNED:
         ids |= set(event.data.get("assignees", ()))
-        # Taken off again within the creation's minute: told only of a
-        # mention (``forget_taken_off()``)
-        ids -= set(event.data.get("taken_off", ())) - set(
-            event.data.get("mentioned", ())
-        )
     else:
         # Assigned and mentioned by the same change: the assignment tells
         # them (``items.operations.assign()``)
@@ -360,9 +354,6 @@ def candidates(event):
         ids -= set(event.data.get("assigned", ())) - set(
             event.data.get("mentioned", ())
         )
-    # Taken off within the creation's minute by this change, or replaced
-    # by this assignment: not told of it unless mentioned (``keep_out()``)
-    ids -= set(event.data.get("replaced", ())) - set(event.data.get("mentioned", ()))
     ids.discard(event.actor_id)
     return User.objects.active().filter(pk__in=ids)
 
@@ -518,25 +509,15 @@ def told_anyway(event, user_id, since):
     stays, decided 2026-12-02) or, about a new item, through its container
     as ``wanting()`` says (on "everything"; a check-in's answers to those
     wanting a mail each). Assignments tell those they assigned by
-    themselves, unless taken off again within the minute. A comment's mention added by an edit is later than its event:
+    themselves. A comment's mention added by an edit is later than its event:
     subscribed after the comment was posted, the person was never told of
     it, so it's the event's time that counts (found 2026-12-02,
     verification round 12). Other events move forward when edits merge,
     and posting subscribes those told by default after its event but
-    before the mentions: the mention's time. Never those the event
-    leaves out but for a mention (``replaced``, ``keep_out()``; found
-    2026-12-16 in verification round 33: replaced, then mentioned and the
-    mention edited out again, the subscription of the assignment taken
-    back kept "Ada changed it.")."""
+    before the mentions: the mention's time."""
     item = event.item
-    if user_id in event.data.get("replaced", ()):
-        return False
     if event.action == Action.ASSIGNED:
-        # Those it assigned, unless taken off again within the creation's
-        # minute (``forget_taken_off()``)
-        return user_id in set(event.data.get("assignees", ())) - set(
-            event.data.get("taken_off", ())
-        )
+        return user_id in event.data.get("assignees", ())
     if event.action == Action.ADDED_TODOS:
         # The list's watchers (``wanting()``), watching before the mention;
         # carried by a merge, those of the lists it was carried from (the
@@ -729,8 +710,8 @@ def forget_mentions(item, removed, *, comment=None, events=(), only=None):
     ``mentions.update()``) from the item's texts or from ``comment``: what
     waits to tell them about it goes, nothing is mailed (decided
     2026-12-02 by the user). The events telling of them (the comment's
-    ``commented``; else the item's events but comments, assignments only
-    for those taken off again within the minute): unless their notification has been seen
+    ``commented``; else the item's events but comments and assignments):
+    unless their notification has been seen
     since the mention (mailed, pushed, read or marked unread in the
     lantern: it stays, and so does "mentioned"; decided 2026-12-02 by the
     user, verification round 12), they're no longer "mentioned", and their
@@ -761,7 +742,6 @@ def forget_mentions(item, removed, *, comment=None, events=(), only=None):
         .order_by("pk")
         .values_list("pk", flat=True)
     )
-    # Read once: ``_tell_instead()`` changes those still to come in place
     telling = [
         own.setdefault(stored.pk, stored)
         for stored in Event.objects
@@ -771,13 +751,6 @@ def forget_mentions(item, removed, *, comment=None, events=(), only=None):
     ]
     for event in telling:
         ids = set(event.data.get("mentioned", ())) & set(removed)
-        if event.action == Action.ASSIGNED:
-            # Only those taken off again within the creation's minute: for
-            # those still assigned the notification stays as it was, "(and
-            # mentioned you)" too (decided 2026-12-14 by the user,
-            # verification round 30); taken off later, ``forget_taken_off()``
-            # asks whether the texts still mention them
-            ids &= set(event.data.get("taken_off", ()))
         if ids and event.item_id != item.pk:
             # Still mentioned by another to-do of the adding they see:
             # still told
@@ -797,7 +770,7 @@ def forget_mentions(item, removed, *, comment=None, events=(), only=None):
             "read_at",
             "marked_unread_at",
         ):
-            since = _told_mention_at(event, removed[user_id])
+            since = removed[user_id]
             if any(at is not None and at >= since for at in [pushed, *looked]):
                 seen.add(user_id)
             elif mailed is not None and mailed >= since:
@@ -826,8 +799,6 @@ def forget_mentions(item, removed, *, comment=None, events=(), only=None):
         )
         deleted = set(unmailed.values_list("user", flat=True))
         unmailed.delete()
-        if event.action == Action.ASSIGNED:
-            _assignment_forgotten(event, deleted - mailed_before, own)
         mentioned = sorted(set(event.data["mentioned"]) - (ids - seen))
         if mentioned:
             event.data["mentioned"] = mentioned
@@ -841,285 +812,6 @@ def forget_mentions(item, removed, *, comment=None, events=(), only=None):
         live.lantern_changed(deleted, item=item, visible=event.is_client_visible)
 
 
-def _told_mention_at(event, since):
-    """When the mention the event told of was made, ``since`` the one
-    removed: an assignment told of the mention at its time, never of a
-    later one, so mentioned again since (removed and made anew) its
-    notification seen before that counts all the same (found 2026-12-16 in
-    verification round 33: a read one was deleted, judged by the new
-    mention's time)"""
-    if event.action == Action.ASSIGNED:
-        return min(since, event.created_at)
-    return since
-
-
-def _assignment_forgotten(event, people, own):
-    """The notifications of an assignment went for ``people`` (IDs), taken
-    off within the creation's minute (``forget_mentions()``): told of what
-    it told them of in place of its change's event, as without it. Its
-    ``taken_off`` says they were, however old the creation is when the
-    mention goes (found 2026-12-14 in verification round 32: asked at the
-    edit's time, a mention edited out after the minute told nothing
-    instead)"""
-    if people and (creation := _creation(event.item)):
-        _tell_instead(event.item, creation, people, own)
-
-
-def forget_taken_off(item, removed):
-    """``removed`` (IDs) were taken off the to-do within the minute of its
-    creation (``feed.WITH_CREATION``): the assignments made with the
-    creation (``feed.joined_with()``) that assigned them say so
-    (``taken_off``), and they're told of those only where they mention
-    them, "Ada added it (and mentioned you)." (``mails._assignment()``);
-    else their unmailed notifications of them go, and of the creation too
-    when only the assignment's subscription told them of it (not told of
-    it otherwise, ``_told_of_creation()``; decided 2026-12-13 by the user,
-    verification round 29: no mail, no lantern entry, no push), and what
-    the assignment told them of in place of its change's event tells them
-    as without it (``_tell_instead()``). Read, marked unread or pushed,
-    a notification stays, nothing told in its place (decided 2026-12-14
-    by the user, verification round 32, as ``forget_mentions()``). The
-    subscription stays, as a removed mention's. Returns the IDs of those
-    taken off (``keep_out()``). A query after a creation's minute, a few
-    within it."""
-    from biwak.activity import feed
-
-    taken = set()
-    creation = _creation_within_the_minute(item)
-    if creation is None:
-        return taken
-    assignments = Event.objects.filter(
-        item=item,
-        action=Action.ASSIGNED,
-        actor=creation.actor_id,
-        created_at__range=(
-            creation.created_at,
-            creation.created_at + feed.WITH_CREATION,
-        ),
-    ).select_for_update()
-    joined, _left_out = feed.joined_with(
-        creation,
-        list(assignments.order_by("pk")),
-        feed.removals([creation]).get(item.pk, ()),
-    )
-    still_in_texts = set(
-        Mention.objects.filter(item=item, comment=None, user__in=removed).values_list(
-            "user", flat=True
-        )
-    )
-    # Mentioned by the to-do's events (before this edits them), whose
-    # mentions subscribed them as well
-    ever_mentioned = set(still_in_texts)
-    for data in Event.objects.filter(item=item).values_list("data", flat=True):
-        ever_mentioned |= set(data.get("mentioned", ())) | set(
-            data.get("unmentioned", ())
-        )
-    gone = {}
-    for event in joined:
-        people = set(event.data.get("assignees", ())) & set(removed)
-        if not people:
-            continue
-        taken |= people
-        event.data["taken_off"] = sorted(set(event.data.get("taken_off", ())) | people)
-        # Told only of a mention the texts still have: one edited out while
-        # they were assigned is gone (found 2026-12-14 in verification
-        # round 30), from the event too
-        mentioned = set(event.data.get("mentioned", ()))
-        edited_out = (mentioned & people) - still_in_texts
-        if edited_out:
-            mentioned -= edited_out
-            if mentioned:
-                event.data["mentioned"] = sorted(mentioned)
-            else:
-                del event.data["mentioned"]
-        event.save(update_fields=["data"])
-        gone[event] = people - mentioned
-    untold = set().union(*gone.values()) if gone else set()
-    if untold:
-        gone[creation] = untold - _told_of_creation(item, creation, untold)
-    forgotten = set()
-    for event, people in gone.items():
-        if not people:
-            continue
-        # Not mailed: unsent, or marked sent without a mail (as
-        # ``forget_mentions()``); nor seen: read, marked unread or pushed,
-        # it stays and nothing is told in its place, as a removed
-        # mention's (decided 2026-12-14 by the user, verification round 32:
-        # a read one went, a new unread "Ada added it." in its place)
-        unmailed = _unseen_unmailed().filter(event=event, user__in=people)
-        deleted = set(unmailed.values_list("user", flat=True))
-        unmailed.delete()
-        live.lantern_changed(deleted, item=item, visible=event.is_client_visible)
-        if event is not creation:
-            forgotten |= deleted
-    _forget_told_meanwhile(item, creation, taken - ever_mentioned)
-    _tell_instead(item, creation, forgotten)
-    return taken
-
-
-def _forget_told_meanwhile(item, creation, people):
-    """``people`` (IDs) taken off within the creation's minute lose the
-    unseen notifications that only the assignment's subscription brought
-    meanwhile (a comment, an edit, another assignment), as if it hadn't
-    been made: not those an event tells them by itself (mentioned,
-    assigned, warned, reacted to, shared with, a list's watchers), nor
-    those of people subscribed no later than the creation
-    (``_told_of_creation()``'s rule) or mentioned by the to-do, whose
-    mention subscribed them too (the caller leaves them out; an edit
-    through the subscription kept, decided 2026-12-14 by the user,
-    verification round 30). Decided 2026-12-16 by the user, verification
-    round 33 (an edit merging into one that told them kept "Ada changed
-    it.")."""
-    people = set(people) - _told_of_creation(item, creation, people)
-    if not people:
-        return
-    deleted = {}
-    for notification in (
-        _unseen_unmailed()
-        .filter(event__item=item, user__in=people)
-        .exclude(event=creation)
-        .select_related("event")
-    ):
-        event = notification.event
-        user_id = notification.user_id
-        told_by_itself = (
-            event.action in {Action.REACTED, Action.SHARED}
-            or moved_in(event)
-            or user_id in event.data.get("mentioned", ())
-            or user_id in event.data.get("assignees", ())
-            or user_id in event.data.get("warned", ())
-        )
-        if not told_by_itself:
-            deleted.setdefault(event.is_client_visible, {})[notification.pk] = user_id
-    for visible, found in deleted.items():
-        Notification.objects.filter(pk__in=found).delete()
-        live.lantern_changed(set(found.values()), item=item, visible=visible)
-
-
-def _unseen_unmailed():
-    """Notifications not mailed (unsent, marked sent without a mail, their
-    mail given up) nor seen (read, marked unread or pushed)"""
-    return Notification.objects.filter(
-        Q(sent_at=None) | Q(skipped=True) | Q(mail__given_up_at__isnull=False),
-        read_at=None,
-        marked_unread_at=None,
-    ).exclude(pushed_at__isnull=False, push_skipped=False)
-
-
-def keep_out(events, people):
-    """``people`` (IDs), taken off within the creation's minute
-    (``forget_taken_off()``), aren't told of ``events``: the change taking
-    them off (an edit replacing them, "Assign…" with "Instead of") and the
-    assignment replacing them in it (``replaced``, unless they mention them;
-    decided 2026-12-14 by the user, verification round 32: subscribed by
-    the assignment taken back, they got "Ada assigned Dan."). Read again
-    first: ``_tell_instead()`` may have changed them."""
-    if not people:
-        return
-    for event in events:
-        event.data = Event.objects.values_list("data", flat=True).get(pk=event.pk)
-        event.data["replaced"] = sorted(set(event.data.get("replaced", ())) | people)
-        event.save(update_fields=["data"])
-
-
-def _creation(item):
-    """The to-do's creation event, or None"""
-    return (
-        Event.objects
-        .filter(item=item, action=Action.CREATED)
-        .order_by("created_at", "pk")
-        .first()
-    )
-
-
-def _creation_within_the_minute(item):
-    """The to-do's creation event, if it was within the minute
-    (``feed.WITH_CREATION``), else None"""
-    from biwak.activity import feed
-
-    creation = _creation(item)
-    if creation is None or timezone.now() - creation.created_at > feed.WITH_CREATION:
-        return None
-    return creation
-
-
-def _told_of_creation(item, creation, people):
-    """Those of ``people`` (IDs) the to-do's creation tells without the
-    assignments made with it: mentioned by it, or subscribed to the to-do
-    no later than its creation, as its list's watchers
-    (``items.operations.subscribe_watchers()``, before the event) and the
-    subscribers a repeating one's next to-do copies; not those the
-    assignment or a mention subscribed. A subscription older than the
-    assignment counts, its ``created_at`` deciding as in ``told_anyway()``,
-    whatever the person watches now (decided 2026-12-14 by the user,
-    verification round 31: the next to-do of a repeating one lost its
-    creation; only its list's watchers counted, read when taken off)"""
-    told = set(creation.data.get("mentioned", ())) & set(people)
-    told |= set(
-        Subscription.objects.filter(
-            item=item,
-            user__in=set(people) - told,
-            created_at__lte=creation.created_at,
-        ).values_list("user", flat=True)
-    )
-    return told
-
-
-def _tell_instead(item, creation, people, own=None):
-    """``people`` (IDs), taken off within the creation's minute, lost the
-    notification of an assignment made with it. Assigned and mentioned by
-    the same change, the assignment had told them in place of the change's
-    event (``assigned``, ``items.operations.assign()``): that event tells
-    them now as without the assignment, the creation those it tells
-    otherwise (``_told_of_creation()``), an edit through the subscription
-    kept (decided 2026-12-14 by the user, verification round 30; found in
-    round 31: a list's watcher assigned and mentioned at the creation was
-    told nothing). After the commit, as ``record()``. ``own``: the
-    instances of the change saving, changed in place."""
-    if not people:
-        return
-    own = own or {}
-    told = _told_of_creation(item, creation, people)
-    # Only the changes up to the assignments that took them off: a later
-    # change assigning and mentioning them again is told by its own
-    # assignment (found 2026-12-16 in verification round 33: a later edit
-    # told "Ada changed it." next to "assigned you")
-    until = {}
-    for pk, data in Event.objects.filter(
-        item=item, action=Action.ASSIGNED, data__has_key="taken_off"
-    ).values_list("pk", "data"):
-        for user_id in set(data["taken_off"]) & set(people):
-            until[user_id] = max(until.get(user_id, pk), pk)
-    assigned = Q(pk__in=[])
-    for pk in people:
-        assigned |= Q(data__assigned__contains=[pk])
-    locked = list(
-        Event.objects
-        .filter(assigned, item=item)
-        .select_for_update()
-        .order_by("pk")
-        .values_list("pk", flat=True)
-    )
-    for stored in Event.objects.filter(pk__in=locked).order_by("pk"):
-        event = own.get(stored.pk, stored)
-        ids = {
-            user_id
-            for user_id in set(event.data.get("assigned", ())) & set(people)
-            if event.pk < until.get(user_id, 0)
-        }
-        if event.pk == creation.pk:
-            ids &= told
-        if not ids:
-            continue
-        rest = sorted(set(event.data["assigned"]) - ids)
-        if rest:
-            event.data["assigned"] = rest
-        else:
-            del event.data["assigned"]
-        event.save(update_fields=["data"])
-        transaction.on_commit(partial(notify, event.pk, only=ids), robust=True)
-
-
 def _telling(item, comment, only):
     """The events telling of the mentions ``forget_mentions()`` forgets"""
     if only is not None:
@@ -1127,15 +819,15 @@ def _telling(item, comment, only):
     found = Event.objects.filter(item=item, data__has_key="mentioned")
     if comment is not None:
         return found.filter(action=Action.COMMENTED, data__comment=comment.pk)
-    # Assignments too, for those taken off again within the creation's
-    # minute, told by the mention alone (``forget_taken_off()``; found
-    # 2026-12-14 in verification round 30: skipped, "Ada added it (and
-    # mentioned you)." stayed). Nor a
-    # list's ``added_todos``: it tells of its to-dos' mentions, not
+    # Not assignments: the notification stays as it was, "(and mentioned
+    # you)" too (decided 2026-12-14 by the user, verification round 30).
+    # Nor a list's ``added_todos``: it tells of its to-dos' mentions, not
     # of the description's (found 2026-12-11, verification round 25: the
     # description's mention removed forgot the adding's, a to-do still
     # mentioning them; a carried adding's, the target's description)
-    found = found.exclude(action__in=[Action.COMMENTED, Action.ADDED_TODOS])
+    found = found.exclude(
+        action__in=[Action.COMMENTED, Action.ASSIGNED, Action.ADDED_TODOS]
+    )
     if item.kind == Kind.TODO:
         # A to-do added from text: the event of the list it was added to
         # told of its mentions (``event_mentions()``), wherever it is now

@@ -339,15 +339,9 @@ In this order, each step with its tests:
   verification round 27), without those taken off again within the
   minute (the lantern's rule, decided 2026-12-13 by the user,
   verification round 28). Someone assigned as the to-do was created and
-  taken off again within the minute gets no push about it (decided
-  2026-12-13 by the user, verification round 28: it said "Ada added
-  it."): the notification goes as they're taken off, as in the lantern
-  and the mails (`notify.forget_taken_off()`, decided 2026-12-13 by the
-  user, verification round 29; marked skipped at the push before,
-  `push.taken_off_again()`, which dropped a mention with it); mentioned
-  by the to-do, the mention is pushed, "Ada added it (and mentioned
-  you)." (found the same day, verification round 29). Assigned again
-  after that, the new assignment is pushed.
+  taken off again within the minute is pushed all the same (decided
+  2026-12-17 by the user, review of the notification code, reversing
+  rounds 28 and 29: no push about it).
 - **Wording** (confirmed 2026-11-22): the heading "Push notifications",
   "When you're mentioned or assigned, also while Biwak isn't open; not
   in your quiet hours or while you're away.", "Notifications are blocked
