@@ -509,7 +509,10 @@ Decisions (2026-11-20 unless dated):
   `feed._others()` from an hour before the page's first one and on back
   along a run reaching below that, an hour at a time, not across
   midnight, an hour of real time also the night the clocks change
-  (decided 2026-12-17 by the user, verification round 34); found 2026-12-16 in verification round 33: a client saw
+  (decided 2026-12-17 by the user, verification round 34), following
+  only the moves the runs take, folder moves left out as by the
+  timeline (`timeline._move_kind()`, decided 2026-12-17 by the user,
+  verification round 34: another person's broke up the run read); found 2026-12-16 in verification round 33: a client saw
   "moved … to Shared" after moves through two internal lists begun more
   than an hour before, staff nothing), so a
   client never sees one staff see cancelled out. So are the same

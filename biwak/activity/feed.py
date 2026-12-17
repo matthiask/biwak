@@ -1169,11 +1169,16 @@ def _run_reach(changes, found):
     ``changes`` may reach beyond the toggles and moves known (``changes``
     and ``found``): ``_beyond()`` the oldest and the newest known where
     their runs (the same person's, each within ``_together()`` of the one
-    before) have one of ``changes``, else the oldest's and newest's time"""
-    from biwak.activity.timeline import who
+    before) have one of ``changes``, else the oldest's and newest's time;
+    only the moves ``timeline._move_kind()`` takes"""
+    from biwak.activity.timeline import _move_kind, who
 
     sequences = {}
     for event in sorted([*changes, *found], key=_time):
+        if event.action == Action.MOVED and _move_kind(event) is None:
+            # Left out of the runs as the timeline leaves them out (folder
+            # moves, decided 2026-12-17 by the user, verification round 34)
+            continue
         sequences.setdefault((event.item_id, _net_group(event)), []).append(event)
     ids = {e.pk for e in changes}
 

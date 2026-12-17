@@ -534,3 +534,54 @@ class ClocksChangeTest(SimpleTestCase):
         self.assertEqual(
             feed._beyond(event, -1), dt.datetime(2026, 10, 24, 22, 0, tzinfo=dt.UTC)
         )
+
+
+@time_machine.travel(NOW, tick=False)
+class FolderMovesInARunTest(FeedBase):
+    """Moves into and out of a folder don't net out and don't break up a
+    person's run (``timeline._move_kind()``), so reading back along a run
+    beyond the events read follows past another person's
+    (``feed._run_reach()``; decided 2026-12-17 by the user, verification
+    round 34)"""
+
+    def test_the_person_page(self):
+        shop = project("Shop", members=[self.ada, self.bob])
+        third = project("Third", members=[self.ada, self.bob])
+        doc = ops.create_doc(project=self.project, title="Kick-off", creator=self.ada)
+        drafts = ops.create_folder(project=third, title="Drafts", creator=self.bob)
+        Event.objects.all().delete()
+        for minutes, target in [(130, shop), (70, third)]:
+            at(
+                NOW - dt.timedelta(minutes=minutes),
+                ops.move_to_project,
+                doc,
+                project=target,
+                actor=self.ada,
+            )
+        for minutes, parent in [(45, drafts), (40, None)]:
+            at(
+                NOW - dt.timedelta(minutes=minutes),
+                ops.move_item,
+                doc,
+                parent=parent,
+                actor=self.bob,
+            )
+        at(
+            NOW - dt.timedelta(minutes=10),
+            ops.move_to_project,
+            doc,
+            project=self.project,
+            actor=self.ada,
+        )
+        # The first two moves beyond what the page reads
+        for _n in range(PAGE_SIZE - 2):
+            record(
+                actor=self.ada,
+                action=Action.CREATED,
+                project=self.project,
+                item=self.secret,
+            )
+        self.client.force_login(self.ada)
+        text = page_text(self.client.get(f"/people/{self.ada.pk}/"))
+        self.assertIn("Ada created Secret", text)
+        self.assertNotIn("moved Kick-off", text)
