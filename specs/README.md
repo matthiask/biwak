@@ -64,7 +64,7 @@ confirm: `decisions-to-confirm.md`.
 | `forwarding.md` | built | one address to forward mails to, filed as messages or to-dos |
 | `agent-skills.md` | built (0.63.0) | Claude Code skills in the CLI: triage, a mail into a to-do or message, weekly summary, handover |
 | `stale-todos.md` | built | to-dos marked obsolete, by hand or after 90 days untouched with a warning to staff; the weekly to-dos removed |
-| `integrations.md` | spec, questions open | integration accounts for tools: named, can't sign in, made by admins, reaching their projects; tokens that never expire, a mail to admins after 30 days unused |
+| `integrations.md` | spec, decided | integration accounts for tools: named, can't sign in, made by admins, reaching their projects; tokens that never expire, a mail to admins after 30 days unused |
 
 ## Writing a spec for a new part
 

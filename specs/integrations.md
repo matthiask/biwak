@@ -6,8 +6,8 @@ whether they were completed) get an account of their own, an
 **integration**, with API tokens that don't belong to a person. GitHub
 issue #15.
 
-**Status:** spec written (2026-12-16), not built. The questions below
-need the user first.
+**Status:** spec written (2026-12-16), its questions decided
+(2026-12-17), not built.
 
 **Depends on:** `api-cli.md` (personal tokens, `extend()`,
 `locks.check_actor()`), `access.md` (who sees what, externals, who
@@ -65,7 +65,7 @@ task:
 ## What follows
 
 What the decisions settle without another question; the rest is under
-"Questions".
+"Decided too".
 
 ### The account
 
@@ -117,7 +117,7 @@ What the decisions settle without another question; the rest is under
   projects, doesn't manage people, organizations or teams
   (`can_manage_members()` is false for it), isn't an admin and sees no
   "All projects". Whether it may add people to its own projects:
-  question 9.
+  "Decided too" 9.
 - **Deactivating it** (decided 1) goes through `activation.deactivate()`:
   its tokens are deleted then, as a person's are, and a request of its
   waiting for that is refused (`locks.check_actor()`). Activating it
@@ -137,7 +137,7 @@ What the decisions settle without another question; the rest is under
     account's kind, and `for_secret()` takes `expires_on` empty or not
     past). People's tokens keep their 30 days and single sign-on's
     three (`sso.token_counts()` and `token_expiry()` answer "no limit"
-    for an integration, whatever its organization, question 1).
+    for an integration, whatever its organization, "Decided too" 1).
   - `created_by`, the admin who made it (nullable, `SET_NULL`), shown
     in the list.
   - `last_used_on` as for people: the day's first request writes it
@@ -148,7 +148,7 @@ What the decisions settle without another question; the rest is under
 - **Read-only or read-write per token** (decided 2), chosen when it's
   made, as for personal tokens (no default: the admin decides).
 - **Made by admins only** (decided 1 and 3), on the integration's page
-  (below) and through the API (question 10): a title ("Workbench
+  (below) and through the API ("Decided too" 10): a title ("Workbench
   production") and the access; the secret is shown once, as on the API
   tokens page. Made under the integration's lock
   (`accounts.models.lock_active()`), refused when it was deactivated
@@ -176,7 +176,7 @@ What the decisions settle without another question; the rest is under
   transaction, the mails through the outbox
   (`biwak.outbox.sending.send()`, a new kind `integration`), in each
   admin's language.
-- Who gets it, how often and its wording: question 7.
+- Who gets it, how often and its wording: "Decided too" 7.
 
 ### What it is in the API and the CLI
 
@@ -219,9 +219,9 @@ What the decisions settle without another question; the rest is under
   - In the palette: "Go to integrations", "New integration" there, and
     the actions of an integration's page (`biwak/palette/actions.py`).
   - How people find it (the People page, a person menu entry) and where
-    integrations show among people: question 6.
+    integrations show among people: "Decided too" 6.
 - **Adding to projects** through the existing members' pages, API and
-  CLI (`add_member()`, `remove_member()`), with the rules of question 3.
+  CLI (`add_member()`, `remove_member()`), with the rules of "Decided too" 3.
 - **API** (`biwak/integrations/api.py`, registered in `biwak/api.py`),
   admins only, the pages' rules: `GET|POST /api/v1/integrations/`, `GET|PATCH
   /api/v1/integrations/{id}/` (name), `PUT|DELETE
@@ -229,8 +229,8 @@ What the decisions settle without another question; the rest is under
   /api/v1/integrations/{id}/deactivate/` and `…/activate/`, `GET|POST
   /api/v1/integrations/{id}/tokens/` (the secret only in the POST's
   answer), `DELETE /api/v1/integrations/{id}/tokens/{token_id}/`. Names
-  per question 10.
-- **CLI:** question 10; bump `cli/pyproject.toml`'s version.
+  per "Decided too" 10.
+- **CLI:** "Decided too" 10; bump `cli/pyproject.toml`'s version.
 - **Django admin** (`biwak.admin`): the user admin shows integrations
   read only ("Integrations are managed on the integrations page."), and
   its add form makes people only: making one there would skip the
@@ -243,26 +243,27 @@ What the decisions settle without another question; the rest is under
 - **Help:** a section "Integrations" in `docs/cli.md` and
   `docs/cli.de.md` (what they're for, admins make them, tokens never
   expire, the mail after 30 days unused, revoking, adding one to a
-  project); wherever question 6 shows them, the chapter saying so.
+  project); wherever "Decided too" 6 shows them, the chapter saying so.
 
-## Questions
+## Decided too (2026-12-17 by the user, issue #15)
 
-Everything the decisions don't settle, for the user, each with a
-recommendation.
+Everything the first decisions didn't settle, asked with a
+recommendation each; the user took every recommendation (decided
+2026-12-17 by the user, issue #15).
 
 **The account**
 
 1. **Its organization and how it shows.** None, shown by its name and
    a quiet "integration" mark (like "external" on the People page and a
    project's people page), the actor elsewhere (feed, comments,
-   histories) by its name alone like anybody. Or the own
-   organization's. *Recommended: none.* An organization decides sign-in
+   histories) by its name alone like anybody; not the own
+   organization's. *Decided so (2026-12-17 by the user, issue #15):* an organization decides sign-in
    and who fits it (`organizations.md`); an integration signs in
    nowhere, and with none its reach is an external's without a special
    case.
 2. **Its avatar.** An image admins upload (the profile images' rules,
    `people.md`), else a fixed icon (a plug) on the slate fill instead
-   of a drawn mark. *Recommended so:* the 35 drawn marks are for people
+   of a drawn mark. *Decided so (2026-12-17 by the user, issue #15):* the 35 drawn marks are for people
    (one per person in the settings), and a tool that looks like a
    person gets addressed like one.
 3. **Who adds it to projects.** Admins only, on a project's people page
@@ -270,7 +271,7 @@ recommendation.
    by own staff like anybody (it only narrows its reach); a project
    merged into another takes it along like its people
    (`merging-projects.md`), since its to-dos move there.
-   *Recommended so:* adding gives whoever holds its tokens a project's
+   *Decided so (2026-12-17 by the user, issue #15):* adding gives whoever holds its tokens a project's
    internal items, a decision like who may see limited projects; the
    user's "created by an admin" suggests admins decide its reach.
 
@@ -280,13 +281,13 @@ recommendation.
    check-in, in a team.** No to all: not in the people picker, the `@`
    list, teams or check-ins' people, and the API refuses it ("Newsletter
    outreach is an integration: it can't be assigned."). It still
-   assigns, mentions and subscribes people. *Recommended:* nobody reads
+   assigns, mentions and subscribes people. *Decided so (2026-12-17 by the user, issue #15):* nobody reads
    what it's given; a to-do assigned to it would wait for nobody. If
    Workbench ever needs to be handed work, that's a later decision.
 5. **Notifications for it.** None: it isn't subscribed to what it
    creates and is never told (no notification rows, no mail, no push,
    no digest; the API's lantern is empty). Subscribers of its items are
-   told about its changes as about anybody's. *Recommended:* it polls
+   told about its changes as about anybody's. *Decided so (2026-12-17 by the user, issue #15):* it polls
    what it made (`api-cli.md`, webhooks); notifications for it would
    pile up unread, and it has no address to mail.
 6. **Where it's listed.** A project's people page lists it among the
@@ -300,7 +301,7 @@ recommendation.
    doesn't count as a staff member: not in "All projects"' active staff,
    "No active staff member" and the deactivation's "only active staff
    member" (`handover.md`), nor among the stale to-dos' recipients
-   (`stale-todos.md`). *Recommended so:* seen where its work shows,
+   (`stale-todos.md`). *Decided so (2026-12-17 by the user, issue #15):* seen where its work shows,
    never mistaken for somebody looking after a project.
 
 **Tokens and the mail**
@@ -315,18 +316,18 @@ recommendation.
    text: "The token "Workbench production" of Newsletter outreach was
    last used on 16 Nov 2026 (or: was never used since it was made on
    16 Nov 2026). If its task stopped, it may need looking after;
-   if it isn't needed any more, revoke it: <link>". *Recommended so:*
+   if it isn't needed any more, revoke it: <link>". *Decided so (2026-12-17 by the user, issue #15):*
    one mail that leads to the page where it's fixed, not one a day.
 8. **An existing personal token turned into an integration's.** No:
    an admin makes a new token and Workbench's setting changes once; what
-   the personal token made stays the person's. *Recommended:* a token's
+   the personal token made stays the person's. *Decided so (2026-12-17 by the user, issue #15):* a token's
    secret was handed out as a person's; carrying it over means a second
    way to make tokens for one migration.
 9. **What its tokens may do beyond the content of its projects.**
    Nothing beyond what externals may: no adding or inviting people to
    its projects, no project settings that only own staff change
    (all-access or limited, removing members), no organizations or
-   teams. *Recommended:* "as staff in its projects" read as its work in
+   teams. *Decided so (2026-12-17 by the user, issue #15):* "as staff in its projects" read as its work in
    them; who works on a project stays a person's decision.
 10. **The names in the CLI and the API, and tokens through the API.**
     `biwak integrations` (lists; `--inactive`), `integrations show|create
@@ -337,7 +338,7 @@ recommendation.
     INTEGRATION TITLE --access read|write` (prints the secret once),
     `integration-tokens delete ID`; adding to a project stays `biwak
     members add`. Admins may make tokens through the API too.
-    *Recommended so:* API first (`SPEC.md`); the single sign-on setting
+    *Decided so (2026-12-17 by the user, issue #15):* API first (`SPEC.md`); the single sign-on setting
     stays off the API because it loosens sign-in, while a token made
     here reaches only the integration's projects.
 
@@ -367,7 +368,7 @@ recommendation.
    in by code, passkey, single sign-on or the admin's login; it gets no
    notification, mail, push or digest; tests as staff, client and the
    integration.
-5. **Being picked and listed** as the questions decide: pickers, `@`
+5. **Being picked and listed** as "Decided too" says: pickers, `@`
    list, teams, check-ins, the people pages, the palette, "All
    projects", the deactivation question and the stale to-dos'
    recipients, each tested.
@@ -378,7 +379,7 @@ recommendation.
    `biwak/api_conventions.py`; `is_integration` on `PersonOut`; the
    personal settings' endpoints refuse an integration's token; tested as
    admin, staff, client and the integration's own token.
-8. **CLI** commands as question 10 decides, with `--json`, tested
+8. **CLI** commands as "Decided too" 10 decides, with `--json`, tested
    through `biwak/test_cli.py`'s way; `cli/pyproject.toml` bumped; the
    CLI names an integration actor (no crash on `is_integration`).
 9. **Admin:** the user admin read only for integrations, its add form
