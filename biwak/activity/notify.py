@@ -5,10 +5,8 @@
 mails, merged per item or as a daily digest.
 """
 
-import datetime as dt
-
 from django.db import models, transaction
-from django.db.models import F, Q
+from django.db.models import Q
 from django.utils import timezone
 from django.utils.text import get_text_list
 from django.utils.translation import gettext, ngettext
@@ -410,65 +408,6 @@ def event_mentions(event):
     return Mention.objects.filter(item=event.item_id, comment=comment)
 
 
-def answers_not_wanted(user, notifications):
-    """The IDs of the person's notifications of new check-in answers they
-    don't get a mail each for any more: switched the question to the
-    summary or to none since; not those mentioning them (decided
-    2026-12-05 by the user, verification round 18, like summaries'
-    retries). Unsubscribing is ``operations._skip_waiting()``'s: those
-    subscribed to the answer itself still get it (decided 2026-11-29).
-    Nor those of late answers, given after their occurrence was
-    summarized, unless its summary waits for the person (``HeldSummary``):
-    no summary carries them (decided 2026-12-07 by the user, verification
-    round 19)."""
-    from biwak.checkins.models import (
-        DEFAULT_MODE,
-        Answer,
-        HeldSummary,
-        Mode,
-        QuestionMail,
-    )
-
-    created = [
-        n
-        for n in notifications
-        if n.event.action == Action.CREATED
-        and user.pk not in n.event.data.get("mentioned", ())
-    ]
-    # Answer ID: its question's
-    answers = dict(
-        Item.objects.filter(
-            pk__in={n.event.item_id for n in created}, kind=Kind.ANSWER
-        ).values_list("pk", "parent_id")
-    )
-    if not answers:
-        return set()
-    questions = set(answers.values())
-    modes = dict(
-        QuestionMail.objects.filter(question__in=questions, user=user).values_list(
-            "question", "mode"
-        )
-    )
-    summarized = set(
-        Answer.objects
-        .filter(
-            item__in=answers,
-            item__created_at__gt=F("occurrence__summarized_at"),
-        )
-        .exclude(
-            occurrence__in=HeldSummary.objects.filter(user=user).values("occurrence")
-        )
-        .values_list("item", flat=True)
-    )
-    return {
-        n.pk
-        for n in created
-        if (question := answers.get(n.event.item_id))
-        and n.event.item_id not in summarized
-        and Mode(modes.get(question, DEFAULT_MODE)) != Mode.EACH
-    }
-
-
 @transaction.atomic
 def _tell(people, event):
     """One unsent notification per person and event (a constraint, so two
@@ -501,9 +440,6 @@ def _tell(people, event):
             last_sent[user] = created_at
     seen_pushes = _seen_pushes(event, existing.filter(user__in=unsent | set(revived)))
     if revived:
-        # A new mail: its own 24 hours of trying, as its push gets its own
-        # (found 2026-12-05, verification round 18: it kept how long the
-        # mail before was tried, ``outbox.sending.tried()``)
         Notification.objects.filter(pk__in=revived.values()).update(
             sent_at=None,
             skipped=False,
@@ -511,7 +447,6 @@ def _tell(people, event):
             waiting_since=now,
             read_at=None,
             held_at=None,
-            tried_for=dt.timedelta(),
             pushed_at=None,
             push_tried_at=None,
             push_skipped=False,
@@ -527,37 +462,11 @@ def _tell(people, event):
     # Sent meanwhile (send_mails claimed it): that mail has the change
     # already, which is told before this notify() runs. Read in the lantern
     # meanwhile: unread again, the change is new (specs/lantern.md).
-    # Read: what's new waits from now (``mails.WAIT_AT_MOST``), a new mail
-    # with its own 24 hours of trying, as when revived (found 2026-12-07,
-    # verification round 19: one put back kept how long it was tried)
+    # Read: what's new waits from now (``mails.WAIT_AT_MOST``)
     existing.filter(user__in=unsent, sent_at=None, read_at__isnull=False).update(
-        waiting_since=now, tried_for=dt.timedelta()
+        waiting_since=now
     )
     existing.filter(user__in=unsent, sent_at=None).update(created_at=now, read_at=None)
-    # Marked unread by hand (never mailed): a first mention merged in since
-    # tells them, mailed and pushed (decided 2026-11-28, specs/lantern.md)
-    marked = dict(
-        existing.filter(
-            user__in=unsent, sent_at=None, marked_unread_at__isnull=False
-        ).values_list("user", "marked_unread_at")
-    )
-    if marked:
-        mentioned_after_marking = {
-            user
-            for user, created_at in event_mentions(event)
-            .filter(user__in=marked)
-            .values_list("user", "created_at")
-            if created_at > marked[user]
-        }
-        # Its own 12 hours of trying, as when revived (found 2026-11-29,
-        # verification), and its mail its own 24 (2026-12-07, round 19)
-        existing.filter(user__in=mentioned_after_marking, sent_at=None).update(
-            marked_unread_at=None,
-            pushed_at=None,
-            push_tried_at=None,
-            waiting_since=now,
-            tried_for=dt.timedelta(),
-        )
     for pk, seen_at in seen_pushes.items():
         if seen_at is None:
             # A mention new since: its own 12 hours of trying, as when

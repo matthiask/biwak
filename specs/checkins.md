@@ -408,11 +408,11 @@ Traps the tests cover (`schedule.py`):
   subscribers; everybody else gets nothing per answer unless mentioned.
   "Each" counts only while the person is subscribed to the question (decided 2026-11-21): a choice left from before
   unsubscribing doesn't bring the answers back. Switched to the summary
-  or to none, an answer's mail not sent yet, held or
-  retried, isn't sent, unless it mentions them (decided 2026-12-05 by
-  the user, verification round 18: it went, with the summary too;
-  `notify.answers_not_wanted()`, `mail-sending.md`). **A late answer's
-  mail is kept** (decided 2026-12-07 by the user, verification round 19:
+  or to none, an answer's mail told already still goes, sent, held or
+  retried (decided 2026-12-17 by the user, review of the notification
+  code, reversing 2026-12-05's `answers_not_wanted()`; rough edge,
+  accepted: such an answer may come in its mail and in the summary
+  too). **A late answer's mail is kept** (decided 2026-12-07 by the user, verification round 19:
   switched to the summary after the occurrence was summarized, it was
   marked sent without a mail, though no summary carried it): an answer
   given after its occurrence's `summarized_at` keeps its mail, unless

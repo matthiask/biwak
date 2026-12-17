@@ -430,26 +430,6 @@ class WhatPushesTest(PushBase):
         self.edit_notes(f"Four poles, {mentions.syntax(self.bob)}?", 61)
         self.assertEqual(push.send_due(self.start + dt.timedelta(minutes=90)), 0)
 
-    def test_a_mention_after_marking_unread_gets_its_own_hours(self):
-        """Its 12 hours of trying start again, as for one marked sent
-        without a mail and told again (found 2026-11-29, verification)"""
-        self.act(lambda: ops.update_todo(self.todo, actor=self.ada, notes="Two poles"))
-        long_ago = timezone.now() - dt.timedelta(hours=13)
-        Notification.objects.filter(user=self.bob).update(
-            marked_unread_at=timezone.now(),
-            pushed_at=long_ago,
-            push_tried_at=long_ago,
-        )
-        with time_machine.travel(self.later(1), tick=False):
-            self.act(
-                lambda: ops.update_todo(
-                    self.todo,
-                    actor=self.ada,
-                    notes=f"Two poles, {mentions.syntax(self.bob)}?",
-                )
-            )
-        self.assertEqual(push.send_due(self.later(13)), 1)
-
     def test_nothing_without_keys(self):
         self.mention(self.bob)
         with override_settings(WEBPUSH_VAPID_PRIVATE_KEY=""):

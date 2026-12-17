@@ -9,15 +9,13 @@ import time_machine
 from django.utils import timezone
 
 from biwak.accounts.operations import end_away, set_away
-from biwak.activity import mentions
 from biwak.activity.mails import send_mails
-from biwak.activity.models import Notification
 from biwak.activity.operations import set_notification_settings, unsubscribe
 from biwak.checkins import operations as ops
 from biwak.checkins.models import Answer, HeldSummary, Mode
 from biwak.checkins.support import CheckinTestCase, at
 from biwak.outbox import sending as outbox
-from biwak.outbox.models import Kind as MailKind, OutgoingMail
+from biwak.outbox.models import OutgoingMail
 from biwak.outbox.test_sending import failing
 
 
@@ -348,120 +346,28 @@ class AnswerMailRetryTest(CheckinTestCase):
 
 
 class AnswerMailNotWantedTest(CheckinTestCase):
-    """A mail per answer whose person switched the question to the summary
-    or to none since isn't sent, retried, held or not mailed yet, unless
-    it mentions them (decided 2026-12-05 by the user, verification round
-    18: it went, with the summary too), like summaries' retries"""
+    """A mail per answer goes as it was told, also when its person switched
+    the question to the summary or to none since (decided 2026-12-17 by
+    the user, review of the notification code, reversing 2026-12-05's
+    dropping it)"""
 
-    def setUp(self):
-        super().setUp()
+    def test_switched_before_the_mail(self):
         self.run_at("2027-03-22 09:00")
         ops.set_mail_mode(self.item, user=self.bob, mode=Mode.EACH)
         self.sent()
-
-    def answer(self, content="Fine"):
         with (
             time_machine.travel(at("2027-03-22 10:00"), tick=False),
             self.captureOnCommitCallbacks(execute=True),
         ):
-            ops.answer(self.item, user=self.ada, content=content)
+            ops.answer(self.item, user=self.ada, content="Fine")
         self.sent()
-
-    def send(self, text):
-        with (
-            time_machine.travel(at(text), tick=False),
-            self.captureOnCommitCallbacks(execute=True),
-        ):
-            send_mails(now=at(text))
-
-    def mail_failing(self):
-        self.answer()
-        with failing(), self.assertLogs("biwak.outbox.sending", "WARNING"):
-            self.send("2027-03-22 10:11")
-
-    def retry(self, text="2027-03-22 10:13"):
-        with (
-            time_machine.travel(at(text), tick=False),
-            self.captureOnCommitCallbacks(execute=True),
-        ):
-            return outbox.retry(now=at(text))
-
-    def assert_dropped(self):
-        self.assertEqual(self.retry(), {outbox.DROPPED: 1})
-        self.assertEqual(self.sent(self.bob), [])
-        row = OutgoingMail.objects.get(
-            recipients=[self.bob.email], kind=MailKind.NOTIFICATION
-        )
-        self.assertTrue(
-            row.last_error.startswith(
-                "Not sent: the recipient doesn't get a mail for each answer any more."
-            )
-        )
-
-    def test_switched_to_the_summary(self):
-        self.mail_failing()
         ops.set_mail_mode(self.item, user=self.bob, mode=Mode.SUMMARY)
-        self.assert_dropped()
-
-    def test_switched_to_none(self):
-        self.mail_failing()
-        ops.set_mail_mode(self.item, user=self.bob, mode=Mode.NONE)
-        self.assert_dropped()
-
-    def test_still_each(self):
-        self.mail_failing()
-        self.assertEqual(self.retry(), {outbox.SENT: 1})
+        with (
+            time_machine.travel(at("2027-03-22 10:11"), tick=False),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            send_mails(now=at("2027-03-22 10:11"))
         self.assertEqual(len(self.sent(self.bob)), 1)
-
-    def test_mentioned(self):
-        self.answer(f"Ask {mentions.syntax(self.bob)}")
-        with failing(), self.assertLogs("biwak.outbox.sending", "WARNING"):
-            self.send("2027-03-22 10:11")
-        ops.set_mail_mode(self.item, user=self.bob, mode=Mode.SUMMARY)
-        self.assertEqual(self.retry(), {outbox.SENT: 1})
-        self.assertEqual(len(self.sent(self.bob)), 1)
-
-    def test_with_a_comment(self):
-        """Built again without the answer"""
-        from biwak.items import operations as item_ops
-
-        self.answer()
-        answer = Answer.objects.get().item
-        with (
-            time_machine.travel(at("2027-03-22 10:01"), tick=False),
-            self.captureOnCommitCallbacks(execute=True),
-        ):
-            item_ops.add_comment(
-                answer, author=self.ada, content=f"And {mentions.syntax(self.bob)}?"
-            )
-        with failing(), self.assertLogs("biwak.outbox.sending", "WARNING"):
-            self.send("2027-03-22 10:12")
-        ops.set_mail_mode(self.item, user=self.bob, mode=Mode.SUMMARY)
-        self.assertEqual(self.retry(), {outbox.REBUILT: 1})
-        self.send("2027-03-22 10:14")
-        (message,) = self.sent(self.bob)
-        self.assertIn("Ada Example commented", message.body)
-        # The answer is still in the lantern, marked sent without a mail
-        self.assertTrue(
-            Notification.objects.get(user=self.bob, event__action="created").skipped
-        )
-
-    def test_not_mailed_yet(self):
-        self.answer()
-        ops.set_mail_mode(self.item, user=self.bob, mode=Mode.SUMMARY)
-        self.send("2027-03-22 10:11")
-        self.assertEqual(self.sent(self.bob), [])
-
-    def test_held(self):
-        """Put back while the person's mails wait, then switched"""
-        self.mail_failing()
-        self.bob.quiet_hours = True
-        self.bob.working_until = dt.time(10, 12)
-        self.bob.save()
-        self.assertEqual(self.retry(), {outbox.HELD: 1})
-        ops.set_mail_mode(self.item, user=self.bob, mode=Mode.SUMMARY)
-        self.send("2027-03-23 08:00")
-        self.assertEqual(self.sent(self.bob), [])
 
 
 class SwitchingModesTest(CheckinTestCase):
@@ -562,19 +468,6 @@ class SwitchingModesTest(CheckinTestCase):
         self.send("2027-03-23 08:11")
         (message,) = self.sent(self.bob)
         self.assertIn("Fine", message.body)
-
-    def test_to_the_summary_before_it(self):
-        """An answer's mail retried after the summary carried it: dropped
-        (decided 2026-12-05, verification round 18)"""
-        self.switch("2027-03-22 09:30", Mode.EACH)
-        self.answer("2027-03-22 10:00")
-        with failing(), self.assertLogs("biwak.outbox.sending", "WARNING"):
-            self.send("2027-03-22 10:11")
-        self.switch("2027-03-22 10:12", Mode.SUMMARY)
-        self.run_at("2027-03-23 07:00")
-        self.assertEqual(len(self.sent(self.bob)), 1)
-        self.at("2027-03-23 07:05", lambda: outbox.retry(now=at("2027-03-23 07:05")))
-        self.assertEqual(self.sent(self.bob), [])
 
 
 class QuestionNotDueTest(CheckinTestCase):

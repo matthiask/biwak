@@ -58,12 +58,10 @@ coming in are `notifications.md`.
   hours (found 2026-12-04, the risks of verification round 16: each
   new row restarted the 24 hours, so while the mailer was down a mail
   held every evening was never given up and the admins never told). A
-  notification skipped or read and then told again (a mention,
-  `notify._tell()`) is a new mail: it starts its own 24 hours, as its
-  push does (found 2026-12-05, verification round 18: it kept the
-  mail before's `tried_for` and was given up after the rest of that
-  mail's 24 hours; found 2026-12-07, verification round 19: so did one
-  put back and read, or marked unread by hand, and then told again). A
+  notification skipped or read and then told again keeps the
+  `tried_for` it had (decided 2026-12-17 by the user, review of the
+  notification code, reversing rounds 18–19's fresh 24 hours; rough
+  edge, accepted: it may be given up sooner). A
   mail released from waiting gets its attempts again (decided
   2026-12-04 by the user: "Holding a mail is great, but expiring a
   mail which didn't go out when the contents still would be
@@ -135,18 +133,11 @@ coming in are `notifications.md`.
   during quiet hours) is also given up when its recipient read
   everything it tells about meanwhile ("Not sent: the recipient read it
   in Biwak.") or unsubscribed from its item after the last change it
-  tells about ("Not sent: the recipient unsubscribed."), or when it tells
-  only of new check-in answers of a question its person switched to the
-  summary or to none since ("Not sent: the recipient doesn't get a mail
-  for each answer any more."; not those mentioning them, nor late
-  answers given after their occurrence's summary, decided 2026-12-07,
-  `checkins.md`; decided 2026-12-05 by the user, verification round
-  18: it went, with the summary too, like summaries' retries
-  `_not_theirs()`; `notify.answers_not_wanted()`). With more in it, it's
-  built again without them ("Not sent: the recipient doesn't get a mail
-  for each answer any more, the mail is built again."), and those put
-  back or not mailed yet are marked sent without a mail when the mail is
-  built (`activity.mails._prepare()`, kept in the lantern). One with a
+  tells about ("Not sent: the recipient unsubscribed."). A check-in
+  answer's mail goes also when its person switched the question to the
+  summary or to none since (decided 2026-12-17 by the user, review of
+  the notification code, reversing 2026-12-05's
+  `notify.answers_not_wanted()`). One with a
   comment deleted, or edited after the mail was built, meanwhile isn't
   sent with the old text but built again (decided 2026-12-03 by the
   user, verification round 14, replacing 2026-12-02's giving up when

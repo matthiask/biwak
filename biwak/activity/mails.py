@@ -1016,8 +1016,6 @@ def _mail(user, pks, now, build, kind):
 
 
 def _prepare(user, pks, now, build, kind):
-    from biwak.activity.notify import answers_not_wanted
-
     claimed = _claim(pks, now)
     if not claimed:
         return False
@@ -1031,11 +1029,6 @@ def _prepare(user, pks, now, build, kind):
         claimed,
     )
     deliverable = _deliverable(claimed, user, others=others)
-    # New answers of a question switched to the summary or to none since:
-    # marked sent without a mail, like a dropped retry (decided 2026-12-05
-    # by the user, verification round 18)
-    unwanted = answers_not_wanted(user, deliverable)
-    deliverable = [n for n in deliverable if n.pk not in unwanted]
     if others:
         hidden = _cancelled(claimed, others, user)
         Notification.objects.filter(
@@ -1053,7 +1046,7 @@ def _prepare(user, pks, now, build, kind):
     # About an item trashed or hidden from them for now: kept, marked sent
     # without a mail (``skipped``), so restoring brings them back unread in the lantern,
     # not mailed late (decided 2026-11-28). The rest never sent: gone.
-    unseen = _unseen(claimed, user) | unwanted
+    unseen = _unseen(claimed, user)
     Notification.objects.filter(
         pk__in={n.pk for n in claimed} - set(sent) - unseen
     ).delete()

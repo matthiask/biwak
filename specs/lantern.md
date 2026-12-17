@@ -259,9 +259,9 @@ verification round 2).
   **Marked unread means no mail** (decided 2026-11-21): such a
   notification is never mailed afterwards
   (`Notification.marked_unread_at`); an edit merged into it stays
-  unmailed, a new event is mailed as usual. An edit merged into it that
-  mentions them for the first time since is mailed and pushed (decided
-  2026-11-28: a first mention tells, `notify._tell()`). Reading clears
+  unmailed, a new event is mailed as usual, also when it mentions them
+  for the first time (decided 2026-12-17 by the user, review of the
+  notification code, reversing 2026-11-28's mailing it). Reading clears
   the mark: an edit merged in after reading is mailed and pushed as
   usual (decided 2026-11-29 by the user, verification round 4: it stayed
   unmailed for good).
