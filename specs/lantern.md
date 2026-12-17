@@ -154,16 +154,11 @@ verification round 2).
   as the feed's (decided 2026-12-08 by the user, verification round
   21): `lantern.page()` reads on (`read_on()`, the menu's too) past what `wanted()` leaves out until
   it has its 50 entries and one more, or nothing is left, and links on
-  only when there is that one more. A page doesn't split a creation's
-  one line from its assignments: an assignment's creation beyond the
-  edge is looked up and the page ends below it, with what came in
-  between (`lantern._to_creations()`, decided 2026-12-13 by the user,
-  verification round 28: "assigned you." on one page, "added it." on
-  the next), and so are the creations the assignments among what it
-  added join, to-dos added and assigned interleaved (found 2026-12-13,
-  verification round 29: only the page's own rows were looked up). The menu's cuts stay: its 30 read ones (`MENU_READ`) and
-  its 100 unread ones may still split them (both accepted by the user
-  the same day).
+  only when there is that one more. A page's edge may split a
+  creation's one line from its assignments, as the menu's cuts (its 30
+  read ones, `MENU_READ`, and its 100 unread ones) may (decided
+  2026-12-17 by the user, review of the notification code, reversing
+  rounds 28–29's `lantern._to_creations()`).
 - **Bookmarking** (decided 2026-11-21; "Bookmark", not "Pin", which
   stays the board's): an entry's item can be bookmarked (the existing
   bookmarks, `lantern.bookmark()`, `unbookmark()`); bookmarked items with

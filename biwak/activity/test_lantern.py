@@ -1976,79 +1976,22 @@ class CreatedAndAssignedTest(LanternTestCase):
         self.assertNotIn("assigned Ada", page)
 
     def test_a_pages_edge(self):
-        """The page looks up the creation beyond its edge and ends below it,
-        with what happened in between (decided 2026-12-13 by the user,
-        verification round 28: "assigned you." on one page, "added it." on
-        the next)"""
-        dan = person("Dan")
+        """A page's edge may split a creation's line from its assignment,
+        as the menu's cuts do (decided 2026-12-17 by the user, review of the
+        notification code, reversing rounds 28–29's looking beyond it)"""
         subscribe(self.bob, self.shared)
         todo = self.act(
-            lambda: ops.create_todo(
-                todolist=self.shared,
-                title="New",
-                creator=self.ada,
-                assignees=[self.bob],
-            )
+            lambda: ops.create_todo(todolist=self.shared, title="New", creator=self.ada)
         )
-        self.comment(self.todo)
-        self.act(lambda: ops.assign(todo, [dan], actor=self.ada))
-        groups, cursor = lantern.page(self.bob, size=1)
-        self.assertIsNone(cursor)
-        self.assertEqual(
-            [[n.line for n in entries] for _item, entries in groups],
-            [
-                ["Ada Example commented:"],
-                ["Ada Example added it and assigned you, Dan Example."],
-            ],
-        )
-        # Something older still on the next page
         Notification.objects.filter(user=self.bob).update(
-            created_at=timezone.now() + dt.timedelta(minutes=5)
+            created_at=timezone.now() - dt.timedelta(seconds=30)
         )
-        older = self.comment(self.todo)
-        Notification.objects.filter(event__data__comment=older.pk).update(
-            created_at=timezone.now()
-        )
+        self.act(lambda: ops.assign(todo, [self.bob], actor=self.ada))
         groups, cursor = lantern.page(self.bob, size=1)
-        self.assertEqual(len(groups), 2)
-        more, cursor = lantern.page(self.bob, size=1, before=cursor)
+        self.assertIsNotNone(cursor)
         self.assertEqual(
-            [[n.line for n in entries] for _item, entries in more],
-            [["Ada Example commented:"]],
-        )
-        self.assertIsNone(cursor)
-
-    def test_interleaved_at_a_pages_edge(self):
-        """To-dos added and assigned interleaved: the creations the added
-        rows' assignments join are looked up too (decided 2026-12-13 by the
-        user, verification round 29: "Ada assigned you." split from its
-        creation on the next page)"""
-        subscribe(self.bob, self.shared)
-
-        def create(title):
-            return self.act(
-                lambda: ops.create_todo(
-                    todolist=self.shared, title=title, creator=self.ada
-                )
-            )
-
-        first = create("First")
-        second = create("Second")
-        self.act(lambda: ops.assign(first, [self.bob], actor=self.ada))
-        create("Third")
-        self.act(lambda: ops.assign(second, [self.bob], actor=self.ada))
-        groups, cursor = lantern.page(self.bob, size=1)
-        self.assertIsNone(cursor)
-        lines = {
-            item.title: [n.line for n in entries if n.line] for item, entries in groups
-        }
-        self.assertEqual(
-            lines,
-            {
-                "First": ["Ada Example added it and assigned you."],
-                "Second": ["Ada Example added it and assigned you."],
-                "Third": ["Ada Example added it."],
-            },
+            [[n.event.action for n in entries] for _item, entries in groups],
+            [["assigned"]],
         )
 
 
