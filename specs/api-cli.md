@@ -19,7 +19,9 @@ API first: everything the web interface does is possible through the API
   creates one (`/accounts/cli-login/`). Tools running unattended use
   an integration account's tokens instead, made by admins, never
   expiring (`integrations.md`, decided 2026-12-16 by the user, issue
-  #15; not built yet). Tokens count in days, in the
+  #15; built 2026-12-17: `/integrations/`, `biwak integrations`, `biwak
+  integration-tokens`). Their tokens refuse the personal settings'
+  endpoints (403). Tokens count in days, in the
   installation's time zone (decided 2026-12-08 by the user, verification
   round 21): `last_used_on` and `expires_on` (they were `last_used_at`
   and `expires_at`, times; `accounts/0036` kept the data as their days),

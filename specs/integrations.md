@@ -7,7 +7,16 @@ whether they were completed) get an account of their own, an
 issue #15.
 
 **Status:** spec written (2026-12-16), its questions decided
-(2026-12-17), not built.
+(2026-12-17), built (2026-12-17, branch `integrations`): `User.is_integration`
+with no address, tokens without an expiry (`APIToken.created_by`,
+`unused_told_on`), `biwak/integrations/` (operations, the pages
+`/integrations/` and `/integrations/<id>/`, the API, the mail about
+unused tokens in `fairy_tasks`), the exclusions from pickers, `@`,
+teams, check-ins, notifications and staff counts, the People pages'
+"Integrations" groups, the palette, the read-only admin, `biwak
+integrations` and `biwak integration-tokens` (CLI 0.103.0) and the
+help's section. Choices made while building, to confirm: "Chosen while
+building".
 
 **Depends on:** `api-cli.md` (personal tokens, `extend()`,
 `locks.check_actor()`), `access.md` (who sees what, externals, who
@@ -341,6 +350,47 @@ recommendation each; the user took every recommendation (decided
     *Decided so (2026-12-17 by the user, issue #15):* API first (`SPEC.md`); the single sign-on setting
     stays off the API because it loosens sign-in, while a token made
     here reaches only the integration's projects.
+
+## Chosen while building (2026-12-17, to confirm)
+
+What the decisions didn't settle, chosen conservatively while building;
+each to confirm by the user.
+
+1. **A project's people page** shows integrations in a group of their
+   own, "Integrations", after the organizations' groups (not among an
+   organization's people: they have none), with the mark, for
+   everybody who sees the members.
+2. **Its page and its rows** on the People pages offer nothing of a
+   person's (no rename, away, invitation, activate or deactivate, no
+   change of organization): admins get "Manage the integration",
+   leading to `/integrations/<id>/`, the one place it's managed.
+3. **Deactivating and activating** on `/integrations/<id>/` ask their
+   own questions ("Its tokens are revoked and whatever uses them is
+   refused. What it did stays.", "Its revoked tokens don't come back:
+   make a new one.") instead of the person ones, through the same
+   `activation.py` operations. Resetting the sign-in is refused ("An
+   integration doesn't sign in: revoke its tokens on its page.").
+4. **The personal settings' endpoints refused** to its tokens (403
+   "Integrations have no personal settings."): `me/` (PUT), `me/image/`,
+   `me/away/`, `me/notifications/`, `push-subscriptions/`, the token
+   list `tokens/`, and `tokens/{id}/` (DELETE) except its own current
+   token, so a tool may still revoke the token it holds (as `biwak
+   logout` does). The notification levels of projects and items aren't
+   refused: it's never told anyway.
+5. **Assigning it through the API** names it ("Newsletter outreach is
+   an integration: it can't be assigned.") only when it's a member of
+   the to-do's project, so the answer tells nobody about integrations
+   elsewhere; otherwise the usual "Only people who can see the to-do
+   can be assigned."
+6. **Its short name** is its full name (no first name to shorten to);
+   its unused-token mail is a mail about the installation like the
+   other admins' mails: the outbox holds it for working time but
+   doesn't skip an admin on "No mails".
+7. **`biwak integration-tokens delete ID`** finds the token's
+   integration among the active ones (the API's path names both, as
+   decided); deactivated integrations have no tokens to revoke.
+8. **Teams** it sees as externals do (`teams.can_see()`: staff and
+   externals see teams, clients don't), never changing them.
 
 ## Done when
 

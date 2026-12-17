@@ -371,6 +371,13 @@ audit log), delete only without people. Externals manage none
   under the headings; "Invited" keeps the oldest invitation first within
   each group.
   Invitations and the "Invited" filter: `activation.md`.
+- **Integrations** (`integrations.md`, decided 2026-12-17 by the user,
+  issue #15), the accounts of tools, under their own heading
+  "Integrations" at the end, for own staff, with the quiet
+  "integration" mark; admins get a link "Integrations" to
+  `/integrations/`. A project's people page shows its integrations in
+  their own group after the organizations', for everybody seeing the
+  members.
 - Teams, at the end for staff: `teams.md`.
 
 ## Projects and organizations
