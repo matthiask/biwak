@@ -7,8 +7,6 @@ clients only see events of the time the item was visible to them
 (``Event.is_client_visible``, specs/access.md).
 """
 
-import datetime as dt
-
 from django.conf import settings
 from django.db import models
 from django.utils import timezone
@@ -340,11 +338,6 @@ class Notification(models.Model):
         related_name="notifications",
         verbose_name=_("mail"),
     )
-    # Unused since 2026-12-17 (removed mentions stay told, review of the
-    # notification code); dropped in a later deploy
-    removed_mention_at = models.DateTimeField(
-        _("removed mention at"), null=True, blank=True
-    )
     # Marked sent without a mail (unsubscribing, an item hidden from them,
     # an address which bounced): not mailed, so it doesn't end an edit
     # session (``operations.record()``), and a later change to the event
@@ -361,19 +354,10 @@ class Notification(models.Model):
     # Waiting for the person's working time or return (specs/quiet-hours.md):
     # what waited goes out as one mail
     held_at = models.DateTimeField(_("held at"), null=True, blank=True)
-    # Unused since 2026-12-17 (the review of the notification code: retries
-    # go as built), dropped in a later deploy
-    tried_for = models.DurationField(_("tried for"), default=dt.timedelta)
     # Pushed to the person's devices, or not to be pushed any more (away,
     # not deliverable, before their first device; never again once set,
     # specs/web-push.md)
     pushed_at = models.DateTimeField(_("pushed at"), null=True, blank=True)
-    # Unused since 2026-12-17 (the review of the notification code: pushed
-    # at most once, given up 12 hours after the notification), dropped in a
-    # later deploy
-    push_tried_at = models.DateTimeField(_("push tried at"), null=True, blank=True)
-    push_skipped = models.BooleanField(_("push skipped"), default=False)
-    push_dropped = models.BooleanField(_("push dropped"), default=False)
 
     class Meta:
         ordering = ["created_at", "pk"]

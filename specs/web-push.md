@@ -192,7 +192,9 @@ In this order, each step with its tests:
   (2026-11-29), `push_skipped` (round 7), `push_dropped` (round 13),
   pushing a mention merged in again (`_seen_pushes()`, round 6) and the
   12 hours counted from the first try in working time
-  (`push_tried_at`, `_tried_for()`, round 4) were reversed 2026-12-17 by the user, review of the notification code.
+  (`push_tried_at`, `_tried_for()`, round 4) were reversed 2026-12-17
+  by the user, review of the notification code; their columns were
+  dropped in the same deploy.
 - **No locks while sending** (decided 2026-11-23, from a review): a
   group's notifications are claimed in a short transaction (`_claim()`:
   `select_for_update(skip_locked=True)`, `pushed_at` set), the push

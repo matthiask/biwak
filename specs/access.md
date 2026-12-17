@@ -162,10 +162,11 @@ through every entry point (`AGENTS.md`).
   them (`due.known_assignee()`, 2026-11-28; the pages' filters offer
   clients nobody by name, an ID there is refused). The
   feed API's event data (`mentioned`, `assigned`, `people`, `assignees`,
-  by ID) lists only those too (`event_out()`); `unmentioned`, bookkeeping
-  older events still have (whom a removed mention no longer told until
-  2026-12-17), is left out for everybody (found 2026-12-02, verification round 13: clients
-  read it in the feed and the lantern).
+  by ID) lists only those too (`event_out()`). `unmentioned`, the
+  bookkeeping of removed mentions until 2026-12-17, was left out for
+  everybody (found 2026-12-02, verification round 13: clients read it
+  in the feed and the lantern); a migration removed it from the events
+  with the rule (`activity` 0041, 2026-12-17).
   **Pickers** neither offer nor drop them (found 2026-11-28,
   verification round 2: they were named with avatar): the to-do's edit
   form and `PATCH todos/{id}/` (`assignable_or_assigned()`), "Assign…"

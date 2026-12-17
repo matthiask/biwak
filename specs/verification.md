@@ -6451,5 +6451,11 @@ tests, most of the recent bugs among them.
 
 Round 34's held items (to fix 7 and 8, decisions 6 and 7) are moot: the
 rules they refine go. The decisions these reverse are marked in their
-parts' specs (dated) as the steps are built; the unused columns are
-dropped in a later deploy, after the code no longer reads them.
+parts' specs (dated) as the steps are built. The unused columns
+(`Notification.removed_mention_at`, `tried_for`, `push_tried_at`,
+`push_skipped`, `push_dropped`; `OutgoingMail.tried_for`, `added`,
+`source`, `language`; `HeldSummary.tried_for`) and the events' keys
+`unmentioned`, `replaced`, `carried_from`, `carried_at`, `not_carried`
+and `emptied` go in the same deploy (decided 2026-12-17 by the user,
+replacing "in a later deploy"): migrations `activity` 0040/0041,
+`outbox` 0015, `checkins` 0013; the API no longer strips those keys.

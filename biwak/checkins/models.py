@@ -6,8 +6,6 @@ below the question (kind ``answer``) belonging to one occurrence and one
 person.
 """
 
-import datetime as dt
-
 from django.conf import settings
 from django.db import models
 from django.utils import timezone
@@ -228,9 +226,6 @@ class HeldSummary(models.Model):
         verbose_name=_("person"),
     )
     created_at = models.DateTimeField(_("created at"), default=timezone.now)
-    # Unused since 2026-12-17 (the review of the notification code: retries
-    # go as built), dropped in a later deploy
-    tried_for = models.DurationField(_("tried for"), default=dt.timedelta)
 
     class Meta:
         constraints = [

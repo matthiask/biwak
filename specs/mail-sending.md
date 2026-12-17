@@ -64,7 +64,8 @@ coming in are `notifications.md`.
   edges"; reversed the rules of verification rounds 9 and 14–19, which
   built retries again after an edit, held them for quiet hours, narrowed
   and replaced "added you" mails, translated them again and carried
-  `tried_for` on). Every attempt but the first one right after the
+  `tried_for` on; `OutgoingMail.tried_for`, `added`, `source`,
+  `language` and `HeldSummary.tried_for` were dropped with them). Every attempt but the first one right after the
   commit (its sender just checked) checks only whether the mail can't
   go any more, and gives it up quietly (result `dropped`, the reason
   before the last error; `_undeliverable()`):

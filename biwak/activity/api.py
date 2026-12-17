@@ -138,17 +138,6 @@ def event_out(event, user):
     # Who was taken off again within the creation's minute:
     # ``feed.mark_taken_off()``'s, for the feed only
     data.pop("taken_off", None)
-    # Bookkeeping of rules gone since 2026-12-17 (review of the
-    # notification code), still on older events
-    for key in [
-        "unmentioned",
-        "replaced",
-        "carried_from",
-        "carried_at",
-        "not_carried",
-        "emptied",
-    ]:
-        data.pop(key, None)
     _todo_data(user, data)
     # A column's group and list: only if the viewer may see the list now
     # (feed.add_target_groups()); else the group is null

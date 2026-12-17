@@ -4,7 +4,6 @@ commits and retried until the transport accepted it. ``mail_admins`` goes
 around it, through the plain mailer."""
 
 import base64
-import datetime as dt
 
 from django.conf import settings
 from django.contrib.postgres.fields import ArrayField
@@ -103,12 +102,6 @@ class OutgoingMail(models.Model):
     projects = ArrayField(
         models.IntegerField(), default=list, blank=True, verbose_name=_("projects")
     )
-    # Unused since 2026-12-17 (the review of the notification code: retries
-    # go as built), dropped in a later deploy
-    added = models.JSONField(_("added by"), null=True, blank=True)
-    source = models.JSONField(_("built from"), null=True, blank=True)
-    language = models.CharField(_("language"), max_length=10, blank=True)
-    tried_for = models.DurationField(_("tried for"), default=dt.timedelta)
     # Given up after 24 hours of trying, the admins not told yet: every
     # ``retry()`` tells them, at its start and its end, so a run killed or
     # failing after giving it up doesn't lose the notice (found 2026-12-04,

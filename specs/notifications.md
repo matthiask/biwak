@@ -376,7 +376,9 @@ outside changed nothing but fields the batch changed (decided
   review of the notification code: "once told, it stays told",
   reversing 2026-12-02's `forget_mentions()`, `told_anyway()`,
   `unmentioned`, `bring_back()` and 2026-12-03's "a mail given up or
-  built again counts as never mailed", `removed_mention_at`). Removing
+  built again counts as never mailed", `removed_mention_at`; the column
+  and the events' `unmentioned`, `replaced`, `carried_*`, `not_carried`
+  and `emptied` were dropped in the same deploy). Removing
   a mention deletes its `Mention` row (mentioning the person again is
   new, and the mail after it says so), nothing else: the notification
   waits and is mailed and pushed as "mentioned you", the event keeps
