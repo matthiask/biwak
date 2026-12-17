@@ -1389,7 +1389,9 @@ def merge_plan(source, target):
         )
 
     def by_name(people):
-        return sorted(people.values(), key=lambda u: (u.full_name.lower(), u.email))
+        return sorted(
+            people.values(), key=lambda u: (u.full_name.lower(), u.email or "")
+        )
 
     return MergePlan(
         source=source,

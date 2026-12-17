@@ -376,7 +376,10 @@ def _token_limit(created_at):
 
 def token_expiry(user, *, created_at):
     """The last day a token of the person made at ``created_at`` works,
-    or None without a limit"""
+    or None without a limit: always for integrations, whatever their
+    organization (they don't sign in, specs/integrations.md)"""
+    if user.is_integration:
+        return None
     return _token_limit(created_at) if requires_sso(user) else None
 
 

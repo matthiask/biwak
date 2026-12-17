@@ -352,7 +352,7 @@ def question(request, pk):
     rows = [(o, answers[o.pk]) for o in occurrences]
     people = sorted(
         item.project.people_known_to(user, question.people.all()),
-        key=lambda u: (u.full_name or u.email).lower(),
+        key=lambda u: (u.full_name or u.email or "").lower(),
     )
     missing = ops.missing(latest) if is_latest_page and latest else []
     # Authors linked only where the viewer can open their answers

@@ -428,7 +428,9 @@ def resolve(item, text, *, author, previous="", markdown=True):
     # somebody else's stays text, telling nothing (decided 2026-11-29 by
     # the user, verification round 7)
     by_email = {
-        user.email.lower(): user for user in people if shows_email(author, user)
+        user.email.lower(): user
+        for user in people
+        if user.email and shows_email(author, user)
     }
 
     def email(match):

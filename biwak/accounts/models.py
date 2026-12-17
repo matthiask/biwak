@@ -118,8 +118,12 @@ PALETTE = Color.values
 def own_staff(prefix=""):
     """``Q()`` for the people who see all-access projects
     (``User.sees_all_access``); ``prefix`` for lookups through a relation,
-    e.g. ``"user__"``"""
-    return Q(**{f"{prefix}is_client": False, f"{prefix}organization__kind": "own"})
+    e.g. ``"user__"``. Never integrations (specs/integrations.md)."""
+    return Q(**{
+        f"{prefix}is_client": False,
+        f"{prefix}is_integration": False,
+        f"{prefix}organization__kind": "own",
+    })
 
 
 def shows_email(viewer, user):
@@ -140,24 +144,33 @@ def shows_email(viewer, user):
     )
 
 
+# Integrations' mark (``.wb-mark-integration`` in ``frontend/styles/main.css``,
+# a plug), not one of the drawn marks people choose from
+INTEGRATION_MARK = "integration"
+
 EMAIL_TAKEN = _("Another account has this address already (capitals don't count).")
 
 
 class User(AbstractBaseUser):
     """Staff or client (specs/access.md). Everybody can belong to an
     organization (specs/organizations.md); staff of an organization other
-    than the own one are externals."""
+    than the own one are externals. Integrations (``is_integration``,
+    specs/integrations.md) are accounts of tools: no address, no sign-in,
+    reaching only their projects."""
 
     USERNAME_FIELD = "email"
     EMAIL_FIELD = "email"
 
     # Unique ignoring case too (``accounts_user_email_ci``, decided
     # 2026-12-04 by the user, verification round 15: every lookup is
-    # ``iexact``)
-    email = models.EmailField(
+    # ``iexact``). Empty only for integrations, which nothing finds by
+    # address (``accounts_user_email_unless_integration``); NULL, not "",
+    # so it stays unique among those set
+    email = models.EmailField(  # noqa: DJ001
         _("email"),
         max_length=254,
         unique=True,
+        null=True,
         error_messages={"unique": EMAIL_TAKEN},
     )
     full_name = models.CharField(_("full name"), max_length=200, blank=True)
@@ -185,6 +198,9 @@ class User(AbstractBaseUser):
             " what is visible to clients."
         ),
     )
+    # An account of a tool (specs/integrations.md): set when it's made,
+    # never changed; never a client or an admin, no address, can't sign in
+    is_integration = models.BooleanField(_("is integration"), default=False)
     organization = models.ForeignKey(
         "organizations.Organization",
         on_delete=models.PROTECT,
@@ -334,7 +350,19 @@ class User(AbstractBaseUser):
                 name="accounts_user_email_ci",
                 violation_error_message=EMAIL_TAKEN,
                 violation_error_code="email_taken",
-            )
+            ),
+            # A person has an address, an integration none
+            # (specs/integrations.md)
+            models.CheckConstraint(
+                condition=Q(is_integration=False, email__isnull=False)
+                | Q(is_integration=True, email__isnull=True),
+                name="accounts_user_email_unless_integration",
+            ),
+            # An integration is never a client and never an admin
+            models.CheckConstraint(
+                condition=Q(is_integration=False) | Q(is_client=False, is_admin=False),
+                name="accounts_user_integration_not_client_or_admin",
+            ),
         ]
 
     def __str__(self):
@@ -351,7 +379,7 @@ class User(AbstractBaseUser):
         like a client)."""
         if self.full_name:
             return self.full_name
-        if shows_email(viewer, self):
+        if self.email and shows_email(viewer, self):
             return self.email
         return self.someone()
 
@@ -362,7 +390,7 @@ class User(AbstractBaseUser):
         return bool(
             self.organization_id
             and not self.full_name
-            and not shows_email(viewer, self)
+            and not (self.email and shows_email(viewer, self))
         )
 
     def someone(self):
@@ -377,10 +405,15 @@ class User(AbstractBaseUser):
     def save(self, *args, **kwargs):
         if self._state.adding and not self.mark:
             # Everybody has one, whoever creates the account (sign-up,
-            # invitation, the importer, the admin)
+            # invitation, the importer, the admin); integrations a plug,
+            # not a drawn mark (decided 2026-12-17 by the user, issue #15)
             from biwak.accounts.marks import mark_for
 
-            self.mark = mark_for(self.organization_id)
+            self.mark = (
+                INTEGRATION_MARK
+                if self.is_integration
+                else mark_for(self.organization_id)
+            )
         fields = kwargs.get("update_fields")
         stored = None
         if self.pk and (
@@ -396,7 +429,7 @@ class User(AbstractBaseUser):
         if (
             stored
             and self.mail_undeliverable_at
-            and stored["email"].lower() != self.email.lower()
+            and (stored["email"] or "").lower() != (self.email or "").lower()
             and (fields is None or "email" in fields)
         ):
             # A new address may work (specs/mail-sending.md)
@@ -430,8 +463,9 @@ class User(AbstractBaseUser):
             from biwak.accounts import sso
 
             sso.enforce_required_now_and_after_commit([self.pk])
-        if fields is None or "email" in fields:
-            # A changed address (the Django admin) stays allauth's verified one
+        if (fields is None or "email" in fields) and self.email:
+            # A changed address (the Django admin) stays allauth's verified
+            # one; integrations have none
             verify_email(self)
 
     def _drop_waiting_mails(self):
@@ -447,6 +481,9 @@ class User(AbstractBaseUser):
 
     def clean(self):
         super().clean()
+        if self.is_integration and (self.is_admin or self.is_client):
+            # Never changed after it's made (specs/integrations.md)
+            raise ValidationError(_("An integration is neither a client nor an admin."))
         if self.is_admin and self.is_external:
             # Admins are own staff (decided 2026-11-21)
             raise ValidationError(
@@ -490,10 +527,13 @@ class User(AbstractBaseUser):
     def short_name_for(self, viewer):
         """The short name, else the full name's first word, else the
         address's local part for those who see the address, else
-        ``someone()``"""
+        ``someone()``; an integration's is its full name, a tool has no
+        first name (specs/integrations.md)"""
+        if self.is_integration:
+            return self.full_name or self.someone()
         if name := self.short_name or self.full_name.split(" ")[0]:
             return name
-        if shows_email(viewer, self):
+        if self.email and shows_email(viewer, self):
             return self.email.split("@")[0]
         return self.someone()
 
@@ -526,8 +566,9 @@ class User(AbstractBaseUser):
         """Staff who aren't in the own organization: of
         another one (external agencies) or of none (individuals, e.g.
         freelancers, decided 2026-11-21). They see only the projects
-        they're members of."""
-        if self.is_client:
+        they're members of. Not integrations, which reach as externals do
+        but aren't staff of anybody (specs/integrations.md)."""
+        if self.is_client or self.is_integration:
             return False
         if self.organization_id is None:
             return True
@@ -540,8 +581,9 @@ class User(AbstractBaseUser):
     @property
     def sees_all_access(self):
         """Opens all-access projects without being a member: the
-        own staff (``own_staff()`` for querysets)"""
-        return not self.is_client and not self.is_external
+        own staff (``own_staff()`` for querysets); never integrations,
+        whatever their organization (specs/integrations.md)"""
+        return not self.is_client and not self.is_integration and not self.is_external
 
     @property
     def image_version(self):
@@ -561,7 +603,10 @@ class User(AbstractBaseUser):
 
     @property
     def avatar_color(self):
-        """One of the palette's names, from the ID: the same every time"""
+        """One of the palette's names, from the ID: the same every time;
+        slate for integrations (specs/integrations.md)"""
+        if self.is_integration:
+            return Color.SLATE.value
         return PALETTE[self.pk % len(PALETTE)]
 
     @property
@@ -706,14 +751,16 @@ class APITokenQuerySet(models.QuerySet):
         """The valid token of an active person, or None. Tokens of people
         whose organization requires single sign-on are valid for three days
         after the day they were made, checked here whatever ``expires_on``
-        says (specs/sso.md)"""
+        says (specs/sso.md). Integrations' tokens have no ``expires_on``:
+        they never expire (specs/integrations.md)."""
         from biwak.accounts import sso
 
         token = (
             self
             .filter(
+                Q(expires_on__gte=today())
+                | Q(expires_on__isnull=True, user__is_integration=True),
                 key_hash=_hash_api_token(secret),
-                expires_on__gte=today(),
                 user__is_active=True,
             )
             .select_related("user", "user__organization")
@@ -735,6 +782,17 @@ class APITokenQuerySet(models.QuerySet):
 
         day = today()
         if token.last_used_on == day:
+            return True
+        if token.expires_on is None:
+            # An integration's: only its last use, and the mail about it
+            # unused may come again once it stops again
+            # (specs/integrations.md)
+            token.last_used_on, token.unused_told_on = day, None
+            if not self.filter(pk=token.pk).update(
+                last_used_on=day, unused_told_on=None
+            ):
+                return False
+            locks.token_written(token.user_id)
             return True
         expires_on = day + API_TOKEN_LIFETIME
         if limit := sso.token_expiry(token.user, created_at=token.created_at):
@@ -762,7 +820,8 @@ class APITokenQuerySet(models.QuerySet):
 
 class APIToken(models.Model):
     """Personal API tokens (specs/api-cli.md), only their hash is stored. A
-    client's token sees what the client sees."""
+    client's token sees what the client sees. An integration's tokens
+    (specs/integrations.md) are made by admins and never expire."""
 
     class Access(models.TextChoices):
         READ = "read", _("read only")
@@ -784,7 +843,23 @@ class APIToken(models.Model):
     # Days in the installation's time zone (``today()``): it works until
     # the end of ``expires_on``
     last_used_on = models.DateField(_("last used on"), blank=True, null=True)
-    expires_on = models.DateField(_("expires on"), default=_api_token_expires_on)
+    # Empty: never expires, only integrations' tokens (``create_for()``)
+    expires_on = models.DateField(
+        _("expires on"), default=_api_token_expires_on, blank=True, null=True
+    )
+    # The admin who made an integration's token (specs/integrations.md)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+        verbose_name=_("created by"),
+    )
+    # The day the admins were told an integration's token wasn't used for
+    # 30 days (``integrations.operations.tell_unused()``); its next use
+    # clears it
+    unused_told_on = models.DateField(_("unused told on"), blank=True, null=True)
 
     objects = APITokenQuerySet.as_manager()
 
@@ -798,10 +873,12 @@ class APIToken(models.Model):
 
     @classmethod
     @transaction.atomic
-    def create_for(cls, *, user, title, access):
+    def create_for(cls, *, user, title, access, created_by=None):
         """Creates a token and returns it with its secret, which can't be
         shown again. Expired tokens of the person are removed.
-        ``PermissionDenied`` for an inactive person (``lock_active()``)."""
+        ``PermissionDenied`` for an inactive person (``lock_active()``).
+        An integration's never expires (``created_by``: the admin making
+        it, specs/integrations.md)."""
         from biwak.accounts import sso
 
         user = lock_active(user)
@@ -815,14 +892,17 @@ class APIToken(models.Model):
             access=cls.Access(access),
             key_hash=_hash_api_token(secret),
             created_at=now,
-            expires_on=sso.token_expiry(user, created_at=now)
-            or today() + API_TOKEN_LIFETIME,
+            created_by=created_by,
+            expires_on=None
+            if user.is_integration
+            else sso.token_expiry(user, created_at=now) or today() + API_TOKEN_LIFETIME,
         )
         return token, secret
 
 
 def prune_api_tokens():
-    """Expired tokens go after another lifetime (fairy_tasks)"""
+    """Expired tokens go after another lifetime (fairy_tasks); those
+    without ``expires_on`` (integrations') never expire"""
     return APIToken.objects.filter(expires_on__lt=today() - API_TOKEN_LIFETIME).delete()
 
 

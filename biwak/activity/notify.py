@@ -1399,7 +1399,7 @@ def told_by_default(project, container=None, *, visible, actor=None):
             people.setdefault(user.pk, user)
     if actor is not None:
         people.pop(actor.pk, None)
-    return sorted(people.values(), key=lambda u: (u.full_name.lower(), u.email))
+    return sorted(people.values(), key=lambda u: (u.full_name.lower(), u.email or ""))
 
 
 def told_line(people, project, user):

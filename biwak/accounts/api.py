@@ -20,7 +20,7 @@ router = Router(tags=["accounts"])
 
 
 class MeOut(PersonOut):
-    email: str
+    email: str | None = Field(description="Null for integrations, which have none.")
     is_admin: bool
     access: Literal["read", "write"]
     keyboard_shortcuts: bool = Field(

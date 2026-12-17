@@ -178,6 +178,11 @@ class PersonOut(Schema):
     name: str
     short_name: str
     is_client: bool
+    is_integration: bool = Field(
+        default=False,
+        description="An integration, the account of a tool (specs/integrations.md):"
+        " it acts like staff in its projects but is no person.",
+    )
     is_active: bool = Field(
         description="False for people who left (deactivated); they stay"
         " assigned and show as inactive (specs/handover.md)."
@@ -191,7 +196,7 @@ class PersonOut(Schema):
     mark: str = Field(
         description="The drawn mark shown without a profile image (the name"
         " of a drawing, e.g. ibex; specs/people.md), in white on a color"
-        " chosen from the id."
+        " chosen from the id; integration for integrations, a plug on slate."
     )
     away_until: Date | None = Field(
         None,
@@ -245,6 +250,7 @@ def person_out(user):
         "name": str(user),
         "short_name": user.get_short_name(),
         "is_client": user.is_client,
+        "is_integration": user.is_integration,
         "is_active": user.is_active,
         "organization": user.organization_name,
         "organization_id": user.organization_id,
