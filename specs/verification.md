@@ -8,7 +8,7 @@ decided 2026-11-28 by the user).
 **Status:** spec written (2026-11-28); rounds 1, 2 and 3 run on
 2026-11-28; round 2's questions were answered and built the same day,
 round 3's too; rounds 4 and 5 and a second check of the risks run,
-decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run, decided and built on 2026-12-03, its risks checked, decided and built the same day; round 15 run, decided and built on 2026-12-04; rounds 16 and 17 and their risks run, decided and built the same day; round 18 run, decided and built on 2026-12-05; round 19 run, decided and built on 2026-12-07; round 20 run, decided and built on 2026-12-08; round 21 run, decided and built on 2026-12-08; round 22 run, decided and built on 2026-12-09; round 23 run, decided and built on 2026-12-09, its risks checked the same day, decided and built on 2026-12-10; round 24 run, decided and built on 2026-12-10; round 25 run, decided and built on 2026-12-11; round 26 run, decided and built on 2026-12-11; round 27 run, decided and built on 2026-12-13; round 28 run, decided and built on 2026-12-13; round 29 run, decided and built on 2026-12-13; round 30 run, decided and built on 2026-12-14; round 31 run, decided and built on 2026-12-14; round 32 run, decided and built on 2026-12-14; round 33 run, decided and built on 2026-12-16. What's open now is under "Open now";
+decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run, decided and built on 2026-12-03, its risks checked, decided and built the same day; round 15 run, decided and built on 2026-12-04; rounds 16 and 17 and their risks run, decided and built the same day; round 18 run, decided and built on 2026-12-05; round 19 run, decided and built on 2026-12-07; round 20 run, decided and built on 2026-12-08; round 21 run, decided and built on 2026-12-08; round 22 run, decided and built on 2026-12-09; round 23 run, decided and built on 2026-12-09, its risks checked the same day, decided and built on 2026-12-10; round 24 run, decided and built on 2026-12-10; round 25 run, decided and built on 2026-12-11; round 26 run, decided and built on 2026-12-11; round 27 run, decided and built on 2026-12-13; round 28 run, decided and built on 2026-12-13; round 29 run, decided and built on 2026-12-13; round 30 run, decided and built on 2026-12-14; round 31 run, decided and built on 2026-12-14; round 32 run, decided and built on 2026-12-14; round 33 run, decided and built on 2026-12-16; round 34 run on 2026-12-17. What's open now is under "Open now";
 the rounds below are the history (each open list says where it was
 settled).
 
@@ -6196,3 +6196,146 @@ page, `aria-invalid` as before (`filters.js` unchanged, it still drops
 the refused filter from what it remembers); said in the help's
 "Activity". Decided on the way: the text's wording, saying the page
 ignores the filter, as it does.
+
+### Round 34 (2026-12-17): round 33's fixes and the integrations
+
+Four areas, an agent each, read-only in the `biwak-verify-*` worktrees
+at `0698cd5c` (`main`): integration accounts and their tokens (new,
+`integrations.md`); notifications, mails, digests and pushes after
+round 33's fixes; the feed's netting, the project page and Home; the
+feed's paging and filters, the to-dos page and the faces. Every bug
+shown with a throwaway test by the agents; the lines read again in this
+session. Held: integrations' tokens without expiry, written once a day,
+left alone by pruning and single sign-on, read-only tokens refused,
+revoking only their own, the integrations API and pages only for
+admins, the unused mail's 30th day, language and working time; never
+assigned, mentioned, subscribed, told, in teams or check-ins, counted as
+staff or matched by address (replies, forwarding, the importer,
+organizations by domain); `_not_too_new()`, `_send_held()` without
+starving a group, `due()`'s creation minute, `_untold_halves()` across
+midnight and in the badge, `_tell_instead()`'s cut with merged edits;
+`_others()` in one query following runs both ways, never across
+midnight, `_runs()` with filters, trash netting with lists and moves,
+traces of lists and messages, `_paired_below()`'s constant queries;
+`feed.js`'s activation during a fetch, redirects, `Vary` on every
+answer, `pages` across joined days, bfcache; the to-dos page's grouping
+fallback, "+N" in both languages.
+
+**To fix**
+
+1. Integrations: activating one "with the invitation mail" (the People
+   page, `POST people/<id>/activate/ {"mail": true}`, `biwak people
+   activate --mail`) queues an invitation without recipients and marks
+   it invited; `GET invitations/` is then a 500 (`InvitationOut.email:
+   str`, `projects/api.py:753`): `activation.activate()` doesn't refuse
+   integrations (`organizations/activation.py:97-143`), nor do
+   `person_to_change()` and `people_for()`.
+2. Integrations: its own token renames it (`PUT people/<its id>/name/`,
+   e.g. to a person's name; `organizations/api.py:353-355`,
+   `accounts/operations.py:47` skips the check for oneself); the spec:
+   renaming by admins only.
+3. Integrations: set away by its own token and by admins (`PUT
+   people/<id>/away/`, the page): `can_set_away()` has no integration
+   rule (`accounts/operations.py:101-106`); the spec: never away.
+4. Integrations: `POST projects/<id>/join/` (and `biwak projects join`)
+   with its token is a 500, the `PermissionError` of `add_member()`
+   uncaught (`projects/operations.py:110-118`, `projects/api.py:301-307`,
+   `projects/views.py:404-410`).
+5. Integrations: `PUT items/<id>/subscription/` with its token answers
+   `"subscribed": true` and subscribes nothing
+   (`activity/operations.py:317`, `items/api.py:1658-1662`).
+6. Integrations: a project merge's plan doesn't name an integration of
+   the source that the target's items will reach, and names one of the
+   target "(external)" (`projects/merging.py:108-112`,
+   `projects/operations.py:1393-1400`). See question 2.
+7. Pushes: released from quiet hours or away with a newer change in its
+   group, a mention made before the phone was subscribed is pushed:
+   `_send_held()` resets `waiting_since` (`activity/mails.py:1355-1357`),
+   which `push.pending()` compares with the subscription
+   (`activity/push.py:98`).
+8. Notifications: taken off within the creation's minute, what Bob
+   would be told anyway goes too when that reason came after the
+   assignment: his own comment, the to-do moved into a list he watches
+   (likewise subscribed by someone, a column move a later watcher is
+   told of): `_forget_told_meanwhile()` judges by the one subscription
+   row's `created_at` (`activity/notify.py:912,973,1046-1063`).
+9. Feed: a filter refused on the opened page (a person removed, a team
+   deleted, `?kind=foo`, a staff-only `?action=` for a client; also
+   from remembered filters) stops scrolling: "Older" carries it, every
+   appended page is refused with 400 (`activity/views.py:112-117,
+   142-149`).
+10. Feed: one refused filter drops the valid ones too
+    (`views.py:118`), though the text by the field says only that one is
+    ignored. See question 9.
+11. Feed: a page's edge between a move to another project and a move on
+    there loses "from Website": the first move is among `others`, which
+    get no `add_projects()` (`activity/feed.py:907`); also Home and a
+    person's page.
+12. Feed: a list (message, doc …) back in its project across two runs
+    reads "Ada moved Plans", naming nowhere: `final_state()`'s "the move
+    within it" (`feed.py:887-901`, `_event.html:180`) has nothing to
+    name for an item at the top of a project. See question 10.
+
+**Risks** (not shown): `filters.js` remembering an unknown `?grouping=`
+on the to-dos page (dropped before the form, so not `aria-invalid`);
+the focus after an activated page whose entries have no link; the
+address not followed on resize or zoom; `modal.js` resetting
+`scrollRestoration` on load; the unused-token mail retried to admins
+whose address bounced (`Kind.INTEGRATION` not in
+`STOPPED_BY_UNDELIVERABLE`); `tell_unused()` with no active admin
+(theoretical); `_run_reach()` counting folder moves `_move_kind()`
+drops; `_beyond()` subtracting the hour in wall time on the night the
+clocks change; `_others()` reading whole days for every item on a quiet
+page spanning months; `_edge()` merging before `attach()` drops
+`left_out` assignments; comment edits after `_forget_told_meanwhile()`;
+the creation's minute measured from `Item.created_at` and from the
+event.
+
+**Questions**
+
+1. Integrations (to fix 1–3): managed only on `/integrations/<id>/`:
+   the person paths (activate, deactivate, away, name; pages, API, CLI)
+   refuse integrations ("Newsletter outreach is an integration: manage
+   it on its page.")? Recommended: yes.
+2. Integrations (to fix 6): a merge's plan says "Newsletter outreach
+   (integration) will see Shop's items." in both directions, no admin
+   needed (the spec decided a merge takes it along)? Recommended: yes.
+3. Integrations (to fix 4, 5): joining with its token a 403 "Only staff
+   can join projects.", subscribing a 400 "Integrations aren't
+   subscribed."? Recommended: yes.
+4. The all-access switch and archiving (`PATCH projects/<id>/`): own
+   staff only, externals and integrations not (now `not
+   user.is_client`, `projects/operations.py:940-942`; the integrations'
+   spec says no project settings)? Recommended: yes, in `access.md`.
+5. The unused-token mail goes on to admins whose address bounced
+   (about the installation, like "also on No mails"), said in the spec?
+   Recommended: yes.
+6. Notifications: an edit merging into one whose notification
+   `_forget_told_meanwhile()` deleted doesn't tell that person again
+   (the event gets `replaced` for them, cleared by `bring_back()`);
+   later events still tell through the kept subscription? Recommended:
+   yes.
+7. Notifications: a list's watcher replaced within the minute hears of
+   the replacing assignment like the other watchers ("Ada added it and
+   assigned Dan."): `keep_out()` leaves out those told of the creation
+   as watchers, as `_forget_told_meanwhile()` keeps them? Recommended:
+   yes.
+8. To-dos page: an unknown `?grouping=` isn't remembered by
+   `filters.js` (as what the page ignored isn't, `ui.md`)? Recommended:
+   yes.
+9. Feed (to fix 10): a refused filter drops only itself, the valid ones
+   applied? Recommended: yes.
+10. Feed (to fix 12): a list, message, doc … back in its project within
+    the hour (across runs) is left out as a round trip, like to-dos?
+    Recommended: yes.
+11. Feed: a to-do moved into a list that's then moved back to the
+    to-do's project reads "moved Open point from Website to Shop" and
+    "1 to-do to Plans in Shop", the list's round trip netted out: the
+    list's round trip stays shown when something was moved into it
+    meanwhile? Recommended: yes (truthful without reading containers'
+    moves as their contents').
+12. Cheap risks fixed on the way: `_beyond()` in real time on the night
+    the clocks change, `_run_reach()` grouping only the moves
+    `_move_kind()` accepts; the focus after an activated page without
+    links, the address on resize: accepted? Recommended: fix the two
+    feed ones, accept the two scrolling ones.
