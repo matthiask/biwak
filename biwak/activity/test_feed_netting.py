@@ -4,9 +4,12 @@ back and forth"), as found in verification round 33"""
 import datetime as dt
 
 import time_machine
+from django.test import SimpleTestCase
 
-from biwak.activity import mentions
-from biwak.activity.models import Event
+from biwak.activity import feed, mentions
+from biwak.activity.feed import LATEST_AT_MOST, PAGE_SIZE
+from biwak.activity.models import Action, Event
+from biwak.activity.operations import record
 from biwak.activity.test_feed import NOW, FeedBase, page_text
 from biwak.bookmarks.operations import add_bookmark
 from biwak.items import operations as ops
@@ -352,3 +355,233 @@ class NobodyLeftTest(FeedBase):
             "Ada created Asked", self.text(self.bob, "/feed/?action=assigned")
         )
         self.assertNotIn("Asked", self.text(self.ada, "/feed/?action=assigned"))
+
+
+@time_machine.travel(NOW, tick=False)
+class MoveOnBeyondTheEdgeTest(FeedBase):
+    """A move on in the other project whose move there is beyond the page's
+    edge (among ``_others()``) still says where it came from (found
+    2026-12-17 in verification round 34: "Ada moved Open point to Later",
+    "from Website" lost)"""
+
+    def setUp(self):
+        super().setUp()
+        self.shop = project("Shop", members=[self.ada, self.bob, self.cleo])
+        self.inbox = ops.create_list(
+            project=self.shop, title="Inbox", creator=self.ada, visible=True
+        )
+        self.later = ops.create_list(
+            project=self.shop, title="Later", creator=self.ada, visible=True
+        )
+        Event.objects.all().delete()
+        for minutes, todolist in [(30, self.inbox), (20, self.later)]:
+            at(
+                NOW - dt.timedelta(minutes=minutes),
+                ops.move_todos_to,
+                [self.todo],
+                todolist=todolist,
+                actor=self.ada,
+            )
+
+    def newer(self, count):
+        """Newer events of Ada's, one entry, enough that the move to Shop
+        is cut off what the page reads"""
+        for _n in range(count):
+            record(
+                actor=self.ada,
+                action=Action.CREATED,
+                project=self.project,
+                item=self.secret,
+            )
+
+    def test_the_person_page(self):
+        self.newer(PAGE_SIZE - 1)
+        self.client.force_login(self.ada)
+        text = page_text(self.client.get(f"/people/{self.ada.pk}/"))
+        self.assertIn("Ada moved Open point from Website to Later", text)
+
+    def test_home(self):
+        self.newer(LATEST_AT_MOST - 1)
+        add_bookmark(self.ada, project=self.shop)
+        add_bookmark(self.ada, project=self.project)
+        self.client.force_login(self.ada)
+        text = page_text(self.client.get("/"))
+        self.assertIn("Ada moved Open point from Website to Later", text)
+
+
+@time_machine.travel(NOW, tick=False)
+class ItemBackAcrossRunsTest(FeedBase):
+    """A list, message, doc … back in its project within the hour across two
+    runs (another person's move between them left out) is left out as a
+    round trip, as a to-do's reads as the move within the project (decided
+    2026-12-17 by the user, verification round 34: "Ada moved Plans",
+    naming nowhere)"""
+
+    def setUp(self):
+        super().setUp()
+        self.shop = project("Shop", members=[self.ada, self.bob, self.cleo])
+        self.third = project("Third", members=[self.ada, self.bob, self.cleo])
+        self.plans = ops.create_list(
+            project=self.project, title="Plans", creator=self.ada, visible=True
+        )
+        Event.objects.all().delete()
+        for minutes, actor, target in [
+            (30, self.ada, self.shop),
+            (25, self.bob, self.third),
+            (20, self.ada, self.project),
+        ]:
+            at(
+                NOW - dt.timedelta(minutes=minutes),
+                ops.move_to_project,
+                self.plans,
+                project=target,
+                actor=actor,
+            )
+
+    def text(self, user, url):
+        self.client.force_login(user)
+        return activity(page_text(self.client.get(url)))
+
+    def test_left_out(self):
+        for user in [self.ada, self.cleo]:
+            url = f"/feed/?person={self.ada.pk}&kind=list"
+            with self.subTest(user=user):
+                self.assertNotIn("Ada moved Plans", self.text(user, url))
+        # The whole feed: each move, Bob's between them
+        text = self.text(self.ada, "/feed/")
+        self.assertIn("Ada moved Plans from Third to Website", text)
+        self.assertIn("Bob moved Plans from Shop to Third", text)
+        self.assertIn("Ada moved Plans from Website to Shop", text)
+
+
+@time_machine.travel(NOW, tick=False)
+class FilledOnItsWayTest(FeedBase):
+    """A list moved to another project and back within the hour stays shown
+    when something was moved into it meanwhile (decided 2026-12-17 by the
+    user, verification round 34: "moved Open point from Website to Shop"
+    was left standing alone, untrue)"""
+
+    def setUp(self):
+        super().setUp()
+        self.shop = project("Shop", members=[self.ada, self.cleo])
+        self.plans = ops.create_list(
+            project=self.project, title="Plans", creator=self.ada, visible=True
+        )
+        Event.objects.all().delete()
+
+    def text(self, user, url):
+        self.client.force_login(user)
+        return activity(page_text(self.client.get(url)))
+
+    def move_plans(self, minutes, target):
+        at(
+            NOW - dt.timedelta(minutes=minutes),
+            ops.move_to_project,
+            self.plans,
+            project=target,
+            actor=self.ada,
+        )
+
+    def test_shown(self):
+        self.move_plans(30, self.shop)
+        at(
+            NOW - dt.timedelta(minutes=25),
+            ops.move_todos_to,
+            [self.todo],
+            todolist=self.plans,
+            actor=self.ada,
+        )
+        self.move_plans(20, self.project)
+        for user in [self.ada, self.cleo]:
+            for url in ["/feed/", f"/feed/?person={self.ada.pk}"]:
+                with self.subTest(user=user, url=url):
+                    text = self.text(user, url)
+                    self.assertIn("Ada moved Open point from Website to Shop", text)
+                    self.assertIn("Ada moved Plans from Shop to Website", text)
+                    self.assertIn("Ada moved Plans from Website to Shop", text)
+
+    def test_nothing_moved_into_it(self):
+        self.move_plans(30, self.shop)
+        self.move_plans(20, self.project)
+        self.assertNotIn("moved Plans", self.text(self.ada, "/feed/"))
+
+
+class ClocksChangeTest(SimpleTestCase):
+    """An hour before or after an event is an hour of real time, also the
+    night the clocks change, within the event's local day (decided
+    2026-12-17 by the user, verification round 34: it was wall time, two
+    hours)"""
+
+    def test_an_hour(self):
+        # 02:30 summer time, the clocks go back from 03:00 to 02:00
+        event = Event(created_at=dt.datetime(2026, 10, 25, 0, 30, tzinfo=dt.UTC))
+        self.assertEqual(
+            feed._beyond(event, 1), dt.datetime(2026, 10, 25, 1, 30, tzinfo=dt.UTC)
+        )
+        # 03:30 winter time
+        event = Event(created_at=dt.datetime(2026, 10, 25, 2, 30, tzinfo=dt.UTC))
+        self.assertEqual(
+            feed._beyond(event, -1), dt.datetime(2026, 10, 25, 1, 30, tzinfo=dt.UTC)
+        )
+
+    def test_within_the_day(self):
+        # 23:30 and 00:30 local time
+        event = Event(created_at=dt.datetime(2026, 10, 24, 21, 30, tzinfo=dt.UTC))
+        self.assertEqual(
+            feed._beyond(event, 1), dt.datetime(2026, 10, 24, 22, 0, tzinfo=dt.UTC)
+        )
+        event = Event(created_at=dt.datetime(2026, 10, 24, 22, 30, tzinfo=dt.UTC))
+        self.assertEqual(
+            feed._beyond(event, -1), dt.datetime(2026, 10, 24, 22, 0, tzinfo=dt.UTC)
+        )
+
+
+@time_machine.travel(NOW, tick=False)
+class FolderMovesInARunTest(FeedBase):
+    """Moves into and out of a folder don't net out and don't break up a
+    person's run (``timeline._move_kind()``), so reading back along a run
+    beyond the events read follows past another person's
+    (``feed._run_reach()``; decided 2026-12-17 by the user, verification
+    round 34)"""
+
+    def test_the_person_page(self):
+        shop = project("Shop", members=[self.ada, self.bob])
+        third = project("Third", members=[self.ada, self.bob])
+        doc = ops.create_doc(project=self.project, title="Kick-off", creator=self.ada)
+        drafts = ops.create_folder(project=third, title="Drafts", creator=self.bob)
+        Event.objects.all().delete()
+        for minutes, target in [(130, shop), (70, third)]:
+            at(
+                NOW - dt.timedelta(minutes=minutes),
+                ops.move_to_project,
+                doc,
+                project=target,
+                actor=self.ada,
+            )
+        for minutes, parent in [(45, drafts), (40, None)]:
+            at(
+                NOW - dt.timedelta(minutes=minutes),
+                ops.move_item,
+                doc,
+                parent=parent,
+                actor=self.bob,
+            )
+        at(
+            NOW - dt.timedelta(minutes=10),
+            ops.move_to_project,
+            doc,
+            project=self.project,
+            actor=self.ada,
+        )
+        # The first two moves beyond what the page reads
+        for _n in range(PAGE_SIZE - 2):
+            record(
+                actor=self.ada,
+                action=Action.CREATED,
+                project=self.project,
+                item=self.secret,
+            )
+        self.client.force_login(self.ada)
+        text = page_text(self.client.get(f"/people/{self.ada.pk}/"))
+        self.assertIn("Ada created Secret", text)
+        self.assertNotIn("moved Kick-off", text)

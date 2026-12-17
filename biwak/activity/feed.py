@@ -705,7 +705,8 @@ class Entry:
         by_item = {}
         for event in self.events:
             by_item.setdefault(_row_key(event), []).append(event)
-        return [final_state(events) for events in by_item.values()]
+        rows = (final_state(events) for events in by_item.values())
+        return [row for row in rows if row is not None]
 
     @property
     def count(self):
@@ -851,7 +852,9 @@ def final_state(events):
     a check-in's people asked from before the first change to after the
     last; to-dos added summed up. A copy where it differs from the newest,
     with what ``attach()`` added for the viewer, so it says nothing the
-    events wouldn't."""
+    events wouldn't. None for a list, message, doc … back in its project
+    across runs: a round trip (decided 2026-12-17 by the user, verification
+    round 34)."""
     latest = events[0]
     if len(events) == 1 and not getattr(latest, "run_span", None):
         return latest
@@ -887,6 +890,11 @@ def final_state(events):
         # them left out, read "from Website to Website"): from where the
         # first began to where the last ended
         start, first = spans[0][0], spans[0][2]
+        if start == spans[-1][1] and not {"to_id", "group"} & latest.data.keys():
+            # A list, message, doc … back in its project: a round trip,
+            # left out (decided 2026-12-17 by the user, verification round
+            # 34: "Ada moved Plans", naming nowhere)
+            return None
         if start == spans[-1][1]:
             # Back in the project it started in: the move within it
             # (decided 2026-12-14 by the user, verification round 32:
@@ -1146,12 +1154,14 @@ def _time(event):
 
 def _beyond(event, sign):
     """An hour before (``sign`` -1) or after (1) the event, not beyond its
-    local day (``_together()``)"""
-    local = timezone.localtime(event.created_at)
-    day = local.replace(hour=0, minute=0, second=0, microsecond=0)
+    local day (``_together()``); an hour of real time, also the night the
+    clocks change (decided 2026-12-17 by the user, verification round 34)"""
+    day = timezone.localtime(event.created_at).replace(
+        hour=0, minute=0, second=0, microsecond=0
+    )
     if sign < 0:
-        return max(local - MERGE_WINDOW, day)
-    return min(local + MERGE_WINDOW, day + dt.timedelta(days=1))
+        return max(event.created_at - MERGE_WINDOW, day)
+    return min(event.created_at + MERGE_WINDOW, day + dt.timedelta(days=1))
 
 
 def _run_reach(changes, found):
@@ -1159,11 +1169,16 @@ def _run_reach(changes, found):
     ``changes`` may reach beyond the toggles and moves known (``changes``
     and ``found``): ``_beyond()`` the oldest and the newest known where
     their runs (the same person's, each within ``_together()`` of the one
-    before) have one of ``changes``, else the oldest's and newest's time"""
-    from biwak.activity.timeline import who
+    before) have one of ``changes``, else the oldest's and newest's time;
+    only the moves ``timeline._move_kind()`` takes"""
+    from biwak.activity.timeline import _move_kind, who
 
     sequences = {}
     for event in sorted([*changes, *found], key=_time):
+        if event.action == Action.MOVED and _move_kind(event) is None:
+            # Left out of the runs as the timeline leaves them out (folder
+            # moves, decided 2026-12-17 by the user, verification round 34)
+            continue
         sequences.setdefault((event.item_id, _net_group(event)), []).append(event)
     ids = {e.pk for e in changes}
 
@@ -1226,6 +1241,35 @@ def _of_trace(trace, move):
     )
 
 
+def _filled(moves):
+    """The IDs of the ``moves`` of lists, messages, docs … to another project
+    and back (hidden as a round trip) something was moved into between the
+    first and the last of an item's: shown after all, as each move (decided
+    2026-12-17 by the user, verification round 34: "moved Open point from
+    Website to Shop" left standing alone, untrue). A query, only where
+    there are such moves."""
+    trips = {}
+    for move in moves:
+        if (
+            move.action == Action.MOVED
+            and "from_project_id" in move.data
+            and "to_id" not in move.data
+        ):
+            trips.setdefault(move.item_id, []).append(move)
+    if not trips:
+        return set()
+    within = Q()
+    for item_id, its in trips.items():
+        times = [move.created_at for move in its]
+        within |= Q(data__to_id=item_id, created_at__range=(min(times), max(times)))
+    into = set(
+        Event.objects.filter(within, action=Action.MOVED).values_list(
+            "data__to_id", flat=True
+        )
+    )
+    return {move.pk for its in trips.values() if its[0].item_id in into for move in its}
+
+
 def without_round_trips(events):
     """``events`` without the projects' lines of to-dos moved to another
     project which came back to it within the hour, or which only passed
@@ -1282,6 +1326,7 @@ def without_round_trips(events):
         ),
         together=_together,
     )
+    hidden -= _filled([move for move in own if move.pk in hidden])
     back = {}  # trace -> how many of its to-dos came back
     for move in own:
         if move.pk not in hidden:
@@ -1558,12 +1603,14 @@ def _paired_below(loaded, others):
     return min((e.created_at for e in reached.values()), default=None)
 
 
-def netted(events, *, others=None):
+def netted(events, *, others=None, user=None):
     """``events`` (newest first) as ``merge()`` takes them before joining:
     without the completing, reopening and moves a later one cancels out
     (``timeline.cancelled()``, ``moved_back()``), the moves shown carrying
     where their run to another project began and ended (``run_span``,
-    ``timeline.run_spans()``), without the
+    ``timeline.run_spans()``; a first move among ``others``, beyond the
+    page's edge, named for ``user`` by ``add_projects()``, found 2026-12-17
+    in verification round 34: "from Website" lost), without the
     projects' lines of round trips (``without_round_trips()``). Also the
     project page's latest events (found 2026-12-14 in verification rounds
     31 and 32: they showed every one, the line "moved 1 to-do to Inbox in
@@ -1577,16 +1624,28 @@ def netted(events, *, others=None):
         events, together=_together, others=others
     )
     spans = run_spans(events, together=_together, others=others)
+    kept = _filled([e for e in [*events, *others] if e.pk in hidden])
+    hidden -= kept
+    for pk in kept:
+        spans.pop(pk, None)
     for event in events:
         # None where there's none: none left over from an earlier netting
         # of fewer events (``latest()``)
         event.run_span = spans.get(event.pk)
+    if user is not None and (
+        beyond := [
+            first
+            for _start, _end, first in spans.values()
+            if not hasattr(first, "source_project")
+        ]
+    ):
+        add_projects(beyond, user)
     return without_round_trips([event for event in events if event.pk not in hidden])
 
 
-def merge(events, *, others=None):
+def merge(events, *, others=None, user=None):
     """Entries from events newest first (``others`` from ``_others()``
-    unless given): comments on the same item become
+    unless given, ``user`` the viewer, ``netted()``): comments on the same item become
     conversations (``conversations()``); consecutive events of the same
     person (``timeline.who()``: Biwak and the import are two) with the
     same action in the same list or project (reactions: on
@@ -1601,7 +1660,7 @@ def merge(events, *, others=None):
 
     events = [
         event
-        for event in with_assignments(netted(events, others=others))
+        for event in with_assignments(netted(events, others=others, user=user))
         if not getattr(event, "left_out", False)
     ]
     entries = []
@@ -1621,7 +1680,8 @@ def merge(events, *, others=None):
                 entries[-1].events.append(event)
                 continue
         entries.append(Entry([event]))
-    return entries
+    # Without those left with no rows (``final_state()``)
+    return [entry for entry in entries if entry.is_conversation or entry.rows]
 
 
 def by_day(entries):
@@ -1645,7 +1705,7 @@ def preview(user, person):
     today = timezone.localdate()
     return [
         (day, day_label(day, today), entries)
-        for day, entries in by_day(merge(found)[:PREVIEW])
+        for day, entries in by_day(merge(found, user=user)[:PREVIEW])
     ]
 
 

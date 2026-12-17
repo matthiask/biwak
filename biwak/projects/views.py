@@ -855,7 +855,9 @@ def project_detail(request, pk):
     # verification round 32)
     events = [
         feed.final_state([event])
-        for event in feed.with_assignments(feed.netted(events))[:FRONT_EVENTS]
+        for event in feed.with_assignments(feed.netted(events, user=request.user))[
+            :FRONT_EVENTS
+        ]
     ]
     return render(
         request,

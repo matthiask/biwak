@@ -131,7 +131,13 @@ From the events (`biwak/activity/`, `notifications.md`);
   that's the same project (`timeline.run_spans()`; found 2026-12-16 in
   verification round 33: "Ada moved Open point from Website to Website",
   and a round trip followed by a move to a third project read without a
-  project); assignments, removals and shares everybody
+  project), a list, message, doc … back in its project that way no row
+  at all, a round trip as within one run (decided 2026-12-17 by the
+  user, verification round 34: "Ada moved Plans", naming nowhere); the
+  first move named too where it's beyond the events read
+  (`feed._others()`: a page's edge, a person's page, Home; found
+  2026-12-17 in verification round 34: "from Website" lost, the viewer
+  passed to `netted()` for it); assignments, removals and shares everybody
   once, oldest first ("Pack – assigned to Bob, Dan", "taken on" only
   where its actor alone is assigned; merged removals of assignees
   "Ada removed people from 2 to-dos", decided 2026-12-14 by the user,
@@ -159,7 +165,11 @@ From the events (`biwak/activity/`, `notifications.md`);
   messages, docs, folders, files and check-in questions moved to another
   project the same, their moves netted like a to-do's into another list
   and the lines both projects keep left out, decided 2026-12-16 by the
-  user, verification round 33: moved there and back read as four lines);
+  user, verification round 33: moved there and back read as four lines;
+  shown after all, each move and line, when something was moved into it
+  in between, `feed._filled()`, decided 2026-12-17 by the user,
+  verification round 34: "moved Open point from Website to Shop" left
+  standing alone, untrue);
   projects merged into this one "merged 2 projects", each
   row the project they came from. The project's own events (edited,
   archived, created from a template …) are one row, the project's: no
@@ -505,7 +515,11 @@ Decisions (2026-11-20 unless dated):
   of clients' sight are part of their run (`timeline._runs()`, read by
   `feed._others()` from an hour before the page's first one and on back
   along a run reaching below that, an hour at a time, not across
-  midnight; found 2026-12-16 in verification round 33: a client saw
+  midnight, an hour of real time also the night the clocks change
+  (decided 2026-12-17 by the user, verification round 34), following
+  only the moves the runs take, folder moves left out as by the
+  timeline (`timeline._move_kind()`, decided 2026-12-17 by the user,
+  verification round 34: another person's broke up the run read); found 2026-12-16 in verification round 33: a client saw
   "moved … to Shared" after moves through two internal lists begun more
   than an hour before, staff nothing), so a
   client never sees one staff see cancelled out. So are the same

@@ -185,7 +185,9 @@ are counted, "Ada moved 3 to-dos", each move below it with where to.
 What a person undoes within an hour isn't shown, filtered too: a to-do completed and
 reopened, moved somewhere and back, a list or a message moved to
 another project and back, a list shown to clients and made internal
-again, something moved to the trash and restored. A to-do moved to another project and on there says
+again, something moved to the trash and restored. A list moved to another
+project and back stays shown when something was moved into it in
+between. A to-do moved to another project and on there says
 both, "Ada moved Open point from Website to Doing"; the project it left
 keeps its line, "Ada moved 1 to-do to Inbox in Shop", unless the to-do
 comes back there within the hour. Moved out and back into another list
