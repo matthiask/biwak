@@ -12,7 +12,6 @@ from django.utils import timezone
 
 from biwak.accounts.models import APIToken
 from biwak.activity.models import Event, Mention, Notification, Subscription
-from biwak.activity.notify import notify
 from biwak.activity.operations import subscribe
 from biwak.collab import live, ytext
 from biwak.files.models import Attachment
@@ -588,9 +587,9 @@ class APITest(Fixture):
 
 class MentionsTest(Fixture):
     """Mentions added by editing a comment tell and subscribe the person
-    through the comment's event, removed before their mail they send none,
-    deleting removes them all (decided 2026-12-02 by the user,
-    specs/core.md, "Comments")"""
+    through the comment's event, deleting removes them all (decided
+    2026-12-02 by the user, specs/core.md, "Comments"); once told, it stays
+    told (decided 2026-12-17 by the user, review of the notification code)"""
 
     def mention(self, user):
         return f"[@{user.short_name or user.full_name}](person:{user.pk})"
@@ -642,89 +641,21 @@ class MentionsTest(Fixture):
         self.assertEqual(self.told(self.bob, sent_at=None), 1)
         # Cleo, mailed, isn't told again
         self.assertEqual(self.told(self.cleo, sent_at=None), 0)
-        # Removed again before its mail: that one goes, the mail stays
-        self.edit(comment, "Giraffe")
-        self.assertEqual(self.told(self.bob), 1)
-        self.assertEqual(self.told(self.bob, sent_at=None), 0)
-
-    def test_mailed_before_the_mention(self):
-        """The event no longer "mentions" Bob once the mention is removed:
-        his mail was about the comment, not the mention (verification
-        round 12)"""
-        subscribe(self.bob, self.todo)
-        comment = self.post("Giraffe")
-        Notification.objects.update(sent_at=timezone.now())
-        self.edit(comment, f"Giraffe, {self.mention(self.bob)}?")
-        self.edit(comment, "Giraffe")
-        self.assertEqual(self.told(self.bob), 1)
-        self.assertNotIn("mentioned", ops.comment_event(comment).data)
-        self.assertNotIn("unmentioned", ops.comment_event(comment).data)
-
-    def test_subscribed_after_the_comment(self):
-        """Bob subscribed after it was posted was never told of the comment:
-        a mention added by an edit and removed tells him nothing
-        (``told_anyway()`` compares with the event's time, verification
-        round 12)"""
-        comment = self.post("Giraffe")
-        subscribe(self.bob, self.todo)
-        self.edit(comment, f"Giraffe, {self.mention(self.bob)}?")
-        self.assertEqual(self.told(self.bob), 1)
-        self.edit(comment, "Giraffe")
-        self.assertEqual(self.told(self.bob), 0)
-
-    def test_seen_notifications_stay(self):
-        """Read, pushed or marked unread, a notification stays when its
-        mention is removed, and the event still mentions them; only
-        unread, unmailed, unpushed ones go (decided 2026-12-02 by the user,
-        verification round 12)"""
-        eve, fay, gus = person("Eve"), person("Fay"), person("Gus")
-        for user in [eve, fay, gus]:
-            self.project.memberships.create(user=user)
-        comment = self.post("Giraffe")
-        self.edit(
-            comment,
-            " ".join(self.mention(user) for user in [self.bob, eve, fay, gus]),
-        )
-        now = timezone.now()
-        Notification.objects.filter(user=self.bob).update(read_at=now)
-        Notification.objects.filter(user=eve).update(pushed_at=now)
-        Notification.objects.filter(user=fay).update(marked_unread_at=now)
-        self.edit(comment, "Giraffe")
-        for user in [self.bob, eve, fay]:
-            self.assertEqual(self.told(user), 1)
-        self.assertEqual(self.told(gus), 0)
-        self.assertEqual(
-            ops.comment_event(comment).data["mentioned"],
-            sorted([self.bob.pk, eve.pk, fay.pk]),
-        )
 
     def test_a_mention_removed_before_the_mail(self):
+        """Removed before its mail, the mention stays told: the
+        notification waits and is mailed as "mentioned" (decided 2026-12-17
+        by the user, review of the notification code, reversing 2026-12-02's
+        forgetting)"""
         comment = self.post(f"Giraffe, {self.mention(self.bob)}?")
         self.assertEqual(self.told(self.bob), 1)
         self.edit(comment, "Giraffe")
-        self.assertEqual(self.told(self.bob), 0)
+        self.assertEqual(self.told(self.bob, sent_at=None), 1)
         self.assertFalse(Mention.objects.filter(comment=comment))
-        event = ops.comment_event(comment)
-        self.assertNotIn("mentioned", event.data)
-        # Cleo's notification stays; the subscription the mention made too
-        self.assertEqual(self.told(self.cleo), 1)
-        self.assertTrue(Subscription.objects.filter(user=self.bob, item=self.todo))
-        # The event doesn't tell Bob again
-        with self.captureOnCommitCallbacks(execute=True):
-            notify(event.pk)
-        self.assertEqual(self.told(self.bob), 0)
-        # Mentioned again: told again
+        self.assertEqual(ops.comment_event(comment).data["mentioned"], [self.bob.pk])
+        # Mentioned again: the same notification
         self.edit(comment, f"Giraffe, {self.mention(self.bob)}!")
         self.assertEqual(self.told(self.bob), 1)
-        self.assertEqual(ops.comment_event(comment).data["mentioned"], [self.bob.pk])
-
-    def test_a_mention_removed_when_subscribed_before(self):
-        subscribe(self.bob, self.todo)
-        comment = self.post(f"Giraffe, {self.mention(self.bob)}?")
-        self.edit(comment, "Giraffe")
-        # Told about the comment anyway, not as mentioned
-        self.assertEqual(self.told(self.bob, sent_at=None), 1)
-        self.assertNotIn("mentioned", ops.comment_event(comment).data)
 
     def test_a_mention_removed_after_the_mail(self):
         comment = self.post(f"Giraffe, {self.mention(self.bob)}?")
@@ -734,71 +665,14 @@ class MentionsTest(Fixture):
         self.assertEqual(self.told(self.bob), 1)
         self.assertEqual(ops.comment_event(comment).data["mentioned"], [self.bob.pk])
 
-    def skip_the_mail(self):
-        """Runs ``send_mails`` an hour later: notifications of items the
-        person can't see now are marked sent without a mail (``skipped``)"""
-        from biwak.activity import mails
-
-        with self.captureOnCommitCallbacks(execute=True):
-            mails.send_mails(now=timezone.now() + dt.timedelta(hours=1))
-
-    def test_a_mention_removed_after_its_mail_was_skipped(self):
-        """Marked sent without a mail (the item trashed or hidden from the
-        person at the time) isn't mailed: removing the mention once it's
-        back removes the notification as before the mail (found 2026-12-02,
-        verification round 13)"""
-        from biwak.activity import lantern
-
-        dan = person("Dan")
-        self.project.memberships.create(user=dan)
-        comment = self.post(f"Giraffe, {self.mention(dan)}?")
-        ops.trash(self.todo, actor=self.ada)
-        self.skip_the_mail()
-        self.assertEqual(self.told(dan, skipped=True), 1)
-        ops.restore(self.todo, actor=self.ada)
-        self.edit(comment, "Giraffe")
-        self.assertEqual(list(lantern.notifications_for(dan, unread=True)), [])
-        self.assertEqual(self.told(dan), 0)
-        self.assertNotIn("mentioned", ops.comment_event(comment).data)
-
-    def test_a_client_mentioned_while_the_item_was_hidden(self):
-        from biwak.activity import lantern
-
-        eve = person("Eve", client=True)
-        self.project.memberships.create(user=eve)
-        comment = self.post(f"Giraffe, {self.mention(eve)}?")
-        shared = self.todo.parent
-        ops.set_visibility(shared, visible=False, actor=self.ada)
-        self.skip_the_mail()
-        self.assertEqual(self.told(eve, skipped=True), 1)
-        ops.set_visibility(shared, visible=True, actor=self.ada)
-        self.edit(comment, "Giraffe")
-        self.assertEqual(list(lantern.notifications_for(eve, unread=True)), [])
-        self.assertEqual(self.told(eve), 0)
-
-    def test_deleting_a_comment_whose_mail_was_skipped(self):
-        dan = person("Dan")
-        self.project.memberships.create(user=dan)
-        comment = self.post(f"Giraffe, {self.mention(dan)}?")
-        ops.trash(self.todo, actor=self.ada)
-        self.skip_the_mail()
-        ops.restore(self.todo, actor=self.ada)
+    def test_deleting_removes_the_mentions(self):
+        """The rows go; what told of them stays (decided 2026-12-17 by the
+        user, review of the notification code)"""
+        comment = self.post(f"{self.mention(self.bob)}, look")
         with self.captureOnCommitCallbacks(execute=True):
             ops.delete_comment(comment, actor=self.ada)
-        self.assertEqual(self.told(dan), 0)
-
-    def test_deleting_drops_the_unsent_mentions(self):
-        dan = person("Dan")
-        comment = self.post(f"{self.mention(self.bob)} and {self.mention(dan)}, look")
-        self.assertEqual(self.told(dan), 1)
-        Notification.objects.filter(user=dan).update(sent_at=timezone.now())
-        with self.captureOnCommitCallbacks(execute=True):
-            ops.delete_comment(comment, actor=self.ada)
-        self.assertEqual(self.told(self.bob), 0)
         self.assertFalse(Mention.objects.filter(comment=comment))
-        # Mailed: stays; the comment's other subscribers' too
-        self.assertEqual(self.told(dan), 1)
-        self.assertEqual(self.told(self.cleo, sent_at=None), 1)
+        self.assertEqual(self.told(self.bob), 1)
 
     def test_clients(self):
         """Only people who see the item are mentioned, as when posting"""
@@ -830,12 +704,12 @@ class MentionsTest(Fixture):
         self.assertEqual(list(lantern.notifications_for(eve)), [notification])
         # Cleo, subscribed to the to-do, isn't told of it
         self.assertEqual(self.told(self.cleo, event__item=self.secret), 0)
-        # Hidden again and mentioned anew: nobody's told
-        self.edit(comment, "Budget")
-        self.assertEqual(self.told(eve), 0)
+        # Hidden again: nobody new is told
         ops.set_visibility(internal, visible=False, actor=self.ada)
-        self.edit(comment, f"Budget, {self.mention(eve)}!")
-        self.assertEqual(self.told(eve), 0)
+        dan = person("Dan", client=True)
+        self.project.memberships.create(user=dan)
+        self.edit(comment, f"Budget, {self.mention(eve)} {self.mention(dan)}!")
+        self.assertEqual(self.told(dan), 0)
 
     def test_the_page(self):
         comment = self.post("Giraffe")
@@ -849,7 +723,7 @@ class MentionsTest(Fixture):
         self.assertEqual(self.told(self.bob), 1)
         with self.captureOnCommitCallbacks(execute=True):
             self.client.post(reverse("comment_delete", args=[comment.pk]))
-        self.assertEqual(self.told(self.bob), 0)
+        self.assertFalse(Mention.objects.filter(comment=comment))
 
     def test_the_api(self):
         comment = self.post("Giraffe")
@@ -871,4 +745,4 @@ class MentionsTest(Fixture):
                 content_type="application/json",
                 headers=headers,
             )
-        self.assertEqual(self.told(self.bob), 0)
+        self.assertFalse(Mention.objects.filter(comment=comment))

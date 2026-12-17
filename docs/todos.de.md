@@ -23,7 +23,7 @@ um eine Person zu erwähnen.
   drückst; dort kannst du auch eine andere Liste wählen. Bis zu 500
   To-dos auf einmal. Wer die Liste beobachtet und wer erwähnt wird,
   bekommt eine Benachrichtigung für alle („Ada hat 12 To-dos
-  hinzugefügt.“).
+  hinzugefügt.“); sie zählt die To-dos, die du dann noch siehst.
 - **Gruppen** sind Karten in einer Liste, jede mit ihrem Namen als
   Überschrift („Neue Gruppe“); die To-dos ausserhalb von Gruppen kommen
   zuerst. Das „…“ neben dem Namen einer Gruppe bearbeitet sie (ihren

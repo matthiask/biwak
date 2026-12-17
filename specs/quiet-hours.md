@@ -123,15 +123,11 @@ own time zone per question goes (`checkins.md`, decided 2026-11-22).
   leaves those people out. Once they may get mail again, what's held
   goes at once: one digest-form mail (`digest_mail()`, kind `digest`),
   or the usual item or batch mail when it's one mail's worth (one item
-  or one batch). Only the groups (an item, a batch) whose newest change
-  is `MERGE_AFTER` (10 minutes) old, with what came since the holding:
-  a group with a newer change isn't held any more and waits as a whole,
-  from the release as a new change does (`waiting_since`, `due()`;
-  found 2026-12-14 in verification round 32: released at once, a mail
-  went within a to-do's first minute, before somebody taken off in it
-  was forgotten; decided 2026-12-16 by the user, verification round 33:
-  releasing only the older changes split one item's into two mails, the
-  older at the release, the newer minutes later). Nothing depends on remembering when the quiet time
+  or one batch), a change of the last minutes too (rounds 32 and 33
+  held those back until `MERGE_AFTER` old so somebody taken off within a
+  to-do's minute was forgotten first; reversed 2026-12-17 by the user,
+  review of the notification code: that rule went). Nothing depends on
+  remembering when the quiet time
   started, so "I'm back", turning quiet hours off and changing the days
   all just work. Notifications read in the lantern meanwhile aren't
   mailed, as before; switching to "No mails" keeps them unsent, and
@@ -156,13 +152,7 @@ own time zone per question goes (`checkins.md`, decided 2026-11-22).
   (decided 2026-11-29 by the user, verification round 5): `hold()`
   moves `held_at` past each start of their working time it still holds
   it (`quiet.last_working_start()`, `mails._last_release()`), and the
-  digest leaves out what was held since the last start. Nor does a
-  digest take what is about an item within its creation's minute
-  (`feed.WITH_CREATION`, as `mails.due()`): held after the digest
-  (`mails._not_too_new()`), it goes with the next one (found 2026-12-16
-  in verification round 33: a to-do of the last seconds, held, was in
-  the digest at the start of the working time before somebody taken off
-  in it was forgotten). This doesn't
+  digest leaves out what was held since the last start. This doesn't
   depend on a `send_mails` run having held it since the last release
   (found 2026-11-29, verification round 5: with cron down, it went at
   once): "I'm back" (`end_away()`) and changing the quiet hours or the

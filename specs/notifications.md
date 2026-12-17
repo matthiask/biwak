@@ -50,12 +50,11 @@ again if they're still told, bringing the notification back as waiting
 (decided 2026-11-29 by the user, verification round 5: somebody
 unsubscribing split another person's edits into two events). A merged
 edit tells nobody again who was mailed already, except people mentioned
-in it for the first time. Its `mentioned` follows the text after its last
-change (consistent, 2026-11-28, `mentions.update()`): somebody mentioned
-in an earlier part and removed again isn't "mentioned" (no "mentioned
-you", not in "For you" or pushes), and isn't told at all unless the edit
-tells them anyway ("Removed mentions" below, decided 2026-12-02; it was
-"who was told already stays told"). An edit of a batch ("Due date…" of several
+in it for the first time. Its `mentioned` only grows: somebody mentioned
+in an earlier part and removed again stays "mentioned" and told
+("Removed mentions" below; decided 2026-12-17 by the user, review of the
+notification code, reversing 2026-11-28's and 2026-12-02's following the
+text). An edit of a batch ("Due date…" of several
 to-dos, `handover.md`) and one outside it merge only when the one
 outside changed nothing but fields the batch changed (decided
 2026-11-23).
@@ -373,98 +372,17 @@ outside changed nothing but fields the batch changed (decided
   unsubscribing unless the person is mentioned again. Also one added by
   editing a comment, through the comment's `commented` event, telling
   nobody else (decided 2026-12-02 by the user, `core.md`, "Comments").
-- **Removed mentions** (decided 2026-12-02 by the user): a mention
-  removed before its mail went out sends no mail, in every text
-  `mentions.update()` saves (to-dos, lists, messages, docs, files,
-  answers, comments; deleting a comment removes all its mentions).
-  `notify.forget_mentions()`, from `mentions.update()` before the
-  `Mention` rows go: of the events telling of the mention (a comment's
-  `commented` event; an item's other events, assignments too) the person
-  is no longer `mentioned`, and their unmailed notification is deleted
-  (unsent, or marked sent without a mail, `skipped`: the item trashed
-  or hidden from them when the mail was due; found 2026-12-02,
-  verification round 13: it stayed unread in the lantern), unless the event tells them anyway (`notify.told_anyway()`):
-  subscribed to the item no later than the mention (the subscription's
-  `created_at` against the mention's; posting subscribes those told by
-  default before the mentions for this; for a comment's mention added
-  by an edit against the comment's event, since subscribing after the
-  comment was posted told nobody of it: found 2026-12-02, verification
-  round 12), or, about a new item, through
-  its container (on "everything", a check-in's answers to those wanting
-  a mail each); never those the event leaves out but for a mention
-  (`replaced`, below; found 2026-12-16 in verification round 33: replaced,
-  then mentioned and the mention edited out, all one merged edit, the
-  subscription of the assignment taken back kept "Ada changed it.").
-  Still assigned, the assignment's notification stays as
-  it was, "(and mentioned you)" too (decided 2026-12-14 by the user,
-  verification round 30); taken off again within the creation's minute,
-  the mention was all it told, so it goes with a mention edited out,
-  before the taking off (`notify.forget_taken_off()` asks the texts) or
-  after it (found 2026-12-14 in verification round 30: "Ada added it
-  (and mentioned you)." stayed), also after the creation's minute: what
-  the assignment told them of in place of its change's event tells them
-  then (`_tell_instead()`; found 2026-12-14 in verification round 32: a
-  mention edited out later left a list's watcher without "Ada added
-  it.", and one assigned and mentioned by an edit without "Ada changed
-  it.").
-  Those whose notification went are the event's `unmentioned`, which
-  `candidates()` leaves out unless mentioned again: a merged edit
-  telling its subscribers doesn't bring it back. Only while the mention
-  was their one reason to be told (decided 2026-12-02 by the user,
-  verification round 12): commenting, being assigned, subscribing or
-  being added as a subscriber later brings them back
-  (`operations.bring_back()`). **Seen since the
-  mention, nothing changes** (decided 2026-12-02 by the user,
-  verification round 12): mailed, pushed, read or marked unread in the
-  lantern after the mention, the notification stays and the event stays
-  "mentioning" them; only unread, unmailed, unpushed ones go. An
-  assignment told of the mention at its time, never of a later one: a
-  mention made anew since (edited out and back) is judged from the
-  assignment's time, so one read before stays (found 2026-12-16 in
-  verification round 33: judged by the new mention's time, the read
-  notification of an assignment taken back within the creation's minute
-  was deleted). What `_tell_instead()` tells in place of such an
-  assignment is only the changes up to it (the creation, an edit within
-  the minute), never a later change assigning and mentioning them again,
-  whose own assignment tells them (found the same day: "Ada changed it."
-  next to "assigned you"). **A mail
-  given up or built again counts as never mailed** (decided 2026-12-03
-  by the user, verification round 14: a mention removed while its mail
-  waited for a retry stayed, then the retry was given up): a mention
-  removed after it was given up goes as for an unmailed one; removed
-  while it waits for a retry, the notification keeps when the mention
-  was made (`removed_mention_at`), and when the outbox gives the mail up
-  or builds it again (`notify.forget_after_mail()`) it goes then, unless
-  the person is mentioned there again; sent after all, it was mailed and
-  stays. The outbox rewrites the events' `data` then like the edits, so
-  its retries take the locks of the projects of their notifications'
-  items first, without waiting (found 2026-12-04, the risks of
-  verification round 15: reading the event unlocked and writing it back
-  whole, an edit at the same moment lost its change, a mention added
-  say, or the outbox its forgetting; a held project: the next run,
-  `mail-sending.md`). A to-do added from text and moved to another
-  project changes its list's `added_todos` event under that other
-  project's lock: forgetting its mentions locks the events' rows, as
-  does a merge carrying the adding (`_carry_additions()`; the risks of
-  verification round 24, shown: a mention edited out during the merge
-  came back), and so does forgetting an adding emptied by its to-dos
-  leaving (`forget_emptied()`; found 2026-12-11, verification round 25:
-  a to-do moved to another project trashed during the merge of its old
-  list read the event as before the merge, counted against the trashed
-  source and deleted a notification the carry had skipped as told).
-  The events' rows are locked after the projects' and items' locks, in
-  the order of their IDs, all those of one change at once: to-dos
-  trashed or moved lock their addings' events together before forgetting
-  their mentions and what emptied (`forget_left()`; found 2026-12-11,
-  verification round 26: locked per to-do, two to-dos of two addings
-  moved together deadlocked against a merge of their old list). Mailed
-  before the mention, the mail was about the event, not the mention: the
-  notification waiting since, which only the mention brought, goes, and
-  the event no longer "mentions" them (found 2026-12-02, verification
-  round 12: it kept "mentioning" them). **The subscription the mention made stays** (decided
-  2026-12-02: undoing it would need new stored data, since an explicit
-  subscription also deletes an earlier unsubscription), so the person
-  hears about later changes as a subscriber.
+- **Removed mentions** stay told (decided 2026-12-17 by the user,
+  review of the notification code: "once told, it stays told",
+  reversing 2026-12-02's `forget_mentions()`, `told_anyway()`,
+  `unmentioned`, `bring_back()` and 2026-12-03's "a mail given up or
+  built again counts as never mailed", `removed_mention_at`). Removing
+  a mention deletes its `Mention` row (mentioning the person again is
+  new, and the mail after it says so), nothing else: the notification
+  waits and is mailed and pushed as "mentioned you", the event keeps
+  them in `mentioned`, the subscription the mention made stays.
+  Rough edge, accepted: a mention typed by mistake and removed at once
+  is still mailed.
 - **A mail whose comment changed before it went out** goes as built: a
   retry isn't built again after an edit, a deleted comment, an answer or
   message edited, nor for what the person can't see any more (given up
@@ -536,23 +454,11 @@ subscribed to a list with "everything" as their level for it
   only they and the people the to-dos mention, once each (decided
   2026-11-28, like new to-dos one by one: the list's subscribers on
   "only what concerns me" aren't told; the mentioned since 2026-12-07,
-  decided by the user: no longer silent; the text assigns nobody). A
-  to-do of the adding trashed before the mail drops its mentions as
-  removing them does (decided 2026-12-08 by the user, verification round
-  20, `notify.forget_left()`). A move by itself tells nobody new
-  (decided 2026-12-08 by the user, verification round 21): watchers
-  follow the list (the old list's are told what's still in it, the
-  target list's nothing of the adding; a list merged into another
-  while the adding's mail still waits (for anyone) carries the adding
-  to the target's watchers,
-  `merging-lists.md`), mentions follow the to-do, as a
-  form's to-do's do: moved away, it still tells those it mentions who
-  see it in its new place, counted for them; those who don't are
-  forgotten as if the mention had been removed (replacing round 20's
-  "moved away drops its mentions"). Its list leaving their sight
-  later is judged when delivered: no longer mentioned, not told
-  unless watching (found 2026-12-09, verification round 22,
-  `todos-from-text.md`).
+  decided by the user: no longer silent; the text assigns nobody).
+  Once told, they stay told; the mail counts what the reader sees when
+  it's built, and a list merged into another carries nothing (decided
+  2026-12-17 by the user, review of the notification code, reversing
+  rounds 20–29's forgetting and carrying; `todos-from-text.md`).
 - **To-dos moved in tell them** (decided 2026-11-28 with the user):
   the to-dos' `moved` events into the list (`notify.moved_in()`, from
   another list or project) tell the list's watchers who see them, unless
@@ -723,11 +629,9 @@ large).
   waiting change** (`WAIT_AT_MOST`, `Notification.waiting_since`, which
   a merged edit doesn't move forward and being read starts again;
   `mails.due()`; decided 2026-11-28 by the user, verification round 2:
-  it waited without an upper bound), unless an item of it is within its
-  creation's minute (`feed.WITH_CREATION`): then it waits until that has
-  passed, so somebody taken off in it is forgotten first (found
-  2026-12-16 in verification round 33: a chain of "Assign…" batches due
-  that way mailed a to-do created seconds before). Pushes go by the same rule. **A batch of
+  it waited without an upper bound; round 33's waiting for a to-do's
+  creation's minute was reversed 2026-12-17 by the user, review of the
+  notification code). Pushes go by the same rule. **A batch of
   uploaded files is one mail** (`batch_mail()`, `mails/batch.*`,
   `files.md`), whose unsubscribe link is the settings page (there's no
   one item); one person's uploads into one folder (or the top level)
@@ -772,47 +676,15 @@ large).
   round 27), in a mail per change and in digests alike, at the
   creation's place, without those taken off again within the minute
   (the lantern's rule, decided 2026-12-13 by the user, verification
-  round 28). Those taken off again within the minute get no mail about
-  the assignment, nor about the creation when only the assignment's
-  subscription told them; mentioned by the to-do, "Ada added it (and
-  mentioned you)." (`notify.forget_taken_off()`, decided 2026-12-13 by
-  the user, verification round 29, `lantern.md`). Read, marked unread
-  or pushed already, a notification stays and nothing is told in its
-  place, taken off before a mention is edited out or after it, as for a
-  removed mention (decided 2026-12-14 by the user, verification round
-  32: the read one went, a new unread "Ada added it." in its place).
-  The change taking them off within the minute (an edit replacing them,
-  "Assign…" with "Instead of") and the assignment replacing them in it
-  don't tell them either, unless they mention them: no lantern entry,
-  mail or push (`notify.keep_out()`, `replaced` on those events, which
-  `operations.bring_back()` clears like `unmentioned`, and only it, so
-  a later edit merged into one doesn't tell them though they hold the
-  subscription, decided 2026-12-16 by the user, verification round 33;
-  the rest decided 2026-12-14 by the user, verification round 32: subscribed only by the
-  assignment taken back, they got "Ada assigned Dan."). What only the
-  assignment's subscription told them meanwhile (a comment, an edit,
-  another assignment) goes too, unless seen: not what an event tells
-  them by itself (a mention, an assignment), nor for those subscribed
-  no later than the creation or mentioned by the to-do, whose mention
-  subscribed them too (`notify._forget_told_meanwhile()`, decided
-  2026-12-16 by the user, verification round 33; found the same day:
-  an edit replacing them merged into an earlier one that had told
-  them, and "Ada changed it." stayed). Told of the creation
-  otherwise: mentioned by it, or subscribed to the to-do no later than
-  its creation (its list's watchers are subscribed before its event, a
-  repeating one's next to-do copies the subscribers before assigning),
-  not by the assignment or a mention (`_told_of_creation()`; decided
-  2026-12-14 by the user, verification round 31: a subscription older
-  than the assignment counts, its `created_at` deciding, which settles
-  watchers changing within the minute too). Assigned and mentioned by
-  the same change, the assignment tells them in its place (`assigned`
-  on the change's event); taken off within the minute and told of the
-  assignment no more, the change's event tells them as without it
-  (`_tell_instead()`, after the commit): the creation those it tells
-  otherwise, an edit through the subscription kept (round 30's
-  decision; found 2026-12-14 in verification round 31: a watcher
-  assigned and mentioned, the mention edited out and taken off, was
-  told nothing). Clients aren't told where an item
+  round 28). **Taken off again within the minute, they're told all the
+  same** (decided 2026-12-17 by the user, review of the notification
+  code, reversing rounds 29–33's `forget_taken_off()`, `keep_out()`,
+  `_tell_instead()` and `_forget_told_meanwhile()`): somebody assigned
+  by mistake and taken off at once gets the assignment's notification,
+  mail and push, and the creation's when the assignment's subscription
+  told them of it; the one line doesn't name them ("Ada added it.").
+  Only the feed and Home leave them out of the assignment
+  (`feed.mark_taken_off()` writes `taken_off` on it, `feed.md`). Clients aren't told where an item
   moved (notifications of moves from before moving became silent): the
   name may be internal.
 - **Headers:** `From: "Ada Lovelace (Biwak)" <DEFAULT_FROM_EMAIL>`;

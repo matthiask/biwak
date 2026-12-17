@@ -49,7 +49,8 @@ From the events (`biwak/activity/`, `notifications.md`);
   action filter work on the events as before: filtered by "assigned",
   the assignment shows alone, and alone (there and on Home) it doesn't
   name those taken off again within the minute either ("Ada assigned Dan
-  to Asked", `feed.assigned_ids()`, also for "took on"; decided
+  to Asked", `feed.assigned_ids()` reading the assignment's `taken_off`,
+  which `feed.mark_taken_off()` writes; also for "took on"; decided
   2026-12-14 by the user, verification round 32: "Ada assigned Bob, Dan
   to Asked"). Everybody taken off, shown for a mention, it reads as the
   creation, "Ada created Asked", which the mention would have been on

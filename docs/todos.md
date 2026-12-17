@@ -19,7 +19,8 @@ Type `@` in the title or the description to mention a person.
   what will be added before you press "Add 12 to-dos"; you can pick
   another list there. Up to 500 to-dos at once. Those watching the list
   and the people mentioned get one notification for all of them ("Ada
-  added 12 to-dos.").
+  added 12 to-dos."), counting the to-dos they still see when it
+  reaches them.
 - **Groups** are cards inside a list, each with its name as the heading
   ("New group"); the to-dos outside groups come first. The "…" next to
   a group's name edits it (its name and a color), moves it up or down

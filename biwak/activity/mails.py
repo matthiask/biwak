@@ -32,7 +32,7 @@ from biwak.files import references
 from biwak.files.models import REFERENCE, Attachment
 from biwak.inbound.tokens import reply_to
 from biwak.items import stale
-from biwak.items.models import Comment, Item, Kind, Status
+from biwak.items.models import Comment, Item, Kind
 from biwak.outbox import sending as outbox
 from biwak.outbox.models import Kind as MailKind
 
@@ -47,11 +47,6 @@ MERGE_AFTER = dt.timedelta(minutes=10)
 # latest this long after its oldest waiting change (decided 2026-11-28 by
 # the user, verification round 2: it waited without an upper bound)
 WAIT_AT_MOST = dt.timedelta(minutes=30)
-# A notification marked sent without a mail and still unread makes a merge
-# carry its adding (``items.operations._carry_additions()``) only this long
-# after the adding, at every merge (decided 2026-12-13 by the user,
-# verification round 29: it waited at any age)
-WAITING_FOR = dt.timedelta(days=7)
 # Files of a batch still going up (``more`` on the newest one's event):
 # its mail waits for them, but no longer than this after the newest
 # arrived (the rest failed, or the tab was closed)
@@ -182,16 +177,6 @@ def _assignment(event, user, actor):
     withdrawn invitation's): "someone", like the history (found
     2026-11-28)"""
     data = event.data
-    if event.action == Action.ASSIGNED and user.pk in data.get("taken_off", ()):
-        # Made with the creation and taken off again within the minute,
-        # told of the mention alone: "Ada added it (and mentioned you)."
-        # (decided 2026-12-13 by the user, verification round 29)
-        return created_and_assigned(
-            [event],
-            user,
-            mentioned=user.pk in data.get("mentioned", ()),
-            left_out=data["taken_off"],
-        )
     people = _names(data.get("assignees", ()), user, event.item)
     if event.action == Action.UNASSIGNED:
         text = (
@@ -383,47 +368,9 @@ def added_count(event, user):
     2026-12-08 by the user, verification round 21): the adding's own
     mentions only, of those it told (``data["mentioned"]``), not a later
     edit's (decided 2026-12-09 by the user, verification round 22); the
-    count of the adding for events from before (no ``added``). Carried by
-    a merge, only those that came with it count in the list
-    (``not_carried``: decided 2026-12-10 by the user, verification round
-    24)"""
+    count of the adding for events from before (no ``added``)"""
     add_added_counts([event], user)
     return event.added_counts[user.pk]
-
-
-def adding_left(event, user):
-    """Whether anything of the ``added_todos`` event is left for the
-    person (``notify.forget_emptied()``): what they see of it now
-    (``added_count()``), or, while its list is hidden from them for now
-    (trashed, made internal, they removed from its project), its to-dos
-    still in the list, which come back with it (decided 2026-12-10 by the
-    user, verification round 24: a to-do trashed or moved away meanwhile
-    deleted the adding for good, nothing being seen now). A to-do
-    mentioning them moved out of their sight counts as gone
-    (``forget_left()``)."""
-    if added_count(event, user):
-        return True
-    if (
-        "added" not in event.data
-        or Item.objects.visible_to(user).filter(pk=event.item_id).exists()
-    ):
-        return False
-    return left_in_list(event)
-
-
-def left_in_list(event):
-    """Whether a to-do the ``added_todos`` event added is still in its
-    list, not trashed, whoever sees it (those of it elsewhere since a merge,
-    ``not_carried``, don't count)"""
-    return (
-        Item.objects
-        .filter(
-            pk__in=set(event.data["added"]) - set(event.data.get("not_carried", ())),
-            parent=event.item_id,
-        )
-        .exclude(status=Status.TRASHED)
-        .exists()
-    )
 
 
 def adding_mentions(event, user):
@@ -478,13 +425,9 @@ def add_added_counts(events, user):
             else set()
         )
         event.added_mentions[user.pk] = bool(own)
-        elsewhere = set(event.data.get("not_carried", ()))
         event.added_counts[user.pk] = (
             sum(
-                pk in parents
-                and (
-                    (parents[pk] == event.item_id and pk not in elsewhere) or pk in own
-                )
+                pk in parents and (parents[pk] == event.item_id or pk in own)
                 for pk in event.data["added"]
             )
             if "added" in event.data
@@ -629,22 +572,11 @@ def _deliverable(notifications, user):
 
 
 def _adding_wanted(event, user):
-    """For an ``added_todos`` event: something of it left to tell the
-    person (``added_count()``), and, told as mentioned, mentioned still
-    (``adding_mentions()``) or told anyway, watching the list (found
-    2026-12-09, verification round 22: a client mentioned in a to-do whose
-    list left their sight was still told). True for other events."""
-    from biwak.activity.notify import told_anyway
-
-    if event.action != Action.ADDED_TODOS:
-        return True
-    if added_count(event, user) == 0:
-        return False
-    return (
-        user.pk not in event.data.get("mentioned", ())
-        or adding_mentions(event, user)
-        or told_anyway(event, user.pk, event.created_at)
-    )
+    """For an ``added_todos`` event: something of it the person sees when
+    the mail is built (``added_count()``; to-dos trashed, moved away or
+    hidden from them since aren't counted, nothing left is no mail). True
+    for other events."""
+    return event.action != Action.ADDED_TODOS or added_count(event, user) > 0
 
 
 def _unseen(notifications, user):
@@ -959,17 +891,10 @@ def _mail(user, pks, now, build, kind):
 
 
 def _prepare(user, pks, now, build, kind):
-    from biwak.activity.notify import answers_not_wanted
-
     claimed = _claim(pks, now)
     if not claimed:
         return False
     deliverable = _deliverable(claimed, user)
-    # New answers of a question switched to the summary or to none since:
-    # marked sent without a mail, like a dropped retry (decided 2026-12-05
-    # by the user, verification round 18)
-    unwanted = answers_not_wanted(user, deliverable)
-    deliverable = [n for n in deliverable if n.pk not in unwanted]
     message = None
     if deliverable:
         with (
@@ -981,7 +906,7 @@ def _prepare(user, pks, now, build, kind):
     # About an item trashed or hidden from them for now: kept, marked sent
     # without a mail (``skipped``), so restoring brings them back unread in the lantern,
     # not mailed late (decided 2026-11-28). The rest never sent: gone.
-    unseen = _unseen(claimed, user) | unwanted
+    unseen = _unseen(claimed, user)
     Notification.objects.filter(
         pk__in={n.pk for n in claimed} - set(sent) - unseen
     ).delete()
@@ -1007,8 +932,7 @@ def _groups(notifications):
     per person and item, or one person's files uploaded into one folder
     (specs/files.md) chained as the lantern does (``lantern.chain()``);
     ``{(user ID, ("item" or "batch", key)): {"pks", "newest", "oldest",
-    "more", "created"}}``, ``oldest`` the earliest ``waiting_since``,
-    ``created`` when its items were created"""
+    "more"}}``, ``oldest`` the earliest ``waiting_since``"""
     from biwak.activity.lantern import chain, todo_batch
 
     groups = {}
@@ -1026,7 +950,6 @@ def _groups(notifications):
         to_id,
         created_at,
         waiting_since,
-        item_created_at,
     ) in notifications.order_by("created_at", "pk").values_list(
         "pk",
         "user",
@@ -1040,7 +963,6 @@ def _groups(notifications):
         "event__data__to_id",
         "created_at",
         "waiting_since",
-        "event__item__created_at",
     ):
         todos = todo_batch(action, actor, to_id) if batch else None
         if todos or (batch and action == Action.CREATED):
@@ -1057,12 +979,10 @@ def _groups(notifications):
                 "newest": (created_at, pk),
                 "oldest": waiting_since,
                 "more": False,
-                "created": set(),
             },
         )
         group["pks"].append(pk)
         group["oldest"] = min(group["oldest"], waiting_since)
-        group["created"].add(item_created_at)
         if (created_at, pk) >= group["newest"]:
             group["newest"], group["more"] = (created_at, pk), bool(more)
     return groups
@@ -1071,25 +991,12 @@ def _groups(notifications):
 def due(group, now):
     """Whether the mail (or push) of a group (``_groups()``) goes now: the
     newest change is ``MERGE_AFTER`` old, or the oldest waiting one
-    ``WAIT_AT_MOST`` (a busy thread) and no item of it within its
-    creation's minute (``feed.WITH_CREATION``: somebody taken off in it
-    is forgotten then; found 2026-12-16 in verification round 33, a chain
-    of "Assign…" batches mailed a to-do created seconds before); a batch
-    of files still going up waits up to ``BATCH_WAIT`` after its newest
-    file"""
+    ``WAIT_AT_MOST`` (a busy thread); a batch of files still going up
+    waits up to ``BATCH_WAIT`` after its newest file"""
     if uploading(group, now):
         return False
     newest = group["newest"][0]
-    return newest <= now - MERGE_AFTER or (
-        group["oldest"] <= now - WAIT_AT_MOST
-        and not any(within_creations_minute(at, now) for at in group["created"])
-    )
-
-
-def within_creations_minute(created_at, now):
-    """Whether an item created then is within its creation's minute now
-    (``feed.WITH_CREATION``)"""
-    return now - feed.WITH_CREATION < created_at <= now
+    return newest <= now - MERGE_AFTER or group["oldest"] <= now - WAIT_AT_MOST
 
 
 def uploading(group, now):
@@ -1179,36 +1086,21 @@ def _send_held(unsent, now):
     files still going up isn't held any more: it waits its usual time
     (``due()``, decided 2026-11-29 by the user, verification: its first
     files went at the working time's start, the rest in a mail of their
-    own). Only the groups (an item, a batch) whose newest change is
-    ``MERGE_AFTER`` old, what came since its holding included: one with a
-    change of the last minutes isn't held any more, and waits as a whole
-    from now, as a new change does (found 2026-12-14 in verification round
-    32: released at once, a mail went within a to-do's minute, before
-    somebody taken off in it was forgotten; decided 2026-12-16 by the user,
-    verification round 33: releasing only the older changes split one
-    item's into two mails)."""
+    own)."""
     count = 0
     by_user = {}
-    waiting = []
-    held = unsent.filter(held_at__isnull=False, user__mail_delivery=MailDelivery.EACH)
-    held_pks = set(held.values_list("pk", flat=True))
-    if not held_pks:
-        return 0
-    their = unsent.filter(
-        user__mail_delivery=MailDelivery.EACH, user__in=held.values("user")
-    )
-    for (user_id, what), group in _groups(their).items():
-        if held_pks.isdisjoint(group["pks"]):
-            # Nothing of it held: it waits as usual (``due()``)
-            continue
-        if uploading(group, now) or group["newest"][0] > now - MERGE_AFTER:
-            waiting += group["pks"]
+    still_uploading = []
+    for (user_id, what), group in _groups(
+        unsent.filter(held_at__isnull=False, user__mail_delivery=MailDelivery.EACH)
+    ).items():
+        if uploading(group, now):
+            still_uploading += group["pks"]
             continue
         by_user.setdefault(user_id, []).append((what, group))
-    if waiting:
-        Notification.objects.filter(
-            pk__in=held_pks.intersection(waiting), **MAILABLE
-        ).update(held_at=None, waiting_since=now)
+    if still_uploading:
+        Notification.objects.filter(pk__in=still_uploading, **MAILABLE).update(
+            held_at=None
+        )
     users = User.objects.in_bulk(by_user)
     for user_id, groups in by_user.items():
         user = users[user_id]
@@ -1261,25 +1153,6 @@ def _whole_batches(unsent, pks, now):
     ):
         return None
     return sorted(pks)
-
-
-def _not_too_new(pks, now):
-    """The digest's notifications but those about an item within its
-    creation's minute (``feed.WITH_CREATION``, as ``due()``), which wait
-    for the next digest as held after this one (``held_at``; found
-    2026-12-16 in verification round 33: held, a to-do of the last seconds
-    was in the digest at the start of the working time, before somebody
-    taken off in it was forgotten)"""
-    newer = Notification.objects.filter(
-        pk__in=pks,
-        event__item__created_at__gt=now - feed.WITH_CREATION,
-        event__item__created_at__lte=now,
-        **MAILABLE,
-    )
-    left_out = set(newer.values_list("pk", flat=True))
-    if left_out:
-        Notification.objects.filter(pk__in=left_out).update(held_at=now)
-    return [pk for pk in pks if pk not in left_out]
 
 
 def send_mails(*, now=None):
@@ -1345,9 +1218,6 @@ def send_mails(*, now=None):
             release = _last_release(user, now)
             later = {pk for pk, held_at in held[user_id] if held_at >= release}
             pks = [pk for pk in found if pk not in later]
-        pks = _not_too_new(pks, now)
-        if not pks:
-            continue
         pks = _whole_batches(unsent.filter(user=user), pks, now)
         if pks is None:
             continue

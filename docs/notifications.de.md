@@ -43,8 +43,10 @@ mich über“ eines von:
 
 Erwähnungen, Reaktionen auf das, was du geschrieben hast, und Personen,
 die dich auf etwas hinweisen, erreichen dich auf beiden Stufen;
-Reaktionen nur in der Laterne. Um weniger zu hören, abonniere Einträge
-oder Ordner nicht mehr, oder wähle unten „Keine Mails“.
+Reaktionen nur in der Laterne. Eine Erwähnung, die gleich wieder
+entfernt wird, hat trotzdem benachrichtigt. Um weniger zu hören,
+abonniere Einträge oder Ordner nicht mehr, oder wähle unten „Keine
+Mails“.
 
 Ein Projekt kann eine eigene Stufe haben („Mehr“, dann
 „Benachrichtigungen…“ auf der Seite des Projekts), eine Liste auch
@@ -83,20 +85,13 @@ und „Nur Erwähnungen“.
   wurde,** sind eine Zeile, dort, wo das To-do hinzugefügt wurde: „Ada
   hat es hinzugefügt und dir, Dan zugewiesen.“, auch in Mails,
   Zusammenfassungen und Push-Benachrichtigungen. Wer gleich wieder
-  entfernt wurde, wird nicht genannt und erfährt nichts von der
-  Zuweisung: kein Eintrag in der Laterne, keine Mail und keine
-  Push-Benachrichtigung dazu, nur „Ada hat es hinzugefügt (und dich
-  erwähnt).“, wenn das To-do dich erwähnt. Auch von der Änderung, die
-  dich ersetzt („Ada hat es Dan zugewiesen.“), erfährst du nichts, und
-  auch nicht von dem, was du inzwischen nur als zugewiesene Person
-  erfahren hast (ein Kommentar, eine Änderung). Was du schon gelesen
-  hast, bleibt.
+  entfernt wurde, wird dort nicht genannt, hat von der Zuweisung aber
+  trotzdem erfahren und bleibt abonniert.
 - **Jede Änderung wird gemeldet, auch wenn sie rückgängig gemacht
   wird:** ein To-do erledigt und wieder geöffnet zeigt beides in der
   Laterne, in der Mail und in der Push-Benachrichtigung; der Feed zeigt
-  nur, was bleibt. Etwas aus
-  dem Papierkorb wiederherstellen meldet niemandem etwas, wie es in den
-  Papierkorb zu legen.
+  nur, was bleibt. Etwas aus dem Papierkorb wiederherstellen meldet
+  niemandem etwas, wie es in den Papierkorb zu legen.
 - Einträge mit Lesezeichen und Benachrichtigungen bleiben in einem
   Abschnitt „Lesezeichen“, und Zeilen auf dem Start mit ungelesenen
   Benachrichtigungen sind markiert.
@@ -182,9 +177,6 @@ sofort.
   eine Mail, was passiert ist; „Ich bin zurück“ beendet sie früher.
   Admins tragen jemanden auf der Seite der Person als abwesend ein
   („Abwesenheit eintragen…“), wenn es vergessen ging.
-- Ein Eintrag, der sich in den letzten zehn Minuten davor geändert hat,
-  folgt als Ganzes, wie gewohnt etwa zehn Minuten nach seiner letzten
-  Änderung.
 - Erwähnungen warten auch. Anmeldecodes, Sicherheitsmails und
   Einladungen gehen sofort hinaus; wer abwesend ist, bekommt keine
   Check-in-Fragen.

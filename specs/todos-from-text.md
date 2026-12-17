@@ -164,90 +164,30 @@ disabled and the preview says why.
   to-dos and whom the adder may know, `access.md`; the mentioned
   subscribed to their to-dos), so a later edit doesn't mention them
   again; the event lists them (`mentioned`) and the to-dos mentioning
-  them (`mentioning`, `notify.event_mentions()`). A mention removed
-  before the mail goes like any other (`forget_mentions()`), unless
-  another to-do of the adding still mentions the person; the event is
-  found by its `mentioning`, wherever the to-do is now (found
-  2026-12-08, verification round 20: looked for on the to-do's list
-  now, one moved since wasn't forgotten). A mail given up or built
-  again forgets only its own event's mention
-  (`notify.forget_after_mail()`, found 2026-12-08: for the list's
-  event it also dropped a still valid mention of the list's
-  description). **A to-do trashed** before the mail drops its mentions
-  as if they had been removed (decided 2026-12-08 by the user,
-  verification round 20: a client mentioned was still told, mail,
-  lantern and push, after the to-do moved into an internal list):
-  `notify.forget_left()`, called by `trash()`, and `event_mentions()`
-  counts only the adding's to-dos not trashed. Staff too; a watcher of
-  the list is still told of the adding, not as mentioned. **A to-do
-  moved away** (to another list or project) keeps its mentions, as a
-  form's to-do does (decided 2026-12-08 by the user, verification round
-  21, replacing round 20's "moved away drops its mentions"): those it
-  mentions who see it in its new place are still told, and it counts
-  for them ("Ada added 1 to-do." for the only one, moved;
-  `mails.added_count()`); those who don't see it there are forgotten
-  (`forget_left(moved=True)`, called by `move_todos()`, `move_todos_to()`
-  too), unless another to-do of the adding they see mentions them
-  (`notify.still_mentioned()`, which a mail given up or built again
-  asks too). A mention removed from the list's description (or, the
-  adding carried by a merge, the target's) isn't one of the adding's:
-  its mentions stay (`notify._telling()`; found 2026-12-11, verification
-  round 25: the adding forgot them, a to-do still mentioning them).
-  Restored or moved back, nobody is told again. Clients hear
-  only of to-dos they see: the event is the list's, internal for an
-  internal list, and clients can't be mentioned there. The mail and the
-  lantern say "Bob added 12 to-dos." about the list ("You were
-  mentioned." in the lantern and the push), **counting what the reader
-  sees now** (decided 2026-12-08 by the user, verification round 20):
-  the event keeps the to-dos it added (`added`), the mails, digests,
+  them (`mentioning`, `notify.event_mentions()`). **Once told, they
+  stay told** (decided 2026-12-17 by the user, review of the
+  notification code, reversing rounds 20–29: `forget_mentions()`,
+  `forget_left()`, `forget_emptied()`, `still_mentioned()`, `emptied`
+  and the merges' carrying went): a mention removed, a to-do trashed or
+  moved away changes nobody's notification. Clients hear only of to-dos
+  they see: the event is the list's, internal for an internal list, and
+  clients can't be mentioned there. The mail and the lantern say "Bob
+  added 12 to-dos." about the list ("You were mentioned." in the
+  lantern and the push), **counting what the reader sees when it's
+  built** (decided 2026-12-08 by the user, verification round 20): the
+  event keeps the to-dos it added (`added`), the mails, digests,
   lantern and pushes count those still in the list, not trashed, that
   the reader sees, and those mentioning the reader they see wherever
   they are (`mails.added_count()`), by the adding's own mentions only
   (those it told, `data["mentioned"]`, not a later edit's: decided
-  2026-12-09 by the user, verification round 22); none left, nothing is told
-  (`mails._deliverable()`, as for a to-do trashed before its mail; the
-  lantern's badge leaves it out too, found 2026-12-08, verification
-  round 21), also after a restore or a move back (decided 2026-12-08 by
-  the user, verification round 21): a to-do of the adding trashed or
-  moved away deletes the adding's notifications of those it leaves with
-  nothing, unless they told already (mailed, pushed, read or marked
-  unread; `notify.forget_emptied()`), for everyone, not only when a mail
-  claims them (found 2026-12-09, verification round 23: people without
-  mails, and digest people before their digest, got it back unread in
-  the lantern after a restore). Emptied once (nothing of it left in its
-  list), the event notes it (`emptied`): restored and then merged, it
-  tells nobody, the target's watchers neither (decided 2026-12-11 by
-  the user, verification round 25; `merging-lists.md`), also when the
-  trashing comes while the merge tells (under the event's lock; found
-  2026-12-11, verification round 26). A merge's watchers of the target
-  who watched the source only since the adding aren't told of it
-  (decided 2026-12-11 by the user, verification round 26). To-dos
-  trashed or moved together lock all their addings' events at once,
-  in ID order (`notifications.md`). The whole list leaving the reader's
-  sight (trashed, made internal, the reader removed from the project)
-  is an item hidden for now instead: its adding is kept (marked sent
-  without a mail once due) and comes back unread with the list, as the
-  list's other notifications and its to-dos' (`notifications.md`). A
-  to-do of it trashed or moved away while the list is hidden for now
-  leaves it with what's left, judged by the to-dos still in the list,
-  not by what the reader sees now (decided 2026-12-10 by the user,
-  verification round 24: it was deleted for good; `mails.adding_left()`):
-  back with the list, "Ada added 1 to-do."; nothing left in it, it goes.
-  A to-do mentioning them moved out of their sight still forgets it for
-  those told only as mentioned (`forget_left()`). The list merged
-  meanwhile, the adding is carried for them too and comes back unread
-  with the to-dos in the target (decided 2026-12-11 by the user,
-  verification round 25; `merging-lists.md`). Whether the adding mentions the
-  reader is judged when it's delivered too (mail, digest, lantern,
-  push, a mail's retry: `mails.adding_mentions()`): by a to-do of the
-  adding they see now. A to-do moved to another list which then leaves
-  their sight (made internal, trashed, merged into an internal list,
-  moved to another project, the reader removed from its project) no
-  longer mentions them: not "You were mentioned", not pushed, and not
-  told at all unless they watch the list (`mails._adding_wanted()`; a
-  retry goes as built, building it again was reversed 2026-12-17 by the user, review of the notification code; found 2026-12-09, verification round 22: a
-  client was still mailed, shown mentioned and pushed, since
-  `forget_left()` runs only on the to-do's own move or trash).
+  2026-12-09 by the user, verification round 22); "You were mentioned."
+  only while such a to-do is one they see (`mails.adding_mentions()`).
+  None left, nothing is mailed (`mails._adding_wanted()` in
+  `_deliverable()`; the lantern's badge leaves it out too). Rough edges,
+  accepted: a person mentioned in a to-do trashed or moved out of their
+  sight is still told of what's left ("Bob added 1 to-do."); an adding
+  emptied and restored before anyone read it comes back unread; a list
+  merged into another carries nothing (`merging-lists.md`).
   The feed keeps the adding's count (`todos`): it's what happened. The
   API shows `added` and `mentioning` only with the to-dos the reader
   sees now (a risk of verification round 20). Nobody is assigned, so

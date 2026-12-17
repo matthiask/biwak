@@ -135,22 +135,20 @@ def event_out(event, user):
     # ID: for the timeline only
     for key in ("to_was", "group_id", "group_was", "folder_id", "folder_was"):
         data.pop(key, None)
-    # Whom a removed mention no longer tells: ``notify()``'s bookkeeping,
-    # for nobody (found 2026-12-02, verification round 13)
-    data.pop("unmentioned", None)
     # Who was taken off again within the creation's minute:
-    # ``notify.forget_taken_off()``'s, for nobody
+    # ``feed.mark_taken_off()``'s, for the feed only
     data.pop("taken_off", None)
-    # Whom the change taking them off within that minute doesn't tell:
-    # ``notify.keep_out()``'s
-    data.pop("replaced", None)
-    # The lists a merge carried an adding from and when: ``told_anyway()``'s; the
-    # to-dos it didn't carry: ``mails.added_count()``'s
-    data.pop("carried_from", None)
-    data.pop("carried_at", None)
-    data.pop("not_carried", None)
-    # An adding emptied once: ``notify.forget_emptied()``'s
-    data.pop("emptied", None)
+    # Bookkeeping of rules gone since 2026-12-17 (review of the
+    # notification code), still on older events
+    for key in [
+        "unmentioned",
+        "replaced",
+        "carried_from",
+        "carried_at",
+        "not_carried",
+        "emptied",
+    ]:
+        data.pop(key, None)
     _todo_data(user, data)
     # A column's group and list: only if the viewer may see the list now
     # (feed.add_target_groups()); else the group is null

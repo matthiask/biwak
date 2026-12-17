@@ -4,7 +4,6 @@ from django.core import mail
 from django.db import IntegrityError, connection, transaction
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
-from django.urls import reverse
 from django.utils import timezone
 
 from biwak.accounts.models import NotificationLevel
@@ -315,11 +314,10 @@ class NotifyTest(TestCase):
         ops.update_todo(self.todo, actor=self.bob, title="Six")
         self.assertEqual(Event.objects.filter(action=Action.EDITED).count(), 4)
 
-    def test_a_mention_removed_within_a_merged_edit_doesnt_count(self):
-        """The event's mentions follow the text after its last merged
-        change (consistent, 2026-11-28); who was told only of the mention
-        isn't told any more (decided 2026-12-02), not even by the edits
-        merged later, though still subscribed"""
+    def test_a_mention_removed_within_a_merged_edit_stays(self):
+        """The event's mentions only grow while edits merge: who was told
+        of a mention stays told (decided 2026-12-17 by the user, review of
+        the notification code)"""
         dan = person("Dan")
         project_ops.add_member(self.project, dan, actor=self.ada)
         self.told(
@@ -328,24 +326,14 @@ class NotifyTest(TestCase):
             )
         )
         event = Event.objects.get(action=Action.EDITED)
-        self.assertEqual(event.data["mentioned"], [self.bob.pk])
         self.told(
             lambda: ops.update_todo(
                 self.todo, actor=self.ada, notes=f"Ask {mentions.syntax(dan)}"
             )
         )
         event.refresh_from_db()
-        self.assertEqual(event.data["mentioned"], [dan.pk])
-        self.assertEqual(event.data["unmentioned"], [self.bob.pk])
-        self.assertFalse(
-            Notification.objects.filter(user=self.bob, event=event).exists()
-        )
-        self.assertTrue(Subscription.objects.filter(user=self.bob, item=self.todo))
-        self.told(lambda: ops.update_todo(self.todo, actor=self.ada, notes="Ask"))
-        event.refresh_from_db()
-        self.assertNotIn("mentioned", event.data)
-        self.assertEqual(event.data["unmentioned"], [self.bob.pk, dan.pk])
-        self.assertFalse(Notification.objects.filter(event=event).exists())
+        self.assertEqual(event.data["mentioned"], sorted([self.bob.pk, dan.pk]))
+        self.assertTrue(Notification.objects.filter(user=self.bob, event=event))
 
     def test_one_unsent_notification_per_person_and_event(self):
         """Two notify() at once (two quick edits merged into one event) can't
@@ -407,182 +395,27 @@ class NotifyTest(TestCase):
 
 
 class RemovedMentionsTest(TestCase):
-    """A mention removed before its mail sends none, unless the event tells
-    the person anyway; mailed, nothing changes (decided 2026-12-02 by the
-    user)"""
+    """Once told, a mention stays told: removed before its mail, the
+    notification waits and the event still mentions the person (decided
+    2026-12-17 by the user, review of the notification code, reversing
+    2026-12-02's forgetting)"""
 
-    def setUp(self):
-        self.ada = person("Ada")
-        self.bob = person("Bob")
-        self.dan = person("Dan", notification_level=NotificationLevel.CONCERNS_ME)
-        self.project = project(members=[self.ada, self.bob, self.dan])
+    def test_a_mention_removed_before_the_mail(self):
+        ada = person("Ada")
+        dan = person("Dan", notification_level=NotificationLevel.CONCERNS_ME)
         todolist = ops.create_list(
-            project=self.project, title="Launch", creator=self.ada
+            project=project(members=[ada, dan]), title="Launch", creator=ada
         )
-        self.todo = ops.create_todo(todolist=todolist, title="Tent", creator=self.ada)
-
-    def run_(self, run):
+        todo = ops.create_todo(todolist=todolist, title="Tent", creator=ada)
         with self.captureOnCommitCallbacks(execute=True):
-            return run()
-
-    def notes(self, notes, actor=None):
-        self.run_(
-            lambda: ops.update_todo(self.todo, actor=actor or self.ada, notes=notes)
-        )
-
-    def told(self, user, **kwargs):
-        return Notification.objects.filter(user=user, **kwargs).count()
-
-    def test_a_message(self):
-        """Bob, told by default (on "everything"), keeps his; Dan, told
-        only as mentioned, not"""
-        from biwak.files import operations as file_ops
-
-        text = f"{mentions.syntax(self.bob)} {mentions.syntax(self.dan)}"
-        item = self.run_(
-            lambda: ops.create_message(
-                project=self.project, title="Hello", creator=self.ada, content=text
-            )
-        )
-        created = Event.objects.get(item=item, action=Action.CREATED)
-        self.assertEqual((self.told(self.bob), self.told(self.dan)), (1, 1))
-        self.run_(
-            lambda: file_ops.update_message(item, actor=self.ada, content="Nobody")
-        )
-        self.assertEqual(
-            (self.told(self.bob, event=created), self.told(self.dan, event=created)),
-            (1, 0),
-        )
-        # The edit tells its subscribers, Dan too: the mention subscribed him
-        # (the subscription stays, decided 2026-12-02)
-        self.assertEqual(self.told(self.dan, event__action=Action.EDITED), 1)
-        created.refresh_from_db()
-        self.assertNotIn("mentioned", created.data)
-        self.assertEqual(created.data["unmentioned"], [self.dan.pk])
-
-    def test_subscribed_before(self):
-        subscribe(self.dan, self.todo)
-        self.notes(f"Ask {mentions.syntax(self.dan)}")
-        self.notes("Ask")
-        self.assertEqual(self.told(self.dan), 1)
+            ops.update_todo(todo, actor=ada, notes=f"Ask {mentions.syntax(dan)}")
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.update_todo(todo, actor=ada, notes="Ask")
         event = Event.objects.get(action=Action.EDITED)
-        self.assertNotIn("mentioned", event.data)
-        self.assertNotIn("unmentioned", event.data)
-
-    def test_after_the_mail(self):
-        self.notes(f"Ask {mentions.syntax(self.dan)}")
-        Notification.objects.update(sent_at=timezone.now())
-        self.notes("Ask")
-        first = Event.objects.filter(action=Action.EDITED).earliest("pk")
-        self.assertEqual(self.told(self.dan, event=first, sent_at__isnull=False), 1)
-        self.assertEqual(self.told(self.dan, event=first), 1)
-        self.assertEqual(first.data["mentioned"], [self.dan.pk])
-
-    def test_after_a_skipped_mail(self):
-        """Marked sent without a mail (the to-do trashed at the time) isn't
-        mailed: it goes too (found 2026-12-02, verification round 13)"""
-        self.notes(f"Ask {mentions.syntax(self.dan)}")
-        first = Event.objects.get(action=Action.EDITED)
-        self.run_(lambda: ops.trash(self.todo, actor=self.ada))
-        self.run_(lambda: send_mails(now=timezone.now() + dt.timedelta(hours=1)))
-        self.assertEqual(self.told(self.dan, event=first, skipped=True), 1)
-        self.run_(lambda: ops.restore(self.todo, actor=self.ada))
-        self.notes("Ask")
-        self.assertEqual(self.told(self.dan, event=first), 0)
-        first.refresh_from_db()
-        self.assertNotIn("mentioned", first.data)
-
-    def test_assigned_meanwhile(self):
-        """The assignment tells them; the mention's notification goes"""
-        self.notes(f"Ask {mentions.syntax(self.dan)}")
-        self.run_(lambda: ops.assign(self.todo, [self.dan], actor=self.ada))
-        self.notes("Ask")
-        self.assertEqual(
-            list(
-                Notification.objects.filter(user=self.dan).values_list(
-                    "event__action", flat=True
-                )
-            ),
-            [Action.ASSIGNED],
+        self.assertEqual(event.data["mentioned"], [dan.pk])
+        self.assertTrue(
+            Notification.objects.filter(user=dan, event=event, sent_at=None).exists()
         )
-
-    def test_mentioned_again(self):
-        self.notes(f"Ask {mentions.syntax(self.dan)}")
-        self.notes("Ask")
-        self.notes(f"Ask {mentions.syntax(self.dan)}, please")
-        event = Event.objects.get(action=Action.EDITED)
-        self.assertEqual(event.data["mentioned"], [self.dan.pk])
-        self.assertNotIn("unmentioned", event.data)
-        self.assertEqual(self.told(self.dan, event=event), 1)
-
-    def test_brought_back(self):
-        """``unmentioned`` leaves out only people whose one reason to be
-        told was the mention: commenting, being assigned or subscribing
-        later brings them back (decided 2026-12-02 by the user,
-        verification round 12)"""
-        from biwak.activity.operations import subscribe_oneself, unsubscribe
-
-        def subscribing(todo):
-            unsubscribe(self.dan, todo)
-            subscribe_oneself(self.dan, todo)
-
-        ways = {
-            "commenting": lambda todo: ops.add_comment(
-                todo, author=self.dan, content="Me too"
-            ),
-            "assigned": lambda todo: ops.assign(todo, [self.dan], actor=self.bob),
-            "subscribing": subscribing,
-        }
-        todolist = self.todo.parent
-        for way, bring in ways.items():
-            with self.subTest(way):
-                self.todo = ops.create_todo(
-                    todolist=todolist, title=way, creator=self.ada
-                )
-                self.notes(f"Ask {mentions.syntax(self.dan)}")
-                self.notes("Ask")
-                event = Event.objects.get(item=self.todo, action=Action.EDITED)
-                self.assertEqual(event.data["unmentioned"], [self.dan.pk])
-                self.run_(lambda bring=bring: bring(self.todo))
-                self.notes("Ask again")
-                event.refresh_from_db()
-                self.assertNotIn("unmentioned", event.data)
-                self.assertEqual(self.told(self.dan, event=event), 1)
-
-    def test_the_api_and_the_page(self):
-        from biwak.accounts.models import APIToken
-
-        _token, secret = APIToken.create_for(user=self.ada, title="T", access="write")
-
-        def patch(notes):
-            return self.run_(
-                lambda: self.client.patch(
-                    f"/api/v1/todos/{self.todo.pk}/",
-                    {"notes": notes},
-                    content_type="application/json",
-                    headers={"authorization": f"Bearer {secret}"},
-                )
-            )
-
-        self.assertEqual(patch(f"Ask @{self.dan.email}").status_code, 200)
-        self.assertEqual(self.told(self.dan), 1)
-        self.assertEqual(patch("Ask").status_code, 200)
-        self.assertEqual(self.told(self.dan), 0)
-        # The page
-        self.client.force_login(self.ada)
-
-        def post(notes):
-            return self.run_(
-                lambda: self.client.post(
-                    reverse("todo_edit", args=[self.todo.pk]),
-                    {"form": "todo", "title": "Tent", "notes": notes},
-                )
-            )
-
-        self.assertEqual(post(f"Ask {mentions.syntax(self.bob)}").status_code, 302)
-        self.assertEqual(self.told(self.bob), 1)
-        self.assertEqual(post("Ask").status_code, 302)
-        self.assertEqual(self.told(self.bob), 0)
 
 
 class WatchingListsTest(TestCase):

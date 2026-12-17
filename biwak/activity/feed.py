@@ -303,7 +303,7 @@ def _people_of(event, *, taken_off=True):
 
 def assigned_ids(event):
     """The IDs an assignment assigned, without those taken off again within
-    its creation's minute (``taken_off``, ``notify.forget_taken_off()``):
+    its creation's minute (``taken_off``, ``mark_taken_off()``):
     alone (Home, the activity filtered) it names them no more than joined
     to its creation (decided 2026-12-14 by the user, verification round
     32: "Ada assigned Bob, Dan to Asked")"""
@@ -1429,6 +1429,42 @@ def joined_with(creation, assignments, removals):
         key=lambda a: (a.created_at, a.pk),
     )
     return joined, {pk for r in removals for pk in r.data.get("assignees", ())}
+
+
+def mark_taken_off(item, removed):
+    """``removed`` (IDs) were taken off the to-do: within the minute of its
+    creation, the assignments made with it (``joined_with()``) that
+    assigned them say so (``taken_off``), which the feed and Home read
+    (``assigned_ids()``). Nothing else: they were told of the assignment
+    (decided 2026-12-17 by the user, review of the notification code). A
+    query after the creation's minute."""
+    creation = (
+        Event.objects
+        .filter(
+            item=item,
+            action=Action.CREATED,
+            created_at__gte=timezone.now() - WITH_CREATION,
+        )
+        .order_by("created_at", "pk")
+        .first()
+    )
+    if creation is None:
+        return
+    assignments = Event.objects.filter(
+        item=item,
+        action=Action.ASSIGNED,
+        actor=creation.actor_id,
+        created_at__range=(creation.created_at, creation.created_at + WITH_CREATION),
+    ).order_by("pk")
+    joined, _left_out = joined_with(
+        creation, list(assignments), removals([creation]).get(item.pk, ())
+    )
+    for event in joined:
+        if people := set(event.data.get("assignees", ())) & set(removed):
+            event.data["taken_off"] = sorted(
+                set(event.data.get("taken_off", ())) | people
+            )
+            event.save(update_fields=["data"])
 
 
 def joined_assignees(assignments, left_out=()):

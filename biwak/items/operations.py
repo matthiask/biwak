@@ -26,18 +26,14 @@ from django.utils.translation import gettext, gettext_lazy as _, ngettext
 
 from biwak import schedules
 from biwak.accounts.models import Color, User, own_staff
-from biwak.activity import mentions
+from biwak.activity import feed, mentions
 from biwak.activity.models import Action, Event, LevelOverride, Subscription
 from biwak.activity.notify import (
-    forget_left,
-    forget_taken_off,
-    keep_out,
     notify_people,
     watchers,
     who_can_see,
 )
 from biwak.activity.operations import (
-    bring_back,
     is_importing,
     read_by_acting,
     record,
@@ -603,9 +599,7 @@ def create_todo(
         **_recurrence_fields(recurrence, recurrence_ends_on, recurrence_count),
         recurrence_anchor=due_on if recurrence else None,
     )
-    # Its list's watchers before the creation's event, as a repeating
-    # to-do's copied subscribers: subscribed no later than the creation,
-    # told of it without an assignment (``notify.forget_taken_off()``)
+    # Its list's watchers follow it (specs/notifications.md)
     subscribe_watchers(todolist, [item])
     event = created(item, creator)
     mentioned = mentions.update(
@@ -669,8 +663,6 @@ def create_message(
         item=item, content=content, category=category, last_activity_at=item.created_at
     )
     event = created(item, creator)
-    # Those told anyway subscribed before the mentions: a mention removed
-    # before the mail keeps their notification (``notify.told_anyway()``)
     notify_people(item, actor=creator, also=also)
     mentions.update(item, mentions.titled(title, content), actor=creator, event=event)
     return item
@@ -734,8 +726,6 @@ def create_doc(
         doc_id=item.pk, title=title, content=content, created_by=creator
     )
     event = created(item, creator)
-    # Those told anyway subscribed before the mentions: a mention removed
-    # before the mail keeps their notification (``notify.told_anyway()``)
     notify_people(item, actor=creator, also=also)
     mentions.update(item, mentions.titled(title, content), actor=creator, event=event)
     return item
@@ -863,8 +853,6 @@ def _create_upload(
     if batch and more:
         data["more"] = True
     event = created(item, creator, **data)
-    # Those told anyway subscribed before the mentions: a mention removed
-    # before the mail keeps their notification (``notify.told_anyway()``)
     notify_people(item, actor=creator, also=also)
     mentions.update(
         item, mentions.titled(item.title, description), actor=creator, event=event
@@ -897,8 +885,7 @@ def add_comment(item, *, author, content):
     item = found
     content = attachments.link(item, content, actor=author, before="")
     comment = Comment.objects.create(item=item, author=author, content=content)
-    if subscribe(author, item, explicit=False) is not None:
-        bring_back(author, item)
+    subscribe(author, item, explicit=False)
     event = record(
         actor=author,
         action=Action.COMMENTED,
@@ -1436,7 +1423,6 @@ def assign(item, users, *, actor, mentioned=None, assigned_by=None, batch=None):
         todo.assignees.add(user, through_defaults={"assigned_by": by})
     for user in users:
         subscribe(user, item, added_by=actor)
-        bring_back(user, item)
     if users:
         both = set()
         if mentioned is not None:
@@ -1558,14 +1544,13 @@ def assign_todos(items, users, *, actor, replace=False):
     done = {}
     keep = {user.pk for user in users}
     removed = {}
-    taken = {}
     # All removals first, then the assignments: each merges in the feed
     # ("Ada removed people from 3 to-dos", "Ada took on 3 to-dos"; decided
     # 2026-12-14 by the user, verification round 31)
     for item in items if replace else ():
         # Those the actor may not know stay (``unknown_to()``)
         hidden = set(unknown_to(actor, item.project, item.todo.assignees.all()))
-        removed[item], taken[item] = _unassign(
+        removed[item] = unassign(
             item,
             [
                 u
@@ -1576,11 +1561,6 @@ def assign_todos(items, users, *, actor, replace=False):
         )
     for item in items:
         done[item] = assign(item, users, actor=actor, batch=batch)
-        if done[item]:
-            # Taken off within the creation's minute: the assignment
-            # replacing them doesn't tell them (decided 2026-12-14 by the
-            # user, verification round 32)
-            keep_out([_last_assignment(item)], taken.get(item, set()))
         if removed.get(item) or done[item]:
             # Reading by acting, like "Due date…" (specs/lantern.md)
             read_by_acting(actor, item)
@@ -1595,23 +1575,11 @@ def unassign(item, users, *, actor, incidental=False):
     moved, hidden) or of the person's membership or access, not of the
     to-do: no activity for stale to-dos (``stale._activity()``, decided
     2026-12-03 by the user, verification round 14)"""
-    return _unassign(item, users, actor=actor, incidental=incidental)[0]
-
-
-def _last_assignment(item):
-    """The to-do's newest assignment event (``assign()`` just recorded it)"""
-    return Event.objects.filter(item=item, action=Action.ASSIGNED).latest("pk")
-
-
-def _unassign(item, users, *, actor, incidental=False):
-    """``unassign()`` inside the caller's transaction; also returns the IDs
-    of those taken off within the creation's minute
-    (``notify.forget_taken_off()``), for ``notify.keep_out()``"""
     lock_projects_of(item)
     todo = item.todo
     removed = [u for u in users if todo.assignees.filter(pk=u.pk).exists()]
     if not removed:
-        return [], set()
+        return []
     todo.assignees.remove(*removed)
     record(
         actor=actor,
@@ -1621,9 +1589,10 @@ def _unassign(item, users, *, actor, incidental=False):
         assignees=[u.pk for u in removed],
         **({"incidental": True} if incidental else {}),
     )
-    # Taken off again within the creation's minute: not told of the
-    # assignment (decided 2026-12-13 by the user, verification round 29)
-    return removed, forget_taken_off(item, {u.pk for u in removed})
+    # Taken off again within the creation's minute: the feed and Home
+    # leave them out of the assignment (``feed.mark_taken_off()``)
+    feed.mark_taken_off(item, {u.pk for u in removed})
+    return removed
 
 
 def unassign_dropped(user, *, actor, project=None):
@@ -1854,23 +1823,13 @@ def update_todo(
         old = set(todo.assignees.all())
         # Those the actor may not know stay: not shown, not dropped
         new = set(assignees) | set(unknown_to(actor, item.project, old))
-        added = assign(
+        assign(
             item,
             list(new - old),
             actor=actor,
             mentioned=(event, mentioned) if edited or fields else None,
         )
-        _removed, taken = _unassign(item, list(old - new), actor=actor)
-        # Taken off within the creation's minute: neither this edit nor the
-        # assignment replacing them tells them (decided 2026-12-14 by the
-        # user, verification round 32)
-        keep_out(
-            [
-                *([event] if edited or fields else []),
-                *([_last_assignment(item)] if added else []),
-            ],
-            taken,
-        )
+        unassign(item, list(old - new), actor=actor)
     if edited or fields or (assignees is not _UNCHANGED and new != old):
         read_by_acting(actor, item)
     return item
@@ -2534,10 +2493,6 @@ def move_todos(
     # Moved in from another list (or project): the list's watchers follow
     # them like new to-dos (decided 2026-11-28)
     subscribe_watchers(todolist, [i for i in items if i.pk in moved_in])
-    # Added from text and moved away before the mail: the adding tells of
-    # their mentions only those who see them there (decided 2026-12-08 by
-    # the user, verification round 21: mentions follow the to-do)
-    forget_left([i for i in items if i.pk in moved_in], moved=True)
     # Into an internal list: who can't open them any more is unassigned
     # (decided 2026-11-29 by the user, verification round 5)
     unassign_hidden(list(moved_in), actor=actor)
@@ -2797,11 +2752,6 @@ def trash(item, *, actor, followers=True):
     if item.status == Status.TRASHED:
         return
     _trash(item, actor=actor, at=timezone.now())
-    if item.kind == Kind.TODO:
-        # Added from text and trashed before the mail: the adding no
-        # longer tells of its mentions (decided 2026-12-08 by the user,
-        # verification round 20)
-        forget_left([item])
     for follower in _followers(item) if followers else ():
         if follower.status != Status.TRASHED:
             _trash(follower, actor=actor, at=item.trashed_at)
@@ -4209,11 +4159,7 @@ def merge_list(source, *, into, actor, key=None):
         # The merge's, not activity for stale to-dos (decided 2026-12-02 by
         # the user, verification round 13)
         unassign_hidden(pks, actor=actor, incidental=True)
-    # Before the merge's subscriptions: those it makes are later than the
-    # carry (``_carry_additions()``'s ``carried_at``)
-    carried_at = timezone.now()
     _merge_subscribers(source, target)
-    _carry_additions(source, target, pks, at=carried_at)
     names = {
         "from_list": source.title,
         "from_list_id": source.pk,
@@ -4234,199 +4180,6 @@ def merge_list(source, *, into, actor, key=None):
     trash(source, actor=actor, followers=False)
     live.changed(target, action="reordered", actor=actor)
     return target
-
-
-def _carry_additions(source, target, merged, *, at):
-    """The source's to-dos added from text whose mail hasn't gone yet
-    (``added_todos`` events with a notification still waiting, or none
-    mailed and no older than a mail waits, ``MERGE_AFTER``) are the
-    target's adding: their event moves to the target, whose watchers are
-    told after the commit, those of the source told already once (decided
-    2026-12-08 by the user, verification round 21: to-dos were added
-    there; the trashed source's event told nobody). Also when others were
-    mailed already, who aren't told again (decided 2026-12-09 by the
-    user, verification round 23: those waiting for their digest, quiet
-    hours or a retry were never told).
-    Waiting: unsent, unread, not marked unread, of a person who gets mails
-    (found 2026-12-09, verification round 22: one read in the lantern, or
-    of a person without mails, was taken for waiting days later), or
-    marked sent without a mail and unread (decided 2026-12-11 by the
-    user, verification round 25) of someone who sees the list or the
-    target now, whatever the skip's reason (decided 2026-12-13 by the
-    user, verification round 28), of a person who gets mails, as their
-    unread (decided 2026-12-13 by the user, verification round 29: a skip
-    by unsubscribing of a person without mails waited), for
-    ``WAITING_FOR`` after the adding (decided 2026-12-13 by the user,
-    verification round 29: at any age). A mail
-    failed and waiting for its retry isn't mailed: the adding is carried,
-    the mail built again for the target (``outbox.sending.build_again()``;
-    decided 2026-12-09 by the user, verification round 22: the retry was
-    dropped with the trashed source, nobody was told).
-    It counts only the to-dos that came with the merge (``merged``, IDs):
-    those of the adding elsewhere then (``not_carried``) count only where
-    they mention the reader (``mails.added_count()``), one moved into the
-    target before told its watchers "moved in" already (decided 2026-12-10
-    by the user, verification round 24). ``at``: when the merge began,
-    before it subscribed the source's watchers to the target
-    (``carried_at``): watching the target since doesn't count as watching
-    it before the carry (decided 2026-12-11 by the user, verification
-    round 26)."""
-    from biwak.accounts.models import MailDelivery
-    from biwak.activity.mails import (
-        MAILABLE,
-        MERGE_AFTER,
-        SKIPPED_UNREAD,
-        WAITING_FOR,
-    )
-    from biwak.activity.models import Notification
-
-    now = timezone.now()
-    recent = now - MERGE_AFTER
-    gets_mails = Q(
-        ~Q(user__mail_delivery=MailDelivery.NONE), user__mail_undeliverable_at=None
-    )
-    # Skipped and unread (``Notification.skipped`` says no why: the list
-    # hidden or trashed for now, unsubscribing, a bounce): waiting for
-    # whoever sees the list now, or the target, where it comes back with
-    # the to-dos, not for one who left the project (decided 2026-12-13 by
-    # the user, verification round 28)
-    skipped = User.objects.filter(
-        is_active=True,
-        pk__in=Notification.objects.filter(
-            gets_mails,
-            **SKIPPED_UNREAD,
-            event__item=source,
-            event__action=Action.ADDED_TODOS,
-            event__created_at__gte=now - WAITING_FOR,
-        ).values("user"),
-    )
-    seeing = [
-        user.pk
-        for user in skipped
-        if Item.objects.visible_to(user).filter(pk__in=[source.pk, target.pk]).exists()
-    ]
-    # Locked: ``notify.forget_mentions()`` of a to-do of it in another
-    # project (whose lock this doesn't hold) changes its ``data`` too (the
-    # risks of verification round 24: written back as read before)
-    for event in (
-        Event.objects
-        .select_for_update(of=("self",))
-        .filter(item=source, action=Action.ADDED_TODOS)
-        .order_by("pk")
-    ):
-        notifications = Notification.objects.filter(event=event)
-        retrying = notifications.filter(
-            sent_at__isnull=False,
-            skipped=False,
-            mail__isnull=False,
-            mail__sent_at=None,
-            mail__next_attempt_at__isnull=False,
-        )
-        mailed = (
-            notifications
-            .filter(sent_at__isnull=False, skipped=False)
-            .exclude(pk__in=retrying.values("pk"))
-            .exists()
-        )
-        # Or marked sent without a mail and unread, which comes back unread
-        # with the to-dos (decided 2026-12-11 by the user, verification
-        # round 25: it stayed with the trashed source), of someone who
-        # sees the list or the target now (decided 2026-12-13 by the user,
-        # verification round 28: round 27's "hidden at the merge" lost one
-        # skipped while hidden and shown again before, and counted a
-        # client who left)
-        # Of a person who gets mails (round 22), a skipped one for
-        # ``WAITING_FOR`` after the adding (decided 2026-12-13 by the user,
-        # verification round 29)
-        waiting = notifications.filter(
-            Q(**MAILABLE)
-            | Q(
-                **SKIPPED_UNREAD,
-                user__in=seeing if event.created_at >= now - WAITING_FOR else [],
-            ),
-            gets_mails,
-            user__is_active=True,
-        )
-        # Emptied (``notify.forget_emptied()``): its notifications were
-        # forgotten, not "not mailed yet" (found 2026-12-11, verification
-        # round 25: restored, then merged, it told everyone)
-        if (
-            (mailed or event.created_at < recent or event.data.get("emptied"))
-            and not waiting.exists()
-            and not retrying.exists()
-        ):
-            continue
-        # The lists it was carried from: their watchers before the adding
-        # are told anyway (``notify.told_anyway()``)
-        event.data["carried_from"] = [*event.data.get("carried_from", ()), source.pk]
-        # When: watching the target before counts too (found 2026-12-11,
-        # verification round 25)
-        event.data["carried_at"] = at.isoformat()
-        if "added" in event.data:
-            event.data["not_carried"] = sorted(set(event.data["added"]) - set(merged))
-        Event.objects.filter(pk=event.pk).update(item=target, data=event.data)
-        transaction.on_commit(lambda pk=event.pk: _tell_carried(pk), robust=True)
-
-
-def _tell_carried(event_pk):
-    """The carried adding's event tells those it didn't tell yet: the
-    target's watchers, not again who has its notification (read in the
-    lantern, or waiting: found 2026-12-09, verification round 22, a
-    reader the merge made a watcher of the target got it unread and
-    mailed again). Nor those with nothing of it left (``mails.added_count()``,
-    as ``notify.forget_emptied()``): nothing left, nothing is told, also
-    after a restore (found 2026-12-10, verification round 24: an adding
-    emptied by trashing, then merged, told the target's watchers after a
-    restore). Emptied once (``emptied``, ``notify.forget_emptied()``), it
-    tells nobody new, the target's watchers neither: restored or moved
-    back, nobody is told again (decided 2026-12-11 by the user,
-    verification round 25); carried for those still waiting only.
-
-    After the merge's commit, under the event's lock, read then: what
-    changes who is told of it (its to-dos trashed or moved,
-    ``notify.forget_left()``, a mention edited out,
-    ``notify.forget_mentions()``) locks it too, so it waits and forgets
-    what was written, or came first and is read (found 2026-12-11,
-    verification round 26: read unlocked, a trashing emptying it meanwhile
-    left the target's watcher a notification, mailed after a restore). No
-    project's lock: nothing else is locked meanwhile, as the events' rows
-    come after the projects' and items' locks (specs/notifications.md).
-
-    A watcher counts as ``notify.told_anyway()`` says of one watching
-    since the adding: the target's before the carry, a list it was carried
-    from before the adding; a watcher the merge made, watching the source
-    only since the adding, isn't told (decided 2026-12-11 by the user,
-    verification round 26)."""
-    from biwak.activity.mails import added_count
-    from biwak.activity.models import Notification
-    from biwak.activity.notify import candidates, notify, told_anyway
-
-    with transaction.atomic():
-        event = (
-            Event.objects
-            .select_for_update(of=("self",))
-            .select_related("item")
-            .filter(pk=event_pk)
-            .first()
-        )
-        if event is None or event.item is None or event.data.get("emptied"):
-            return
-        told = set(
-            Notification.objects.filter(event=event).values_list("user", flat=True)
-        )
-        mentioned = set(event.data.get("mentioned", ()))
-        notify(
-            event_pk,
-            only={
-                user.pk
-                for user in candidates(event).exclude(pk__in=told)
-                if added_count(event, user)
-                and (
-                    user.pk in mentioned
-                    or told_anyway(event, user.pk, event.created_at)
-                )
-            },
-        )
 
 
 def _merge_subscribers(source, target):

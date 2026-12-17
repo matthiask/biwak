@@ -104,9 +104,8 @@ answers ("Mails about answers"):
   doesn't come if you chose another way or unsubscribed meanwhile;
   choosing a mail for each answer, the answers it would have had come
   as their mails, also those of a summary that couldn't be sent yet);
-- **a mail for each answer** (one not sent yet doesn't come if you chose
-  another way meanwhile, unless it mentions you or the answer came after
-  the round's summary);
+- **a mail for each answer** (one on its way still comes if you choose
+  another way meanwhile);
 - **no mails**.
 
 While a question is in the trash, or all of a round's answers are, its

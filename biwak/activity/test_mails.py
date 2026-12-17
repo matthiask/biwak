@@ -161,38 +161,6 @@ class MailsTest(MailsBase):
         self.assertEqual(Event.objects.filter(action=Action.EDITED).count(), 1)
         self.assertEqual(minute, 30)
 
-    def test_at_the_latest_not_within_a_creations_minute(self):
-        """A chain of "Assign…" batches due through ``WAIT_AT_MOST`` waits
-        while a to-do in it is within its creation's minute, until somebody
-        taken off in it is forgotten (found 2026-12-16 in verification round
-        33: a to-do created seconds before was mailed)"""
-        start = timezone.now()
-        todos = [
-            ops.create_todo(todolist=self.shared, title=f"Pack {n}", creator=self.ada)
-            for n in range(9)
-        ]
-        for n, minute in enumerate([0, 8, 16, 24]):
-            with time_machine.travel(start + dt.timedelta(minutes=minute), tick=False):
-                self.act(
-                    lambda n=n: ops.assign_todos(
-                        todos[2 * n : 2 * n + 2], [self.bob], actor=self.ada
-                    )
-                )
-        with time_machine.travel(start + dt.timedelta(minutes=30, seconds=30)):
-            fresh = ops.create_todo(
-                todolist=self.shared, title="Fresh", creator=self.ada
-            )
-        with time_machine.travel(
-            start + dt.timedelta(minutes=30, seconds=40), tick=False
-        ):
-            self.act(
-                lambda: ops.assign_todos([fresh, todos[8]], [self.bob], actor=self.ada)
-            )
-        self.assertEqual(self.send(start + dt.timedelta(minutes=31)), 0)
-        self.assertEqual(self.send(start + dt.timedelta(minutes=31, seconds=31)), 1)
-        self.assertIn("Fresh", mail.outbox[0].body)
-        self.assertIn("Pack 0", mail.outbox[0].body)
-
     def test_edits_after_the_capped_mail_are_told(self):
         """An edited event already mailed takes in nothing more: what
         follows is new, unread and mailed again (decided 2026-11-28,
@@ -933,41 +901,6 @@ class CreatedAndAssignedTest(MailsBase):
         body = self.body()
         self.assertIn("Ada Example added it (and mentioned you).", body)
         self.assertNotIn("assigned", body)
-
-    def test_taken_off_again_and_mentioned(self):
-        """Told only by the assignment taken back within the minute: the
-        mention is mailed, the assignment isn't (decided 2026-12-13 by the
-        user, verification round 29)"""
-        self.act(
-            lambda: ops.create_todo(
-                todolist=self.shared,
-                title="New",
-                notes=f"Ask {mentions.syntax(self.bob)}",
-                creator=self.ada,
-                assignees=[self.bob],
-            )
-        )
-        todo = Item.objects.get(title="New")
-        self.act(lambda: ops.unassign(todo, [self.bob], actor=self.ada))
-        body = self.body()
-        self.assertIn("Ada Example added it (and mentioned you).", body)
-        self.assertNotIn("assigned", body)
-
-    def test_taken_off_again_not_mentioned(self):
-        """Told only by the assignment taken back within the minute: no mail
-        (decided 2026-12-13 by the user, verification round 29)"""
-        self.act(
-            lambda: ops.create_todo(
-                todolist=self.shared,
-                title="New",
-                creator=self.ada,
-                assignees=[self.bob],
-            )
-        )
-        todo = Item.objects.get(title="New")
-        self.act(lambda: ops.unassign(todo, [self.bob], actor=self.ada))
-        self.send(timezone.now() + dt.timedelta(minutes=11))
-        self.assertEqual([m for m in mail.outbox if m.to == [self.bob.email]], [])
 
     def test_in_the_assignees_order(self):
         """Named in the order they were assigned, not by the people's IDs"""

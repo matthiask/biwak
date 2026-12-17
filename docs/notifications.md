@@ -40,9 +40,9 @@ In **Settings**, under Notifications, "Notify me about" is one of:
   everything new in the lists you follow.
 
 Mentions, reactions to what you wrote and people telling you about
-something reach you on both levels; reactions only in the lantern. To
-hear less, unsubscribe from items or folders, or choose "No mails"
-below.
+something reach you on both levels; reactions only in the lantern. A
+mention removed again right away was told all the same. To hear less,
+unsubscribe from items or folders, or choose "No mails" below.
 
 A project can have its own level ("More", then "Notifications…" on the
 project's page), and so can a list ("Notifications…" in its "More"
@@ -75,16 +75,12 @@ latest read ones. The page "All notifications" has the whole list, with
 - **A new to-do and the people its creator assigned right away** are
   one line where the to-do was added: "Ada added it and assigned you,
   Dan.", in mails, digests and push notifications too. Someone taken
-  off again right away isn't named and isn't told about the assignment:
-  no lantern entry, mail or push notification about it, only "Ada added
-  it (and mentioned you)." when the to-do mentions them. Nor are they
-  told about the change replacing them ("Ada assigned Dan."), nor about
-  what happened meanwhile that they only heard of as assignees (a
-  comment, an edit). What they read already stays.
+  off again right away isn't named there, but was told about the
+  assignment all the same and stays subscribed.
 - **Each change is told, also when it's undone:** a to-do completed and
   reopened shows both in the lantern, the mail and the push
-  notification; the feed shows only what's left. Restoring something from the trash tells nobody,
-  like moving it to the trash.
+  notification; the feed shows only what's left. Restoring something
+  from the trash tells nobody, like moving it to the trash.
 - Bookmarked items with notifications stay in a "Bookmarked" section,
   and rows on Home with unread notifications are marked.
 - Settings has an option for a dot on the browser tab's icon.
@@ -159,8 +155,6 @@ happens.
   mailed meanwhile. The day after, one mail says what happened; "I'm
   back" ends it earlier. Admins set somebody away on their page ("Set
   away…") when they forgot.
-- An item changed in the last ten minutes before then follows as a
-  whole, as usual about ten minutes after its last change.
 - Mentions wait too. Sign-in codes, security mails and invitations go
   out at once; somebody away isn't asked check-in questions.
 
