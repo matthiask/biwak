@@ -81,18 +81,20 @@
                 data-modal
               >{% translate "Merge into another project…" %}</a>
             {% endif %}
-            <form method="post" action="{% url 'project_archive' project.pk %}">
-              {% csrf_token %}
-              {% if project.archived_at %}
-                <button type="submit" name="unarchive" value="1" class="dropdown-item">
-                  {% translate "Bring back from the archive" %}
-                </button>
-              {% else %}
-                <button type="submit" class="dropdown-item">
-                  {% if project.is_template %}{% translate "Archive template" %}{% else %}{% translate "Archive project" %}{% endif %}
-                </button>
-              {% endif %}
-            </form>
+            {% if can_archive %}
+              <form method="post" action="{% url 'project_archive' project.pk %}">
+                {% csrf_token %}
+                {% if project.archived_at %}
+                  <button type="submit" name="unarchive" value="1" class="dropdown-item">
+                    {% translate "Bring back from the archive" %}
+                  </button>
+                {% else %}
+                  <button type="submit" class="dropdown-item">
+                    {% if project.is_template %}{% translate "Archive template" %}{% else %}{% translate "Archive project" %}{% endif %}
+                  </button>
+                {% endif %}
+              </form>
+            {% endif %}
             {# Its trash: "Trash" read as binning the project (decided 2026-11-29, GitHub issue #7) #}
             <a class="dropdown-item" href="{% url 'project_trash' project.pk %}">{% translate "Deleted items" %}</a>
           {% endif %}

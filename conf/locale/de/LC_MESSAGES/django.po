@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-17 08:51+0100\n"
+"POT-Creation-Date: 2026-12-17 08:55+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -6047,6 +6047,10 @@ msgid "Only staff can change projects."
 msgstr "Nur Mitarbeitende können Projekte ändern."
 
 #: biwak/projects/api.py
+msgid "Only own staff archive projects."
+msgstr "Nur Mitarbeitende der eigenen Organisation archivieren Projekte."
+
+#: biwak/projects/api.py
 #, python-format
 msgid "%(field)s can't be empty."
 msgstr "%(field)s darf nicht leer sein."
@@ -6427,6 +6431,10 @@ msgstr "%(actor)s hat dich zu Biwak eingeladen"
 #, python-format
 msgid "%(name)s has been deactivated meanwhile."
 msgstr "%(name)s wurde inzwischen deaktiviert."
+
+#: biwak/projects/operations.py
+msgid "Only own staff switch projects between all-access and limited."
+msgstr "Nur Mitarbeitende der eigenen Organisation machen Projekte offen oder eingeschränkt."
 
 #: biwak/projects/operations.py
 msgid "Templates are for all staff."

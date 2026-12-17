@@ -533,11 +533,19 @@ class ProjectPatch(Schema):
 @router.patch("projects/{project_id}/", response=ProjectOut)
 def project_update(request, project_id: int, data: ProjectPatch):
     """Staff change the fields given; ``archived`` archives the project or
-    brings it back"""
+    brings it back. The all-access switch and archiving are own staff's
+    (decided 2026-12-17 by the user, verification round 34)."""
     project = project_for(request, project_id)
     if not project_ops.can_manage_project(request.user):
         raise HttpError(403, _("Only staff can change projects."))
     given = data.model_fields_set
+    if (
+        "archived" in given
+        and data.archived is not None
+        and data.archived != bool(project.archived_at)
+        and not project_ops.can_change_settings(request.user)
+    ):
+        raise HttpError(403, _("Only own staff archive projects."))
     changes = {
         field: getattr(data, field)
         for field in ["name", "description", "is_all_access", "color"]
@@ -548,6 +556,8 @@ def project_update(request, project_id: int, data: ProjectPatch):
             raise HttpError(400, _("%(field)s can't be empty.") % {"field": field})
     try:
         project_ops.update_project(project, actor=request.user, **changes)
+    except PermissionError as exc:
+        raise HttpError(403, str(exc)) from exc
     except ValueError as exc:
         raise refusal(exc) from exc
     if "archived" in given and data.archived is None:

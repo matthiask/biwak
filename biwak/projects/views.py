@@ -680,6 +680,9 @@ def project_edit(request, pk):
         raise PermissionDenied
     # The form validates a copy: update_project() compares with the project
     form = ProjectForm(request.POST or None, instance=Project.objects.get(pk=pk))
+    if not project_ops.can_change_settings(request.user):
+        # Own staff's (decided 2026-12-17 by the user, verification round 34)
+        form.fields.pop("is_all_access", None)
     if form.is_valid():
         project_ops.update_project(project, actor=request.user, **form.cleaned_data)
         return redirect(project)
@@ -702,7 +705,8 @@ def project_archive(request, pk):
     "Archived Website." with an Undo (``undo`` marks the Undo itself, which
     says nothing); bringing back goes to the project."""
     project = project_for(request, pk)
-    if not project_ops.can_manage_project(request.user):
+    if not project_ops.can_change_settings(request.user):
+        # Own staff's (decided 2026-12-17 by the user, verification round 34)
         raise PermissionDenied
     if request.POST.get("unarchive"):
         project_ops.unarchive_project(project, actor=request.user)
@@ -861,6 +865,7 @@ def project_detail(request, pk):
             "lists": lists,
             "archived_count": archived_count,
             "can_manage": project_ops.can_manage_project(request.user),
+            "can_archive": project_ops.can_change_settings(request.user),
             # Only where there's a project to merge into
             # (specs/merging-projects.md)
             "can_merge": project_ops.merge_targets(request.user, project).exists(),
