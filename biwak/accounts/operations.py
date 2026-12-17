@@ -300,7 +300,9 @@ def subscription_data(data):
 def add_device(user, data, *, user_agent=""):
     """Subscribes the device (the JSON of ``PushSubscription.toJSON()``):
     the browser's subscription is the device's, so subscribing again
-    updates it; somebody else's on that browser becomes the person's"""
+    updates it; somebody else's on that browser becomes the person's. The
+    person's first device marks their notifications not pushed yet as
+    pushed: nothing of before is pushed (``push.pending()``)"""
     from biwak.accounts.models import PushSubscription, lock_active
     from biwak.projects import locks
 
@@ -322,11 +324,19 @@ def add_device(user, data, *, user_agent=""):
         # Changed hands again meanwhile: its sign-in wasn't locked
         raise locks.Busy
     if subscription is None or subscription.user_id != user.pk:
-        # Somebody else's before: theirs no more, and nothing of before
-        # pushed (``push.pending()``)
+        # Somebody else's before: theirs no more
         if subscription is not None:
             subscription.delete()
         subscription = PushSubscription(user=user, endpoint=endpoint)
+        if not user.push_subscriptions.exists():
+            # Their first device: nothing of before is pushed, what waits
+            # counts as pushed (decided 2026-12-17 by the user, review of
+            # the notification code)
+            from biwak.activity.models import Notification
+
+            Notification.objects.filter(user=user, pushed_at__isnull=True).update(
+                pushed_at=timezone.now()
+            )
     subscription.p256dh, subscription.auth = p256dh, auth
     subscription.user_agent = user_agent[:500]
     subscription.save()

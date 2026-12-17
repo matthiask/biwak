@@ -19,7 +19,9 @@ held by the working time go at its start, built 2026-11-28.
   verification round 2: a mention at 07:55 with working time from 08:00
   was never pushed, one at 17:55 was dropped at 18:00). Outside the
   working time a push waits and goes at its start (unless read in the
-  lantern meanwhile); due while away, it's dropped, nothing is sent
+  lantern meanwhile, or the notification is 12 hours old by then,
+  decided 2026-12-17: an evening's mention isn't pushed the next
+  morning); due while away, it's dropped, nothing is sent
   later (the lantern has it). A push held into a time away is dropped
   too.
 - **Read in the lantern:** a push isn't sent for a notification already
@@ -121,12 +123,9 @@ In this order, each step with its tests:
    not pushed, `wanted`, for people with subscriptions and not
    `quiet.mails_held(user, now)` (quiet hours, away:
    `biwak/accounts/quiet.py`); those due while away are marked pushed
-   without a push (nothing later), as dropped (`push_skipped` and
-   `push_dropped`: no push, so a mention removed since goes and isn't
-   mailed; found 2026-12-02, verification round 13: it counted as
-   pushed, seen; a merged edit after the return doesn't push it either,
-   only a mention new since), those outside the working time wait
-   for its start (decided 2026-11-28, above). One push per item and person (several
+   without a push (nothing later), those outside the working time wait
+   for its start (decided 2026-11-28, above), 12 hours after the
+   notification at most (below). One push per item and person (several
    notifications of one item: the latest line), `pywebpush.webpush()`
    with the VAPID settings, `TTL` 12 hours; 404/410 delete the
    subscription, other errors are logged and left for the next run.
@@ -172,49 +171,33 @@ In this order, each step with its tests:
   or its oldest `WAIT_AT_MOST` (`mails.due()`, like the mails, 2026-11-28).
   What the person may see is `mails._deliverable()`, checked when
   pushing; what they mustn't see any more is marked pushed without a
-  push, and `push_skipped`: a push claimed but never delivered doesn't
-  count as pushed (decided 2026-11-29 by the user, verification round
-  7: a mention whose item was trashed before its push, told again by an
-  edit after the restore, was mailed but never pushed): a merged edit
-  telling it again pushes it (`notify._seen_pushes()`).
-- **Only what came after subscribing** (confirmed 2026-11-22): a
-  notification pushes only for people with a device subscribed before
-  it, so turning pushes on doesn't bring old mentions: before it
-  started waiting (`waiting_since`; verification, 2026-11-29: compared
-  with `created_at`, which a merged edit moves, a mention from before
-  turning pushes on was pushed with the edit merged into it). A merged
-  edit (or an edited comment, decided 2026-12-02: the comment's
-  mentions, `notify.event_mentions()`) telling a notification again
-  pushes only a mention new since its
-  last push or since it was read in the lantern, and made after the
-  person's first device subscribed (`notify._seen_pushes()` sets
-  `pushed_at` otherwise; verification round 6, 2026-11-29: reading, or
-  being marked sent without a mail and revived, moves `waiting_since`
-  and reset `pushed_at`, so a plain edit pushed the old mention again,
-  also one from before subscribing, and a revived one twice).
-- **Failures:** a 404 or 410 deletes that device; when every device
-  failed otherwise (logged), the notifications stay unpushed for the
-  next run, until it was tried for the `TTL` (12 hours) (confirmed
-  2026-11-22: the push service would drop it by then anyway). The 12
-  hours count from its first try (`Notification.push_tried_at`, decided
-  2026-11-29 by the user, verification round 4: counted from when it
-  became due by the current settings, a push held by the working time
-  was dropped untried when the person turned quiet hours off or added
-  working days; round 3 had counted from the first start of the working
-  time after it became due). With quiet hours only the working time
-  counts (`push._tried_for()`, decided 2026-11-29 building the fix: one
-  failure just before the working time's end was dropped at the next
-  start). A new mention joining a push that failed before gets its own
-  12 hours, so does one marked unread and told again by a mention
-  (verification, 2026-11-29: it kept the old first try and was dropped
-  untried), as one marked sent without a mail and told again. Past the `TTL` it isn't tried again, only marked pushed
-  (decided 2026-11-28 building the fix: it was tried once more first).
+  push.
+- **At most one push per notification** (decided 2026-12-17 by the
+  user, review of the notification code): once `pushed_at` is set
+  (pushed, dropped while away, not deliverable, marked sent without a
+  mail) it's never pushed again; a mention merged into it later isn't
+  pushed either (the lantern and the mail tell it). **Only what came
+  after subscribing:** the person's first device marks their
+  notifications not pushed yet as pushed (one `UPDATE` in
+  `add_device()`), so turning pushes on doesn't bring old mentions; a
+  further device gets what's waiting. **Given up 12 hours after the
+  notification was made** (`Notification.created_at`, `pending()`):
+  while every device fails (a 404 or 410 deletes that device, other
+  errors are logged), held by quiet hours, or both; the push service
+  would drop it by then anyway. Rough edges, accepted: a mention in the
+  evening isn't pushed the next morning when quiet hours held it, and a
+  notification skipped (marked sent without a mail) and told again
+  isn't pushed. Comparing the device's subscription with `waiting_since`
+  (2026-11-29), `push_skipped` (round 7), `push_dropped` (round 13),
+  pushing a mention merged in again (`_seen_pushes()`, round 6) and the
+  12 hours counted from the first try in working time
+  (`push_tried_at`, `_tried_for()`, round 4) were reversed 2026-12-17 by the user, review of the notification code.
 - **No locks while sending** (decided 2026-11-23, from a review): a
   group's notifications are claimed in a short transaction (`_claim()`:
   `select_for_update(skip_locked=True)`, `pushed_at` set), the push
   services are called outside it (up to `TIMEOUT` each), so marking
   them read in the lantern never waits; when every device failed, the
-  claim is undone for the next run (within the `TTL`). A run dying
+  claim is undone for the next run (within the 12 hours). A run dying
   between claiming and sending loses that push rather than pushing it
   twice.
 - **The VAPID private key** may be the PEM or its lines between the

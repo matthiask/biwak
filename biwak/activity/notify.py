@@ -1211,7 +1211,6 @@ def _tell(people, event):
             revived[user] = pk
         else:
             last_sent[user] = created_at
-    seen_pushes = _seen_pushes(event, existing.filter(user__in=unsent | set(revived)))
     if revived:
         # A new mail: its own 24 hours of trying, as its push gets its own
         # (found 2026-12-05, verification round 18: it kept how long the
@@ -1224,10 +1223,6 @@ def _tell(people, event):
             read_at=None,
             held_at=None,
             tried_for=dt.timedelta(),
-            pushed_at=None,
-            push_tried_at=None,
-            push_skipped=False,
-            push_dropped=False,
         )
     mentioned_since = {
         user
@@ -1261,29 +1256,13 @@ def _tell(people, event):
             .values_list("user", "created_at")
             if created_at > marked[user]
         }
-        # Its own 12 hours of trying, as when revived (found 2026-11-29,
-        # verification), and its mail its own 24 (2026-12-07, round 19)
+        # Its mail its own 24 hours (2026-12-07, round 19); not pushed
+        # again (at most once, decided 2026-12-17 by the user)
         existing.filter(user__in=mentioned_after_marking, sent_at=None).update(
             marked_unread_at=None,
-            pushed_at=None,
-            push_tried_at=None,
             waiting_since=now,
             tried_for=dt.timedelta(),
         )
-    for pk, seen_at in seen_pushes.items():
-        if seen_at is None:
-            # A mention new since: its own 12 hours of trying, as when
-            # marked unread
-            Notification.objects.filter(pk=pk).update(
-                pushed_at=None,
-                push_tried_at=None,
-                push_skipped=False,
-                push_dropped=False,
-            )
-        else:
-            Notification.objects.filter(pk=pk).update(
-                pushed_at=seen_at, push_skipped=False, push_dropped=False
-            )
     new = [
         user
         for user in people
@@ -1320,63 +1299,6 @@ def _tell(people, event):
         [user.pk for user in told], item=event.item, visible=event.is_client_visible
     )
     return told
-
-
-def _seen_pushes(event, notifications):
-    """The notifications told again whose mention isn't to be pushed (any
-    more), with their ``pushed_at`` from then on, and None for those to
-    push again: a merged edit pushes only a mention new since the last
-    push or reading in the lantern, and one made after the person's first
-    device subscribed (found 2026-11-29, verification round 6: reading,
-    or being marked sent without a mail, made the edit push the old
-    mention again, also one from before subscribing, and pushed a revived
-    one twice). The event's mentions (``event_mentions()``): the item's
-    own texts', or its comment's (edited, decided 2026-12-02). A push
-    claimed but never delivered (``push_skipped``) wasn't one: pushed now
-    (decided 2026-11-29 by the user, verification round 7). One dropped
-    while the person was away (``push_dropped``) is no push either, but
-    isn't pushed later (the lantern has it): it stays as it is unless
-    read or mentioned anew since (verification round 13)."""
-    from biwak.accounts.models import PushSubscription
-
-    rows = list(
-        notifications.values_list(
-            "pk", "user", "pushed_at", "read_at", "push_skipped", "push_dropped"
-        )
-    )
-    users = {row[1] for row in rows}
-    mentioned = dict(
-        event_mentions(event).filter(user__in=users).values_list("user", "created_at")
-    )
-    devices = dict(
-        PushSubscription.objects
-        .filter(user__in=users)
-        .values("user")
-        .annotate(first=models.Min("created_at"))
-        .values_list("user", "first")
-    )
-    now = timezone.now()
-    result = {}
-    for pk, user, pushed_at, read_at, push_skipped, dropped in rows:
-        undelivered = push_skipped and not dropped
-        pushed = None if undelivered else pushed_at
-        seen_at = max((at for at in [pushed, read_at] if at), default=None)
-        mention_at = mentioned.get(user)
-        if mention_at is not None and (
-            user not in devices or devices[user] > mention_at
-        ):
-            # From before subscribing
-            result[pk] = seen_at or now
-        elif mention_at is not None and seen_at and mention_at > seen_at:
-            result[pk] = None
-        elif seen_at:
-            result[pk] = seen_at
-        elif undelivered and mention_at is not None:
-            result[pk] = None
-        if dropped and pk in result and result[pk] == pushed_at:
-            # Still dropped
-            del result[pk]
-    return result
 
 
 def everybody(project, item=None, *, visible):

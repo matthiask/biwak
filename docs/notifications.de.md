@@ -145,8 +145,11 @@ wählst du einzeln, unabhängig von den Mails.
 
 - Sie kommen wie Mails etwa zehn Minuten nach der Änderung, und nicht,
   wenn du es in der Laterne gelesen hast. Nicht in deinen Ruhezeiten
-  (sie kommen, wenn deine Arbeitszeit beginnt) und nicht, während du
-  abwesend bist.
+  (sie kommen, wenn deine Arbeitszeit beginnt, ausser das ist mehr als
+  12 Stunden später) und nicht, während du abwesend bist.
+- Eine Erwähnung, die in einem Text dazukommt, zu dem du schon eine
+  Push-Benachrichtigung bekommen hast, wird nicht noch einmal gepusht.
+  Einschalten bringt nichts von vorher.
 - Ein Tippen öffnet den Eintrag.
 - „Umbenennen…“ gibt einem Gerät einen Namen („Arbeitslaptop“); „Test
   senden“ schickt sofort eine Benachrichtigung daran.

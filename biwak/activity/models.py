@@ -368,21 +368,15 @@ class Notification(models.Model):
     # Unused since 2026-12-17 (the review of the notification code: retries
     # go as built), dropped in a later deploy
     tried_for = models.DurationField(_("tried for"), default=dt.timedelta)
-    # Pushed to the person's devices, or not to be pushed any more (quiet
-    # hours, away: nothing later; specs/web-push.md)
+    # Pushed to the person's devices, or not to be pushed any more (away,
+    # not deliverable, before their first device; never again once set,
+    # specs/web-push.md)
     pushed_at = models.DateTimeField(_("pushed at"), null=True, blank=True)
-    # The first try to push it, which the push's 12 hours of trying count
-    # from (decided 2026-11-29 by the user, verification round 4)
+    # Unused since 2026-12-17 (the review of the notification code: pushed
+    # at most once, given up 12 hours after the notification), dropped in a
+    # later deploy
     push_tried_at = models.DateTimeField(_("push tried at"), null=True, blank=True)
-    # Claimed but nothing delivered (the item trashed or hidden before the
-    # push went): ``pushed_at`` doesn't count as pushed, a merged edit
-    # telling it again pushes it (decided 2026-11-29 by the user,
-    # verification round 7)
     push_skipped = models.BooleanField(_("push skipped"), default=False)
-    # Dropped while the person was away (``push.send_due()``): skipped, not
-    # a push, so a mention removed since goes (found 2026-12-02,
-    # verification round 13), but not pushed later either (the lantern
-    # has it), not even by a merged edit (``notify._seen_pushes()``)
     push_dropped = models.BooleanField(_("push dropped"), default=False)
 
     class Meta:
