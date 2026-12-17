@@ -527,12 +527,24 @@ class QuietTest(PushBase):
         # The lantern has it, unread
         self.assertEqual(lantern.unread_count(self.bob), 1)
 
-    def test_given_up_after_12_hours(self):
-        """Made in the evening, not pushed the next working morning
-        (decided 2026-12-17 by the user, review of the notification code)"""
+    def test_held_overnight_goes_the_next_working_morning(self):
+        """Given up 12 hours after the later of its time and the next start
+        of the working time (decided 2026-12-17 by the user, review of the
+        notification code)"""
         self.quiet_mention("2026-11-19 18:30")
-        self.assertEqual(push.send_due(at("2026-11-20 08:00")), 0)
-        self.assertEqual(self.pushed(), [])
+        self.assertEqual(push.send_due(at("2026-11-20 08:00")), 1)
+
+    def test_given_up_12_hours_after_the_working_times_start(self):
+        self.quiet_mention("2026-11-19 18:30")
+        self.webpush.side_effect = WebPushException(
+            "failed", response=Mock(status_code=500)
+        )
+        with self.assertLogs("biwak.activity.push", "WARNING"):
+            self.assertEqual(push.send_due(at("2026-11-20 08:00")), 0)
+        self.webpush.side_effect = None
+        self.webpush.reset_mock()
+        self.assertEqual(push.send_due(at("2026-11-20 20:00")), 0)
+        self.webpush.assert_not_called()
         self.assertEqual(lantern.unread_count(self.bob), 1)
 
     def test_a_mention_just_before_the_working_time(self):
@@ -646,7 +658,8 @@ class FailuresTest(PushBase):
             self.assertEqual(len(logs.records), 1)
             self.assertEqual(push.pending().count(), 2)
             # 12 hours after the notifications: given up
-            self.assertEqual(push.send_due(self.later(13 * 60)), 0)
+            with self.assertLogs("biwak.activity.push", "ERROR"):
+                self.assertEqual(push.send_due(self.later(13 * 60)), 0)
             self.assertEqual(push.pending(self.later(13 * 60)).count(), 0)
         self.assertEqual(self.pushed(), [])
 

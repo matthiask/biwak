@@ -19,9 +19,7 @@ held by the working time go at its start, built 2026-11-28.
   verification round 2: a mention at 07:55 with working time from 08:00
   was never pushed, one at 17:55 was dropped at 18:00). Outside the
   working time a push waits and goes at its start (unless read in the
-  lantern meanwhile, or the notification is 12 hours old by then,
-  decided 2026-12-17: an evening's mention isn't pushed the next
-  morning); due while away, it's dropped, nothing is sent
+  lantern meanwhile); due while away, it's dropped, nothing is sent
   later (the lantern has it). A push held into a time away is dropped
   too.
 - **Read in the lantern:** a push isn't sent for a notification already
@@ -124,8 +122,8 @@ In this order, each step with its tests:
    `quiet.mails_held(user, now)` (quiet hours, away:
    `biwak/accounts/quiet.py`); those due while away are marked pushed
    without a push (nothing later), those outside the working time wait
-   for its start (decided 2026-11-28, above), 12 hours after the
-   notification at most (below). One push per item and person (several
+   for its start (decided 2026-11-28, above), given up 12 hours after it
+   (below). One push per item and person (several
    notifications of one item: the latest line), `pywebpush.webpush()`
    with the VAPID settings, `TTL` 12 hours; 404/410 delete the
    subscription, other errors are logged and left for the next run.
@@ -181,11 +179,14 @@ In this order, each step with its tests:
   notifications not pushed yet as pushed (one `UPDATE` in
   `add_device()`), so turning pushes on doesn't bring old mentions; a
   further device gets what's waiting. **Given up 12 hours after the
-  notification was made** (`Notification.created_at`, `pending()`):
-  while every device fails (a 404 or 410 deletes that device, other
-  errors are logged), held by quiet hours, or both; the push service
-  would drop it by then anyway. Rough edges, accepted: a mention in the
-  evening isn't pushed the next morning when quiet hours held it, and a
+  later of the notification's time (`Notification.created_at`) and the
+  next start of the person's working time then** (`push.expired()`,
+  `quiet.next_release()`; decided 2026-12-17 by the user, review of the notification code: a mention at 18:30 is pushed the
+  next working morning, not 12 hours after it was made, as decided
+  earlier the same day): while every device fails (a 404 or 410 deletes
+  that device, other errors are logged); the push service would drop it
+  by then anyway. `pending()` looks back a week and 12 hours, what's
+  past is marked pushed when claimed. Rough edge, accepted: a
   notification skipped (marked sent without a mail) and told again
   isn't pushed. Comparing the device's subscription with `waiting_since`
   (2026-11-29), `push_skipped` (round 7), `push_dropped` (round 13),

@@ -128,8 +128,8 @@ it. Each device is chosen on its own, independent of mails.
 
 - They come like mails, about ten minutes after the change, and not when
   you've read it in the lantern. Not in your quiet hours (they come when
-  your working time starts, unless that's more than 12 hours later) and
-  not while you're away.
+  your working time starts) and not while you're away. One that can't be
+  delivered for 12 hours is dropped.
 - A mention added by editing a text you were already pushed about isn't
   pushed again. Turning them on doesn't bring what happened before.
 - A tap opens the item.

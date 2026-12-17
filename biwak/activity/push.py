@@ -8,8 +8,9 @@ Not pushed: what the person read in the lantern already, their own
 actions. Judged when it would go (decided 2026-11-28 by the user,
 verification round 2): outside the working time it waits for its start,
 while away it's dropped (nothing later: the lantern has it). At most one
-push per notification, given up 12 hours after it was made (decided
-2026-12-17 by the user, review of the notification code)."""
+push per notification, given up 12 hours after it was made or, held by
+quiet hours, after the next start of the working time (decided 2026-12-17
+by the user, review of the notification code)."""
 
 import datetime as dt
 import json
@@ -35,9 +36,13 @@ logger = logging.getLogger(__name__)
 
 # How long a push service keeps a push for a device which is offline
 # (decided 2026-11-22); a push not delivered meanwhile is dropped. A
-# notification isn't pushed any more this long after it was made (decided
-# 2026-12-17 by the user, review of the notification code)
+# notification isn't pushed any more this long after it was made, or after
+# the next start of the working time (``expired()``, decided 2026-12-17 by
+# the user, review of the notification code)
 TTL = dt.timedelta(hours=12)
+# How far back ``pending()`` looks: the 12 hours after the next start of
+# the working time, a week away at most (``quiet.next_release()``)
+LOOK_BACK = TTL + dt.timedelta(days=8)
 # The test push: a late "it works" says nothing (decided 2026-11-23)
 TEST_TTL = dt.timedelta(minutes=1)
 # One request to a push service
@@ -86,9 +91,9 @@ def _wanted():
 
 def pending(now=None):
     """The notifications still to push: wanted, not pushed, not read or
-    marked unread in the lantern, made in the last ``TTL``, for people
-    with a device (subscribing marks what was before pushed,
-    ``accounts.operations.add_device()``)"""
+    marked unread in the lantern, recent (``LOOK_BACK``; ``expired()``
+    decides when pushing), for people with a device (subscribing marks
+    what was before pushed, ``accounts.operations.add_device()``)"""
     now = now or timezone.now()
     return Notification.objects.filter(
         _wanted(),
@@ -96,8 +101,19 @@ def pending(now=None):
         pushed_at__isnull=True,
         read_at__isnull=True,
         marked_unread_at__isnull=True,
-        created_at__gt=now - TTL,
+        created_at__gt=now - LOOK_BACK,
     )
+
+
+def expired(notification, user, now):
+    """Whether it's past pushing: ``TTL`` after the later of when it was
+    made and the next start of the person's working time then (decided
+    2026-12-17 by the user, review of the notification code: a mention at
+    18:30 is pushed the next working morning)"""
+    from biwak.accounts.quiet import next_release
+
+    made = notification.created_at
+    return now >= max(made, next_release(user, made)) + TTL
 
 
 def send_due(now=None):
@@ -161,14 +177,15 @@ def _push(user, pks, kind, now, key):
     """Claims the notifications (marks them pushed in a short transaction,
     so no other run takes them), pushes them as one to the person's
     devices outside it, so nothing waits for the push services, and gives
-    them back for the next run when no device took it and none is gone
-    (``pending()`` stops after ``TTL``). ``key``: the parsed private key,
+    them back for the next run when no device took it and none is gone;
+    those ``expired()`` stay marked pushed. ``key``: the parsed private key,
     None when it didn't parse (failing like every device)."""
     claimed = _claim(pks, now)
     if not claimed:
         return 0
     # Still for them in particular: a mention of to-dos added from text
     # judged now (``wanted()``); the rest stays marked pushed
+    claimed = [n for n in claimed if not expired(n, user, now)]
     deliverable = [n for n in mails._deliverable(claimed, user) if wanted(n)]
     payload = None
     if deliverable:
