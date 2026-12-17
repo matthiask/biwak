@@ -169,6 +169,23 @@ class FeedPagesTest(FeedBase):
         self.assertEqual(page.status_code, 200)
         self.assertTrue(page.context["form"].errors)
 
+    def test_a_filter_refused_on_the_opened_page_isnt_carried(self):
+        """Refused when the page is opened (``?kind=foo``, a person no longer
+        to choose): "Older" and "Newest" leave it out, so scrolling goes on
+        instead of every appended page being refused (found 2026-12-17 in
+        verification round 34)"""
+        self.client.force_login(self.ada)
+        page = self.client.get("/feed/", {"kind": "foo"})
+        self.assertTrue(page.context["form"].errors)
+        older = page.context["older"]
+        self.assertNotIn("kind=", older)
+        self.assertEqual(self.client.get(older, **FRAGMENT).status_code, 200)
+        further = self.client.get(f"{older}&kind=foo")
+        self.assertNotIn("kind=", further.context["older"] or "")
+        self.assertContains(
+            further, '<a class="btn btn-sm btn-quiet" href="/feed/">Newest</a>'
+        )
+
     def test_a_refused_filter_says_so_by_its_field(self):
         """Not only ``aria-invalid``: a short text by the field, as on the
         to-dos page, in the reader's language (decided 2026-12-16 by the

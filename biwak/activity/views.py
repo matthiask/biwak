@@ -141,6 +141,11 @@ def feed_page(request, *, title, url, project=None):
     ]
     query = request.GET.copy()
     query.pop("before", None)
+    # Refused when the page was opened: "Older" and "Newest" leave it out,
+    # else every appended page is refused (found 2026-12-17 in verification
+    # round 34); one refused after it was opened still is
+    for name in form.errors:
+        query.pop(name, None)
     # A page further down: "Newest" leads back to the top, filters kept
     newest = f"{url}?{query.urlencode()}" if query else url
     older = None

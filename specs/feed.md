@@ -372,7 +372,12 @@ From the events (`biwak/activity/`, `notifications.md`);
   not everybody's entries under the filtered ones: "Older" stays and,
   activated, opens the page with the form's error (decided 2026-12-16 by
   the user, verification round 33; the page alone ignores invalid
-  filters, as before), a short text by the field, "Not a choice here,
+  filters, as before). A filter already refused on the opened page (a
+  person removed, a team deleted, `?kind=foo`, a staff-only `?action=`
+  for a client, also from remembered filters) is left out of its "Older"
+  and "Newest", so scrolling goes on (found 2026-12-17 in verification
+  round 34: every appended page was refused). The error is shown as
+  a short text by the field, "Not a choice here,
   ignored." (every field's `invalid_choice`), not only `aria-invalid`,
   as the to-dos page shows its fields' errors (decided 2026-12-16 by the
   user, verification round 33). The address follows the page whose entries are
