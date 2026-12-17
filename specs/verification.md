@@ -6346,3 +6346,20 @@ follows (the user, the same day: "a simple model with some rough edges
 instead of a complex model with unknown edge cases"): to fix 7 and 8 and
 decisions 6 and 7 are built only if that review keeps the rules they
 refine.
+
+Built (2026-12-17, `fix51-feed`): to fix 11, `netted()` (and `merge()`)
+take the viewer and name a run's first move to another project for
+them with `add_projects()` where it's among `_others()`, beyond the
+events read (a page's edge, a person's page, Home; the project page
+passes the viewer too), a query only then; to fix 12 with decision 10,
+`final_state()` is None for a list, message, doc … back in its project
+across runs, `Entry.rows` leaves it out and `merge()` the entries left
+without rows; decision 11, `feed._filled()`: the moves of an item at
+the top of a project hidden as a round trip stay shown, each with its
+own projects, when something was moved into it (`data.to_id`) between
+the first and the last of them, in `netted()` and for the projects'
+lines in `without_round_trips()`, a query only where there are such
+moves (the help says so); decision 12, `_beyond()` adds the hour in
+real time and then keeps to the local day, `_run_reach()` skips the
+moves `timeline._move_kind()` drops (folder moves, which broke up the
+run read). Tests in `activity/test_feed_netting.py`.
