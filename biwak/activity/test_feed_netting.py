@@ -4,8 +4,9 @@ back and forth"), as found in verification round 33"""
 import datetime as dt
 
 import time_machine
+from django.test import SimpleTestCase
 
-from biwak.activity import mentions
+from biwak.activity import feed, mentions
 from biwak.activity.feed import LATEST_AT_MOST, PAGE_SIZE
 from biwak.activity.models import Action, Event
 from biwak.activity.operations import record
@@ -503,3 +504,33 @@ class FilledOnItsWayTest(FeedBase):
         self.move_plans(30, self.shop)
         self.move_plans(20, self.project)
         self.assertNotIn("moved Plans", self.text(self.ada, "/feed/"))
+
+
+class ClocksChangeTest(SimpleTestCase):
+    """An hour before or after an event is an hour of real time, also the
+    night the clocks change, within the event's local day (decided
+    2026-12-17 by the user, verification round 34: it was wall time, two
+    hours)"""
+
+    def test_an_hour(self):
+        # 02:30 summer time, the clocks go back from 03:00 to 02:00
+        event = Event(created_at=dt.datetime(2026, 10, 25, 0, 30, tzinfo=dt.UTC))
+        self.assertEqual(
+            feed._beyond(event, 1), dt.datetime(2026, 10, 25, 1, 30, tzinfo=dt.UTC)
+        )
+        # 03:30 winter time
+        event = Event(created_at=dt.datetime(2026, 10, 25, 2, 30, tzinfo=dt.UTC))
+        self.assertEqual(
+            feed._beyond(event, -1), dt.datetime(2026, 10, 25, 1, 30, tzinfo=dt.UTC)
+        )
+
+    def test_within_the_day(self):
+        # 23:30 and 00:30 local time
+        event = Event(created_at=dt.datetime(2026, 10, 24, 21, 30, tzinfo=dt.UTC))
+        self.assertEqual(
+            feed._beyond(event, 1), dt.datetime(2026, 10, 24, 22, 0, tzinfo=dt.UTC)
+        )
+        event = Event(created_at=dt.datetime(2026, 10, 24, 22, 30, tzinfo=dt.UTC))
+        self.assertEqual(
+            feed._beyond(event, -1), dt.datetime(2026, 10, 24, 22, 0, tzinfo=dt.UTC)
+        )

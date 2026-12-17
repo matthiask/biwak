@@ -1154,12 +1154,14 @@ def _time(event):
 
 def _beyond(event, sign):
     """An hour before (``sign`` -1) or after (1) the event, not beyond its
-    local day (``_together()``)"""
-    local = timezone.localtime(event.created_at)
-    day = local.replace(hour=0, minute=0, second=0, microsecond=0)
+    local day (``_together()``); an hour of real time, also the night the
+    clocks change (decided 2026-12-17 by the user, verification round 34)"""
+    day = timezone.localtime(event.created_at).replace(
+        hour=0, minute=0, second=0, microsecond=0
+    )
     if sign < 0:
-        return max(local - MERGE_WINDOW, day)
-    return min(local + MERGE_WINDOW, day + dt.timedelta(days=1))
+        return max(event.created_at - MERGE_WINDOW, day)
+    return min(event.created_at + MERGE_WINDOW, day + dt.timedelta(days=1))
 
 
 def _run_reach(changes, found):

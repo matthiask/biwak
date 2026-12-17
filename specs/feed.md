@@ -508,7 +508,8 @@ Decisions (2026-11-20 unless dated):
   of clients' sight are part of their run (`timeline._runs()`, read by
   `feed._others()` from an hour before the page's first one and on back
   along a run reaching below that, an hour at a time, not across
-  midnight; found 2026-12-16 in verification round 33: a client saw
+  midnight, an hour of real time also the night the clocks change
+  (decided 2026-12-17 by the user, verification round 34); found 2026-12-16 in verification round 33: a client saw
   "moved … to Shared" after moves through two internal lists begun more
   than an hour before, staff nothing), so a
   client never sees one staff see cancelled out. So are the same
