@@ -34,7 +34,7 @@ from biwak.outbox.models import Kind as MailKind
 logger = logging.getLogger(__name__)
 
 
-def queue(build, occurrence, people, *, tried_for=None):
+def queue(build, occurrence, people):
     """Puts ``build(person, occurrence)`` into the outbox for each of the
     people, in the current transaction, if they're still active, see the
     question and want mails ("No mails" stops these too; like
@@ -45,9 +45,7 @@ def queue(build, occurrence, people, *, tried_for=None):
     once, a run killed during a slow attempt left the rest unmailed for
     good). A mail which can't be built is logged and rolled back alone,
     the others go out. ``occurrence`` may be several of one question,
-    oldest first (the summaries held while away, ``summary_mail()``).
-    ``tried_for``: how long the mail it continues was tried
-    (``outbox.sending.tried()``)."""
+    oldest first (the summaries held while away, ``summary_mail()``)."""
     occurrences = occurrence if isinstance(occurrence, list) else [occurrence]
     first = occurrences[0]
     # As it is now, not as it was loaded
@@ -62,15 +60,6 @@ def queue(build, occurrence, people, *, tried_for=None):
         )
         .exclude(mail_delivery=MailDelivery.NONE)
     )
-    # A summary's retry checks its answers and builds it again
-    # (``outbox.sending._rebuild_from_source()``), a question's checks the
-    # person is still due for it (``outbox.sending._not_due()``)
-    if build is summary_mail:
-        source = {"occurrences": [each.pk for each in occurrences]}
-    elif build is question_mail:
-        source = {"occurrence": first.pk}
-    else:
-        source = None
     for user in users.order_by("pk"):
         try:
             # A savepoint each: one failing doesn't take the others along
@@ -85,8 +74,6 @@ def queue(build, occurrence, people, *, tried_for=None):
                     MailKind.CHECKIN,
                     person=user,
                     item=item,
-                    source=source,
-                    tried_for=tried_for,
                 )
         except Exception:
             logger.exception("Building a check-in mail failed")

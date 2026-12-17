@@ -712,34 +712,5 @@ def _send(user, pks, now, local):
         if not items:
             return 0
         message = warning_mail(user, items)
-    _queue(user, message, items)
+    outbox.send(message, MailKind.STALE, person=user)
     return 1
-
-
-def _queue(user, message, items, **kwargs):
-    """Into the outbox; a retry checks the to-dos and builds it again
-    (``outbox.sending._rebuild_from_source()``)"""
-    outbox.send(
-        message,
-        MailKind.STALE,
-        person=user,
-        source={"todos": [item.pk for item in items]},
-        **kwargs,
-    )
-
-
-def mail_again(user, items, *, now, held_until=None, tried_for=None):
-    """The mail about ``items`` (``still_warned()``) built again for a
-    retry (``outbox.sending._rebuild_stale()``), not sent before
-    ``held_until``, given up after 24 hours of trying with ``tried_for``
-    (how long the mail it continues was tried)"""
-    with translation.override(language_for(user)), mentions.reading_as(user):
-        message = warning_mail(user, items)
-    _queue(
-        user,
-        message,
-        items,
-        now=now,
-        held_until=held_until,
-        tried_for=tried_for,
-    )

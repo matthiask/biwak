@@ -9,13 +9,11 @@ import time_machine
 from django.core import mail
 from django.test import TestCase, override_settings
 from django.urls import reverse
-from django.utils import timezone
 
 from biwak.accounts.models import MailDelivery
 from biwak.items import operations as ops
 from biwak.outbox import sending as outbox
 from biwak.outbox.models import Kind, OutgoingMail
-from biwak.outbox.test_sending import failing
 from biwak.projects import operations as project_ops
 from biwak.test_utils import person, project
 
@@ -146,28 +144,6 @@ class AddedTest(TestCase):
             self.told(), [([self.bob.email], "[Website] Ada Example added you")]
         )
 
-    def test_removed_and_added_again_while_retried(self):
-        """A waiting retry is replaced too, as a held one is (the risks of
-        verification round 19: two identical mails)"""
-        with (
-            failing(),
-            self.assertLogs("biwak.outbox.sending", "WARNING"),
-            self.captureOnCommitCallbacks(execute=True),
-        ):
-            project_ops.add_member(self.website, self.bob, actor=self.ada)
-        project_ops.remove_member(self.website, self.bob, actor=self.ada)
-        with self.captureOnCommitCallbacks(execute=True):
-            project_ops.add_member(self.website, self.bob, actor=self.ada)
-        self.assertEqual(len(mail.outbox), 1)
-        later = timezone.now() + dt.timedelta(hours=1)
-        self.assertEqual(outbox.retry(now=later), {})
-        self.assertEqual(len(mail.outbox), 1)
-        old, _new = OutgoingMail.objects.order_by("pk")
-        self.assertEqual(
-            old.last_error,
-            "Not sent: a later mail about the project replaces it. OSError: down",
-        )
-
 
 @override_settings(
     BASE_URL="https://biwak.example.org", DEFAULT_FROM_EMAIL="biwak@example.org"
@@ -235,9 +211,8 @@ class HeldAddedTest(TestCase):
         self.assertEqual(len(mail.outbox), 1)
 
     def test_removed_from_one_of_the_projects(self):
-        """Built again naming only the projects the person is still in,
-        from the same actor with the round's message (decided 2026-12-03
-        by the user)"""
+        """Goes as built, naming both (decided 2026-12-17 by the user,
+        review of the notification code: no narrowing)"""
         orchard = project("Orchard", members=[self.ada], all_access=False)
         evening = dt.datetime(2026, 12, 4, 19, 0, tzinfo=ZURICH)
         with (
@@ -250,61 +225,18 @@ class HeldAddedTest(TestCase):
                 actor=self.ada,
                 message="Welcome aboard!",
             )
-        self.assertEqual(mail.outbox, [])
         project_ops.remove_member(orchard, self.dora, actor=self.ada)
-        with self.captureOnCommitCallbacks(execute=True):
-            self.assertEqual(outbox.retry(now=self.monday), {outbox.REBUILT: 1})
+        self.assertEqual(outbox.retry(now=self.monday), {outbox.SENT: 1})
         (message,) = mail.outbox
-        self.assertEqual(message.subject, "[Garden] Ada Example added you")
-        self.assertEqual(
-            message.from_email, '"Ada Example (Biwak)" <biwak@example.org>'
-        )
-        self.assertIn("Welcome aboard!", message.body)
-        self.assertIn("Garden", message.body)
-        self.assertNotIn("Orchard", message.body)
-        old, new = OutgoingMail.objects.order_by("pk")
-        self.assertEqual(
-            old.last_error,
-            "Not sent: the recipient left some of its projects,"
-            " the mail is built again.",
-        )
-        self.assertEqual(new.projects, [self.garden.pk])
-        self.assertIsNotNone(new.sent_at)
+        self.assertIn("Orchard", message.body)
 
     def test_removed_and_added_again(self):
-        """One mail: the later replaces the earlier (decided 2026-12-05 by
-        the user, verification round 18)"""
+        """Two mails (decided 2026-12-17 by the user, review of the
+        notification code: no replacing)"""
         self.add(self.garden)
-        project_ops.remove_member(self.garden, self.dora, actor=self.ada)
-        self.add(self.garden)
-        self.assertEqual(outbox.retry(now=self.monday), {outbox.SENT: 1})
-        self.assertEqual(len(mail.outbox), 1)
-        old, _new = OutgoingMail.objects.order_by("pk")
-        self.assertEqual(
-            old.last_error, "Not sent: a later mail about the project replaces it."
-        )
-
-    def test_replaced_naming_another_project(self):
-        """The earlier names the projects the later one doesn't"""
-        orchard = project("Orchard", members=[self.ada], all_access=False)
-        evening = dt.datetime(2026, 12, 4, 18, 30, tzinfo=ZURICH)
-        with (
-            time_machine.travel(evening, tick=False),
-            self.captureOnCommitCallbacks(execute=True),
-        ):
-            project_ops.invite_people(
-                [self.garden, orchard],
-                [{"email": self.dora.email, "full_name": "Dora Example"}],
-                actor=self.ada,
-            )
         project_ops.remove_member(self.garden, self.dora, actor=self.ada)
         self.add(self.garden)
         self.assertEqual(outbox.retry(now=self.monday), {outbox.SENT: 2})
-        subjects = sorted(m.subject for m in mail.outbox)
-        self.assertEqual(
-            subjects,
-            ["[Garden] Ada Example added you", "[Orchard] Ada Example added you"],
-        )
 
     def test_another_person_or_project(self):
         orchard = project("Orchard", members=[self.ada], all_access=False)
@@ -313,36 +245,12 @@ class HeldAddedTest(TestCase):
         self.assertEqual(outbox.retry(now=self.monday), {outbox.SENT: 2})
 
     def test_away_meanwhile(self):
-        """Held again while its person is away, like a notification mail's
-        retry, and sent after their return (found 2026-12-04, verification
-        round 15; decided 2026-12-04 by the user)"""
+        """Goes at the working time it waited for (decided 2026-12-17 by
+        the user, review of the notification code: not held again)"""
         self.add(self.garden)
         self.dora.away_until = dt.date(2026, 12, 9)
         self.dora.save()
-        self.assertEqual(outbox.retry(now=self.monday), {outbox.HELD: 1})
-        self.assertEqual(mail.outbox, [])
-        old, new = OutgoingMail.objects.order_by("pk")
-        self.assertEqual(
-            old.last_error,
-            "Not sent: the recipient's mails wait, it goes with the mail after.",
-        )
-        thursday = dt.datetime(2026, 12, 10, 8, 0, tzinfo=ZURICH)
-        self.assertEqual(new.next_attempt_at, thursday)
-        self.assertEqual(new.added, old.added)
-        self.assertEqual(outbox.retry(now=thursday), {outbox.SENT: 1})
-        (message,) = mail.outbox
-        self.assertEqual(message.subject, "[Garden] Ada Example added you")
-
-    def test_retry_in_quiet_hours(self):
-        """A retry after a failure waits for the working time too"""
-        self.add(self.garden)
-        OutgoingMail.objects.update(attempts=1, last_error="SMTPException: down")
-        evening = dt.datetime(2026, 12, 7, 19, 0, tzinfo=ZURICH)
-        self.assertEqual(outbox.retry(now=evening), {outbox.HELD: 1})
-        self.assertEqual(mail.outbox, [])
-        new = OutgoingMail.objects.order_by("pk").last()
-        tuesday = dt.datetime(2026, 12, 8, 8, 0, tzinfo=ZURICH)
-        self.assertEqual(new.next_attempt_at, tuesday)
+        self.assertEqual(outbox.retry(now=self.monday), {outbox.SENT: 1})
 
     def test_address_changed_and_removed(self):
         """Checked though its person's address changed meanwhile (found

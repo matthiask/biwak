@@ -99,9 +99,9 @@ activated by `biwak/accounts/middleware.py`.
   of the last invitation mail). Notifications, digests, check-in
   questions and summaries, security mails, invitations, mail reply
   errors: one helper (`translation.override(language_for(user))`).
-  Subjects too. Mails are rendered per recipient. A retry after the
-  person switched their language is built again in the new one
-  (decided 2026-12-05 by the user, `mail-sending.md`).
+  Subjects too. Mails are rendered per recipient. A retry goes in the
+  language it was built in (building it again after a switch, decided
+  2026-12-05, was reversed 2026-12-17 by the user, review of the notification code, `mail-sending.md`).
 - **Texts stored once and shown later** are rendered when shown, in the
   reader's language: events (the feed, the lantern, history), the
   palette's actions, empty states. Anything stored as English text for

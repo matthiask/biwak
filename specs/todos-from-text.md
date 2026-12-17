@@ -245,8 +245,7 @@ disabled and the preview says why.
   moved to another project, the reader removed from its project) no
   longer mentions them: not "You were mentioned", not pushed, and not
   told at all unless they watch the list (`mails._adding_wanted()`; a
-  retry is built again, `outbox.sending._unseen_now()`,
-  `_changed_additions()`; found 2026-12-09, verification round 22: a
+  retry goes as built, building it again was reversed 2026-12-17 by the user, review of the notification code; found 2026-12-09, verification round 22: a
   client was still mailed, shown mentioned and pushed, since
   `forget_left()` runs only on the to-do's own move or trash).
   The feed keeps the adding's count (`todos`): it's what happened. The

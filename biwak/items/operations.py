@@ -4279,7 +4279,6 @@ def _carry_additions(source, target, merged, *, at):
         WAITING_FOR,
     )
     from biwak.activity.models import Notification
-    from biwak.outbox.sending import build_again
 
     now = timezone.now()
     recent = now - MERGE_AFTER
@@ -4357,10 +4356,6 @@ def _carry_additions(source, target, merged, *, at):
             and not retrying.exists()
         ):
             continue
-        build_again(
-            list(retrying.values_list("pk", flat=True)),
-            "Not sent: its list was merged into another, the mail is built again.",
-        )
         # The lists it was carried from: their watchers before the adding
         # are told anyway (``notify.told_anyway()``)
         event.data["carried_from"] = [*event.data.get("carried_from", ()), source.pk]

@@ -331,10 +331,8 @@ class Notification(models.Model):
     # after it (decided 2026-11-28, specs/notifications.md)
     waiting_since = models.DateTimeField(_("waiting since"), default=timezone.now)
     sent_at = models.DateTimeField(_("sent at"), null=True, blank=True)
-    # The mail telling about it (``mails._prepare()``), which a retry
-    # checks it against (``outbox.sending._mailed()``; found 2026-12-03,
-    # verification round 14: found by ``sent_at``, two mails of one run
-    # took each other's)
+    # The mail telling about it (``mails._prepare()``), whose retry checks
+    # the person still sees its item (``outbox.sending._sees_notified()``)
     mail = models.ForeignKey(
         "outbox.OutgoingMail",
         on_delete=models.SET_NULL,
@@ -367,9 +365,8 @@ class Notification(models.Model):
     # Waiting for the person's working time or return (specs/quiet-hours.md):
     # what waited goes out as one mail
     held_at = models.DateTimeField(_("held at"), null=True, blank=True)
-    # How long the mail it continues was tried before it was put back (held
-    # or rebuilt by the outbox): the mail built from it carries it on, given
-    # up after 24 hours of trying in all (``outbox.sending.tried()``)
+    # Unused since 2026-12-17 (the review of the notification code: retries
+    # go as built), dropped in a later deploy
     tried_for = models.DurationField(_("tried for"), default=dt.timedelta)
     # Pushed to the person's devices, or not to be pushed any more (quiet
     # hours, away: nothing later; specs/web-push.md)

@@ -147,7 +147,6 @@ def set_away(person, *, until, note="", actor):
     ``check_away_until()``) with an optional note of one line; raises
     ``PermissionDenied`` and ``ValidationError``"""
     from biwak.accounts.quiet import NOTE_LENGTH
-    from biwak.outbox.sending import follow_release
 
     _check_away(actor, person)
     if until < timezone.localdate():
@@ -162,24 +161,19 @@ def set_away(person, *, until, note="", actor):
     person.away_until = until
     person.away_note = note
     person.save(update_fields=["away_until", "away_note"])
-    follow_release(person)
     return person
 
 
 @transaction.atomic
 def end_away(person, *, actor):
-    """ "I'm back": ends it early; what waited goes with the next mail, the
-    mails held for the return at the next release"""
+    """ "I'm back": ends it early; what waited goes with the next mail"""
     from biwak.activity.mails import hold_before_release
-    from biwak.outbox.sending import follow_release
 
     _check_away(actor, person)
     hold_before_release(person)
     person.away_until = None
     person.away_note = ""
     person.save(update_fields=["away_until", "away_note"])
-    # The mails held for the return go at the next release now
-    follow_release(person)
     return person
 
 

@@ -228,9 +228,8 @@ class HeldSummary(models.Model):
         verbose_name=_("person"),
     )
     created_at = models.DateTimeField(_("created at"), default=timezone.now)
-    # How long the mail it continues was tried before it was held (or
-    # rebuilt by the outbox): the summary built from it carries it on, given
-    # up after 24 hours of trying in all (``outbox.sending.tried()``)
+    # Unused since 2026-12-17 (the review of the notification code: retries
+    # go as built), dropped in a later deploy
     tried_for = models.DurationField(_("tried for"), default=dt.timedelta)
 
     class Meta:

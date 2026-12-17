@@ -463,20 +463,12 @@ outside changed nothing but fields the batch changed (decided
   2026-12-02: undoing it would need new stored data, since an explicit
   subscription also deletes an earlier unsubscription), so the person
   hears about later changes as a subscriber.
-- **A mail whose comment changed before it went out** (decided
-  2026-12-03 by the user, verification round 14, replacing 2026-12-02's
-  giving up when all its comments changed: a typo fixed dropped the
-  mention's mail): a mail built but not sent yet (the outbox retrying
-  it) with a comment deleted, or edited after it was built, is built
-  again: the deleted comments' notifications go, the rest wait to be
-  mailed again with the text as it is then; a digest likewise, with its
-  to-dos; nothing left, no mail (`mail-sending.md`, "Retries to people
-  who can't get them any more"). The same for an answer or message it
-  quotes edited since, and for what the person can't see any more, which
-  the mail built again leaves out (decided 2026-12-04 by the user,
-  verification round 16). Every digest's retry is built again, with its
-  to-dos as they are then (decided 2026-12-04 by the user, verification
-  round 17).
+- **A mail whose comment changed before it went out** goes as built: a
+  retry isn't built again after an edit, a deleted comment, an answer or
+  message edited, nor for what the person can't see any more (given up
+  then, the lantern keeps it); every digest's retry likewise
+  (`mail-sending.md`; the rebuilding decided 2026-12-03 and 2026-12-04,
+  verification rounds 14, 16 and 17, was reversed 2026-12-17 by the user, review of the notification code).
 - **The API and mail replies** may write `@ada@example.org`, the syntax,
   or `@Ada` when exactly one person who can see the item matches. What
   clients write resolves and notifies the project's members only, and
@@ -710,30 +702,13 @@ verification round 14: it went to somebody who had switched to "No
 mails"): not sent to somebody deactivated, on "No mails" or with an
 address marked undeliverable meanwhile, nor to somebody who isn't a
 member of any of its projects any more (`OutgoingMail.projects`, "Not
-sent: the recipient isn't in the project any more."). One naming several
-projects whose recipient left some of them meanwhile is built again
-naming only those they're still in, from the same actor with the round's
-personal message, in their language then (decided 2026-12-03 by the
-user; `outbox.sending._narrow()`: the row keeps the actor and message,
-`OutgoingMail.added`; the old row is given up quietly, "Not sent: the
-recipient left some of its projects, the mail is built again.", the new
-one goes at once or waits again for their working time). Held, or
-retried after a failure, while their mails wait again (away meanwhile,
-quiet hours), it waits like a notification mail's retry (decided
-2026-12-04 by the user, verification round 15: one held for Monday
-morning went to somebody away until Wednesday, its retries at night):
-built again for the start of their working time or their return, the
-old row given up quietly ("Not sent: the recipient's mails wait, it goes
-with the mail after."). Rows made before the actor was kept go as they
-are. A held one, or one waiting for its retry, is replaced by a later
-one for the same person and project (decided 2026-12-05 by the user,
-verification round 18: removed and added again overnight gave two
-identical mails; waiting retries since 2026-12-07, the risks of
-verification round 19: the same during the working time): given up quietly
-("Not sent: a later mail about the project replaces it."), built again
-naming the rest when it names other projects too; the later one carries
-on how long it was tried (`outbox.sending.replace_added()`). Not a
-member any more when it's released, it's dropped as above.
+sent: the recipient isn't in the project any more."). Otherwise it goes
+as built (decision 8 of the review, 2026-12-17): naming every project it
+was made with, at the working time it waited for, also when the person
+went away meanwhile; removed and added again overnight, two mails.
+Narrowing it to the projects they're still in (2026-12-03), holding it
+again (2026-12-04) and replacing it by a later one (2026-12-05) were
+reversed 2026-12-17 by the user, review of the notification code.
 
 Notification records are kept
 (decided 2026-11-21: small rows, pruned only if the table actually grows

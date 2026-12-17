@@ -123,23 +123,6 @@ class OutboxTest(TestCase):
         row.refresh_from_db()
         self.assertEqual(row.last_error, "")
 
-    def test_backoff_goes_on_for_a_mail_built_again(self):
-        """A row continuing mails tried before (``tried_for``) waits as if
-        one row had been tried that long: every digest's retry is built
-        again, which tried it every minute while the mailer was down"""
-
-        def wait(attempts, minutes):
-            row = OutgoingMail(
-                attempts=attempts, tried_for=dt.timedelta(minutes=minutes)
-            )
-            return round(outbox._wait(row).total_seconds() / 60)
-
-        self.assertEqual(
-            [wait(1, minutes) for minutes in (0, 1, 2, 3, 8, 18, 47, 48, 600)],
-            [1, 2, 2, 5, 10, 30, 30, 60, 60],
-        )
-        self.assertEqual(wait(2, 3), 10)
-
     def test_given_up_after_a_day_and_the_admins_told(self):
         with failing(), self.assertLogs("biwak.outbox.sending", "WARNING"):
             row = self.queue(subject="Lost")
@@ -714,6 +697,47 @@ class AboutAnItemTest(MailsBase):
         self.assertEqual(
             outbox.retry(now=later + dt.timedelta(minutes=2)), {"dropped": 1}
         )
+
+    def test_a_mail_of_several_items_given_up_when_one_is_trashed(self):
+        """Its notifications' items: not built again without it, given up
+        quietly, the lantern keeps the rest (decided 2026-12-17 by the
+        user, review of the notification code)"""
+        other = ops.create_todo(
+            todolist=self.shared, title="Pack the stove", creator=self.ada
+        )
+        subscribe(self.bob, other)
+        self.bob.mail_delivery = MailDelivery.DIGEST
+        self.bob.save()
+        self.act(lambda: ops.add_comment(self.todo, author=self.ada, content="One"))
+        self.act(lambda: ops.add_comment(other, author=self.ada, content="Two"))
+        # The digest, the next morning
+        later = timezone.localtime() + dt.timedelta(days=1)
+        later = later.replace(hour=7, minute=5)
+        with failing(), self.assertLogs("biwak.outbox.sending", "WARNING"):
+            self.assertEqual(self.send(later), 1)
+        self.act(lambda: ops.trash(other, actor=self.ada))
+        self.assertEqual(
+            outbox.retry(now=later + dt.timedelta(minutes=2)), {"dropped": 1}
+        )
+        self.assertEqual(
+            OutgoingMail.objects.get().last_error,
+            "Not sent: the recipient can't see some of it any more. OSError: down",
+        )
+
+    def test_sent_as_built(self):
+        """A comment edited since: the retry goes with the text it was
+        built with (decided 2026-12-17 by the user, review of the
+        notification code)"""
+        self.act(lambda: ops.add_comment(self.todo, author=self.ada, content="One"))
+        later = timezone.now() + dt.timedelta(minutes=11)
+        with failing(), self.assertLogs("biwak.outbox.sending", "WARNING"):
+            self.send(later)
+        comment = self.todo.comments.get()
+        self.act(lambda: ops.edit_comment(comment, actor=self.ada, content="Uno"))
+        mail.outbox.clear()
+        self.assertEqual(outbox.retry(now=later + dt.timedelta(minutes=2)), {"sent": 1})
+        (message,) = mail.outbox
+        self.assertIn("One", message.body)
 
     def test_mails_not_about_an_item_go(self):
         with (

@@ -160,7 +160,8 @@ obsolete:
   made a client after the run got it, with "Keep open" links): made a
   client meanwhile, they get none (`stale._deliverable()`,
   `still_warned()`; a retry dropped, "Not sent: the recipient isn't
-  staff any more."), and the mail's "Keep open" link is a 404 for a
+  staff any more.", the one check of the stale mail's retries left),
+  and the mail's "Keep open" link is a 404 for a
   client, like one for a to-do they don't see.
 - **Without such a subscriber** (decided 2026-12-03 by the user,
   verification round 14: a to-do followed only by clients warned
@@ -184,7 +185,8 @@ obsolete:
   verification round 19): `StaleWarning.watching` records who was
   warned as a watcher, `stale.stopped_watching()` leaves them out of
   `still_warned()` and, decided by the building agent the same day, of
-  `warned()`: they aren't told when it's marked obsolete either. **The
+  `warned()`: they aren't told when it's marked obsolete either (a
+  retry goes as built: reversed 2026-12-17 by the user, review of the notification code). **The
   list they were warned for counts** (`StaleWarning.todolist`), not the
   one the to-do is in by then (decided 2026-12-08 by the building agent
   as the brief suggested, a risk of verification round 20): a move is
@@ -203,14 +205,14 @@ obsolete:
   each marks sent only the warnings it claimed (locked, skipping those
   another run holds), so one failing leaves its warnings for the next
   (verification, 2026-11-29: the waiting run marked them sent too). A
-  retry of the mail (the outbox) is built again without the to-dos the
-  person can't see or that aren't stale any more, and waits for the
-  working time or the return (decided 2026-12-04 by the user,
-  verification round 16; `mail-sending.md`). To-dos the person
-  unsubscribed from since the warning are left out of the mail, when
-  it's first sent and at its retries (`still_warned()`; decided
-  2026-12-05 by the user, verification round 18: they were still
-  named).
+  retry of the mail (the outbox) goes as it was built, given up only
+  for the outbox's reasons and for somebody made a client since
+  (`mail-sending.md`; building it again without the to-dos the person
+  can't see or that aren't stale any more, and holding it for the
+  working time, decided 2026-12-04, were reversed 2026-12-17 by the user, review of the notification code). To-dos the person
+  unsubscribed from since the warning are left out of the mail when
+  it's sent (`still_warned()`; decided 2026-12-05 by the user,
+  verification round 18: they were still named).
 - **One mail per person and day**, plain text and HTML, in
   `language_for(recipient)`: subject "[Biwak] 12 to-dos will be marked
   as obsolete" (`ngettext`; decided 2026-11-26), heading the same with

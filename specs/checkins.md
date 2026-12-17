@@ -369,23 +369,15 @@ Traps the tests cover (`schedule.py`):
   occurrence asks them again. Their summaries wait while their mails
   wait (`HeldSummary`), checked again when they go (`quiet-hours.md`),
   one mail per question with the occurrences one after the other
-  (decided 2026-11-28 by the user, verification round 2). A summary
-  whose mail failed and is retried while their mails wait, or after an
-  answer was edited or trashed, waits the same way and is built then;
-  so does one whose question was trashed since (2026-12-07,
-  verification round 19: dropped for good, `_undeliverable()` judging
-  the question in the trash unseen): it waits until the question is
-  restored, judged then as if restored (`who_can_see(even_trashed=True)`,
-  `summary_recipients(even_trashed=True)`), so who lost access
-  meanwhile (removed, a client on a question made internal) gets none;
-  a question's retry waits for the working time or the return (decided
-  2026-12-04 by the user, verification round 16, `mail-sending.md`),
-  and is dropped once the person isn't due for it any more (`due()`:
-  no longer asked, paused, archived, answered; decided 2026-12-04 by
-  the user, the risks of verification round 16). A summary's retry is
-  dropped once they don't get the question's summaries any more
-  (unsubscribed, another mode), as the summaries held are (decided
-  2026-12-04 by the user, verification round 17).
+  (decided 2026-11-28 by the user, verification round 2). A question's
+  or summary's mail that failed is retried as built, given up only for
+  the outbox's reasons (deactivated, undeliverable, "No mails", the
+  question not visible to them any more: trashed too; `mail-sending.md`).
+  Holding retries for the working time, building a summary again after
+  an answer was edited, waiting for a trashed question's restore and
+  dropping a question no longer due or a summary no longer wanted
+  (decided 2026-12-04 and 2026-12-07, verification rounds 16, 17 and
+  19) were reversed 2026-12-17 by the user, review of the notification code.
 
 ## Summaries and replies
 
@@ -435,14 +427,9 @@ Traps the tests cover (`schedule.py`):
   waits for them (their `HeldSummary` rows deleted); only who got the
   summaries before (`summary_recipients()`: subscribed, seeing it), not
   from "none"; not their own answers, mentions told already aren't told
-  twice (`_tell()`). Also those of a failed summary waiting for its
-  retry, which the switch gives up (`outbox.sending.dropped_summaries()`,
-  decided 2026-12-08 by the user, verification round 20: they were
-  lost; given up at the switch, under the row's lock, found 2026-12-09,
-  verification round 22: left for the retry to drop, switching back to
-  the summary after the answers' mails went sent the summary too, and
-  a switch between the summary's commit and its first attempt, which
-  doesn't ask again, sent both), and answers in the trash (`notify(even_trashed=True)`, a risk
+  twice (`_tell()`). A failed summary waiting for its retry goes as
+  built (giving it up at the switch and mailing its answers, decided
+  2026-12-08, was reversed 2026-12-17 by the user, review of the notification code). And answers in the trash (`notify(even_trashed=True)`, a risk
   of verification round 20, fixed 2026-12-08: the `HeldSummary` that
   waited for them was deleted, restored they reached nobody): their
   notification waits as one about an answer trashed after it was
