@@ -6339,3 +6339,10 @@ event.
     `_move_kind()` accepts; the focus after an activated page without
     links, the address on resize: accepted? Recommended: fix the two
     feed ones, accept the two scrolling ones.
+
+**Decided** (2026-12-17, the user): all as recommended (questions 1–12).
+Held for the review of the mail sending and notification code that
+follows (the user, the same day: "a simple model with some rough edges
+instead of a complex model with unknown edge cases"): to fix 7 and 8 and
+decisions 6 and 7 are built only if that review keeps the rules they
+refine.
