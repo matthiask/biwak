@@ -455,6 +455,9 @@ all confirmed by the user (decided 2026-12-17 by the user, issue #15).
    groups and the People page's inactive and left lists;
    `shows_email()` answers no for a missing address, and the People
    page's lists print an address only when there is one.
+2. **The unused-token mail's subject for several** (found 2026-12-17 in
+   verification round 35) counts tokens: "[Biwak] 2 tokens of
+   integrations weren't used for 30 days", not "2 integrations' tokens".
 
 ## Done when
 

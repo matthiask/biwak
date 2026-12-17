@@ -657,7 +657,10 @@ class UnusedTest(TestCase):
         self.assertEqual(self.on(30), 2)
         self.assertEqual(self.mails().count(), 2)
         row = self.mails().get(recipients=["ida@example.org"])
-        self.assertIn("2 integrations' tokens", row.message["subject"])
+        self.assertEqual(
+            row.message["subject"],
+            "[Biwak] 2 tokens of integrations weren't used for 30 days",
+        )
         self.assertIn("never used since it was made", row.message["body"])
 
     def test_in_fairy_tasks(self):
