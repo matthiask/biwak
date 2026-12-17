@@ -410,7 +410,9 @@ class DeactivateManyIn(Schema):
 
 def people_for(request, ids):
     """The people with these IDs for changing their access: 404 if one
-    doesn't exist, 403 for clients; the operation checks who may"""
+    doesn't exist, 403 for clients and for integrations (managed on their
+    page, decided 2026-12-17 by the user, verification round 34); the
+    operation checks who may"""
     if not project_ops.can_manage_members(request.user):
         raise HttpError(403, _("Only staff activate and deactivate people."))
     if not ids:
@@ -419,6 +421,8 @@ def people_for(request, ids):
     users = list(User.objects.filter(pk__in=ids).select_related("organization"))
     if len(users) != len(ids):
         raise HttpError(404, _("Not found."))
+    if tools := [user for user in users if user.is_integration]:
+        raise HttpError(403, activation.managed_on_its_page(tools[0]))
     return users
 
 

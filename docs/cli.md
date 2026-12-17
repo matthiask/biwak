@@ -40,8 +40,10 @@ and the notifications. Admins make integrations under People,
 - **Nobody hands it work:** it isn't assigned, mentioned, asked by
   check-ins or in teams, and it gets no notifications. It doesn't count
   as somebody looking after a project.
-- **Deactivating it** revokes its tokens; activated again, it needs a
-  new one.
+- **Deactivating it** on its page or with `biwak integrations
+  deactivate` revokes its tokens; activated again, it needs a new one.
+  It's managed only there: `biwak people activate` and `deactivate`
+  refuse it.
 
 ## Installing the CLI
 

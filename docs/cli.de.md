@@ -45,8 +45,10 @@ Benachrichtigungen. Admins erstellen Integrationen unter Personen,
   erwähnt, von Check-ins nicht gefragt und ist in keinem Team, und sie
   bekommt keine Benachrichtigungen. Sie zählt nicht als jemand, der sich
   um ein Projekt kümmert.
-- **Deaktivieren** widerruft ihre Tokens; wieder aktiviert, braucht sie
-  einen neuen.
+- **Deaktivieren** auf ihrer Seite oder mit `biwak integrations
+  deactivate` widerruft ihre Tokens; wieder aktiviert, braucht sie
+  einen neuen. Verwaltet wird sie nur dort: `biwak people activate` und
+  `deactivate` lehnen sie ab.
 
 ## Die CLI installieren
 

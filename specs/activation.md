@@ -15,7 +15,10 @@ Integrations, the accounts of tools, are admins' alone: deactivating
 and activating them, on `/integrations/<id>/` or through the API's
 `integrations/` endpoints, revokes their tokens (`integrations.md`,
 decided 2026-12-17 by the user, issue #15). They have no sign-in to
-reset and aren't in `what_is_left()`.
+reset and aren't in `what_is_left()`. The People pages' and `people/`
+endpoints' activating and deactivating refuse them ("Newsletter
+outreach is an integration: manage it on its page.", decided
+2026-12-17 by the user, verification round 34).
 
 **Admins manage staff, staff manages externals, and staff manages
 clients** (decided 2026-12-02 by the user, verification round 12;

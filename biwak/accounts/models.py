@@ -52,9 +52,14 @@ class UserManager(BaseUserManager):
 
     def invited(self):
         """Invitations (specs/activation.md, "Inviting"): active people who were
-        invited and have never signed in, the oldest invitation first"""
+        invited and have never signed in, the oldest invitation first. Never
+        integrations: one invited before that was refused (found 2026-12-17
+        in verification round 34) has no address to list."""
         return self.filter(
-            is_active=True, invited_at__isnull=False, last_login__isnull=True
+            is_active=True,
+            invited_at__isnull=False,
+            last_login__isnull=True,
+            is_integration=False,
         ).order_by("invited_at", "pk")
 
 
@@ -658,7 +663,12 @@ class User(AbstractBaseUser):
     @property
     def is_invited(self):
         """Invited and never signed in (``UserManager.invited()``)"""
-        return self.is_active and self.invited_at is not None and not self.last_login
+        return (
+            self.is_active
+            and self.invited_at is not None
+            and not self.last_login
+            and not self.is_integration
+        )
 
     @property
     def is_staff(self):

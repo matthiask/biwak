@@ -392,6 +392,23 @@ all confirmed by the user (decided 2026-12-17 by the user, issue #15).
 8. **Teams** it sees as externals do (`teams.can_see()`: staff and
    externals see teams, clients don't), never changing them.
 
+## Verification round 34 (2026-12-17)
+
+1. **Managed only on its page** (decided 2026-12-17 by the user,
+   verification round 34): the person paths refuse an integration with
+   "Newsletter outreach is an integration: manage it on its page." (403):
+   activating (with the invitation mail or without) and deactivating on
+   the People pages, `people/<id>/activate/`, `…/deactivate/`,
+   `people/activate/` and `people/deactivate/` (`biwak people activate`
+   and `deactivate`); `activation.activate()` refuses the mail for one.
+   It's activated and deactivated on `/integrations/<id>/` and through
+   `integrations/<id>/activate/` and `…/deactivate/` only. Found
+   2026-12-17 in verification round 34: activating one with the mail
+   queued an invitation without recipients and marked it invited, and
+   `GET invitations/` was a 500 then; `User.objects.invited()` and
+   `is_invited` leave integrations out, so one invited before isn't
+   listed.
+
 ## Done when
 
 1. **Models:** `User.is_integration`, `User.email` nullable with the

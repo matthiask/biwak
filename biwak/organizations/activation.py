@@ -40,6 +40,14 @@ def _read_again(users, rows):
     return rows
 
 
+def managed_on_its_page(user):
+    """The refusal of the person paths (activating, deactivating, the
+    name, away; pages, API, CLI) for an integration: it's managed only on
+    ``/integrations/<id>/`` (decided 2026-12-17 by the user, verification
+    round 34)"""
+    return _("%(name)s is an integration: manage it on its page.") % {"name": user}
+
+
 def can_change(actor, user):
     """Whether the actor may activate, deactivate, rename or reset this
     person: own staff clients and externals, admins everybody, own staff
@@ -95,6 +103,10 @@ def activate(users, *, actor, mail=False):
     # they're subscribed to is decided on who sees what then
     users = _read_again(users, locks.lock_access([u.pk for u in users]))
     _check(actor, users)
+    if mail and (tools := [user for user in users if user.is_integration]):
+        # No address to mail, never invited (found 2026-12-17 in
+        # verification round 34: invited without recipients)
+        raise PermissionError(managed_on_its_page(tools[0]))
     if mail:
         # The mail would name nothing (decided 2026-11-28); bounced
         # addresses get none anyway. Inactive people can't be added to a

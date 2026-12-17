@@ -363,10 +363,15 @@ class ActivateForm(Form):
 
 def person_to_change(request, pk):
     """The person whose access the actor may change: 404 for clients (as
-    the people pages), 403 for staff who may not change this one"""
+    the people pages), 403 for staff who may not change this one and for
+    integrations (managed on their page)"""
     if not project_ops.can_manage_members(request.user):
         raise Http404
     who = get_object_or_404(known_people(request.user), pk=pk)
+    if who.is_integration:
+        # Managed on its own page (decided 2026-12-17 by the user,
+        # verification round 34)
+        raise PermissionDenied(activation.managed_on_its_page(who))
     if not activation.can_change(request.user, who):
         raise PermissionDenied
     return who
