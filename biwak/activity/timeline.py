@@ -143,9 +143,8 @@ NET_TOGGLES = {
         lambda event: bool(event.data.get("visible")),
     ),
     # Trashed and restored, an Undo, as ``TOGGLES`` combine them (decided
-    # 2026-12-16 by the user, verification round 33). Trashing tells
-    # nobody (the item is in the trash), so the lantern and mails read
-    # the trashing as the missing half (``mails._untold_halves()``).
+    # 2026-12-16 by the user, verification round 33). The feed's only:
+    # the lantern and mails don't net (decided 2026-12-17 by the user).
     "trash": (
         {Action.TRASHED, Action.RESTORED},
         lambda event: event.action == Action.TRASHED,

@@ -47,7 +47,7 @@ verification round 2).
   `frontend/lantern.js` fetches the count on every page and when told):
   bookmarked items first, then the unread entries (at most 100, the page
   has all; read on past what `wanted()` leaves out until there are 100,
-  as the page, so a cancelled pair or an emptied adding at the top
+  as the page, so an emptied adding at the top
   doesn't empty the unread part or drop "More unread", decided
   2026-12-09 by the user, verification round 22), then the latest 30 read ones, newest first, grouped by item
   ("Mark all as read" whenever the badge counts something, also only
@@ -155,24 +155,12 @@ verification round 2).
   of items still unread), not with batches read alone in between (found
   2026-12-11, verification round 25: three batches A, B, C, B read
   alone, following A read C too).
-- **Completing and reopening back and forth** (decided 2026-11-21): of
-  the unread notifications, those of a person's consecutive completing
-  and reopening of an item don't show when they cancel out; otherwise
-  only the last shows (`mails._deliverable()`, `notifications.md`).
-  Read ones show as they were. The item's other unread completing and
-  reopening count too (`mails.done_neighbours()`, decided 2026-11-22), so
-  the page's edges and the menu's limit don't split a pair. The same
-  for switching the visibility and back (`timeline.NET_TOGGLES`,
-  `mails.NETTED`; found 2026-12-14, verification round 32: the
-  neighbours were only completing and reopening); a client's "made it
-  visible to clients" after the same person's switch to internal within
-  the hour, which they weren't told of, doesn't show either
-  (`notifications.md`, decided 2026-12-14 by the user, verification
-  round 32), nor "restored it from the trash" after the same person's
-  trashing within the hour, which tells nobody (decided 2026-12-16 by
-  the user, verification round 33). They cancel
-  out also when one was mailed already: someone may have got both mails
-  while the lantern shows neither, by design (`notifications.md`).
+- **Nothing nets out** (decided 2026-12-17 by the user, review of the
+  notification code): a to-do completed and reopened, a visibility
+  switched and back, a move and back show as each change; restoring from
+  the trash tells nobody (`notifications.md`). The netting of rounds 2,
+  24, 31, 32 and 33 (decided 2026-11-21 to 2026-12-16, with its
+  neighbours across a page's edge) was reversed 2026-12-17 by the user, review of the notification code; the feed still nets.
 - **The page** `/lantern/`: the same, paginated like the feed, filters
   "unread" and "mentions only". Grouped as the menu, also without
   "Unread" and on "Older" pages (`lantern.entries()`, decided 2026-12-11
@@ -199,8 +187,7 @@ verification round 2).
   bookmarks, `lantern.bookmark()`, `unbookmark()`); bookmarked items with
   notifications are in "Bookmarked" at the top of the menu and the page,
   with their latest notification read or not, and not in the other
-  sections. The latest is the latest left after completing and
-  reopening cancelled out among the unread ones; a creation's or an
+  sections. A creation's or an
   assignment's says the one line of both ("Ada added it and assigned
   you.", `prepare_joined()`, decided 2026-12-13 by the user,
   verification round 27). A bookmark made on the item's page counts
@@ -214,14 +201,12 @@ verification round 2).
   the person sees now, for clients only events of the time clients saw
   the item (the level doesn't hide anything: subscribing is the switch,
   `notifications.md`). Others stay in the database, unseen. The API's
-  pages may hold fewer entries than asked for (visibility and the net
-  change of completing and reopening are checked after loading); the
+  pages may hold fewer entries than asked for (visibility is checked
+  after loading); the
   page reads on (above). Reading and marking unread touch only items
   the person sees now; of those, "Mark all as read" reads all (up to
-  the newest when shown, above), also
-  completing and reopening that cancelled out (shown as read then, as
-  they were; decided 2026-12-10 by the user, verification round 24:
-  all is all, not only what's listed).
+  the newest when shown, above; decided 2026-12-10 by the user,
+  verification round 24: all is all, not only what's listed).
 
 ### Reading
 
@@ -280,12 +265,9 @@ verification round 2).
   an item, never a batch (decided 2026-12-11 by the user, verification
   round 25); the lantern's entries read their entry.
 - **Mark as unread** per item brings back the notifications read
-  together with its latest one, so the entry is unread as a whole. The
-  latest the lantern shows unread then: not a completing and reopening
-  (or a move and back) read together that would cancel out once unread,
-  an older one instead, or nothing to mark unread (decided 2026-12-10
-  by the user, verification round 24: it changed nothing visible while
-  the API said `unread: true`).
+  together with its latest one the lantern shows, so the entry is
+  unread as a whole (skipping a pair that would cancel out once unread,
+  decided 2026-12-10, was reversed 2026-12-17 by the user, review of the notification code).
   **Marked unread means no mail** (decided 2026-11-21): such a
   notification is never mailed afterwards
   (`Notification.marked_unread_at`); an edit merged into it stays

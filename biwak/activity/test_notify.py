@@ -8,7 +8,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from biwak.accounts.models import NotificationLevel
-from biwak.activity import lantern, mails, mentions
+from biwak.activity import mails, mentions
 from biwak.activity.mails import _deliverable, send_mails
 from biwak.activity.models import (
     Action,
@@ -155,10 +155,12 @@ class NotifyTest(TestCase):
         ]:
             with self.subTest(action=action):
                 self.assertEqual(self.told(action), set())
-        # Trashed: nobody can see it any more, nobody is told
+        # Trashed: nobody can see it any more, nobody is told; restoring
+        # tells nobody either (decided 2026-12-17 by the user, review of
+        # the notification code)
         self.assertEqual(self.told(lambda: ops.trash(self.todo, actor=self.ada)), set())
         self.assertEqual(
-            self.told(lambda: ops.restore(self.todo, actor=self.ada)), {self.bob}
+            self.told(lambda: ops.restore(self.todo, actor=self.ada)), set()
         )
 
     def test_archiving_a_list_notifies_nobody(self):
@@ -810,11 +812,10 @@ class WatchingListsTest(TestCase):
         unsubscribe(eve, self.todo)
         self.assertEqual(self.told(into_other), set())
 
-    def test_moving_into_a_list_and_back_tells_nobody(self):
-        """Each list's watchers hear one half of it: the move in and the
-        move back cancel out across them, in the lantern and in mails
-        (decided 2026-11-28 by the user, verification round 2); the
-        subscriptions the move gave stay"""
+    def test_moving_into_a_list_and_back_tells_both(self):
+        """Each list's watchers hear their half: nothing nets out in the
+        lantern and mails (decided 2026-12-17 by the user, review of the
+        notification code; the feed nets)"""
         eve = person("Eve")
         project_ops.add_member(self.project, eve, actor=self.ada)
         self.watch(self.bob)
@@ -825,99 +826,11 @@ class WatchingListsTest(TestCase):
             ops.move_todo(self.todo, todolist=self.board, actor=self.ada)
 
         self.assertEqual(self.told(there_and_back), {self.bob, eve})
-        self.assertTrue(Subscription.objects.filter(user=eve, item=self.todo).exists())
-        for user in [self.bob, eve]:
-            unread = list(
-                Notification.objects.filter(user=user).select_related("event__item")
-            )
-            self.assertEqual(_deliverable(unread, user), [], user)
-        self.assertEqual(
-            mails.send_mails(now=timezone.now() + dt.timedelta(minutes=11)), 0
-        )
-        self.assertFalse(Notification.objects.filter(user__in=[self.bob, eve]))
-
-    def test_moved_back_by_someone_else_tells_nobody(self):
-        """Whoever made the moves (decided 2026-11-28 by the user,
-        verification round 3: Ada's move in and Dan's move back told both
-        lists' watchers)"""
-        eve = person("Eve")
-        project_ops.add_member(self.project, eve, actor=self.ada)
-        self.watch(self.bob)
-        set_level_override(eve, NotificationLevel.EVERYTHING, item=self.other)
-
-        def there_and_back():
-            ops.move_todo(self.todo, todolist=self.other, actor=self.ada)
-            ops.move_todo(self.todo, todolist=self.board, actor=self.dan)
-
-        self.assertEqual(self.told(there_and_back) & {self.bob, eve}, {self.bob, eve})
-        for user in [self.bob, eve]:
-            unread = list(
-                Notification.objects.filter(user=user).select_related("event__item")
-            )
-            self.assertEqual(_deliverable(unread, user), [], user)
-            self.assertEqual(lantern.unread_count(user), 0, user)
-
-    def test_moved_back_by_someone_else_later_tells(self):
-        """Not within the window: news to the watchers of both lists"""
-        eve = person("Eve")
-        project_ops.add_member(self.project, eve, actor=self.ada)
-        self.watch(self.bob)
-        set_level_override(eve, NotificationLevel.EVERYTHING, item=self.other)
-        self.told(lambda: ops.move_todo(self.todo, todolist=self.other, actor=self.ada))
-        Event.objects.filter(action=Action.MOVED).update(
-            created_at=timezone.now() - dt.timedelta(hours=1)
-        )
-        self.told(lambda: ops.move_todo(self.todo, todolist=self.board, actor=self.dan))
         for user in [self.bob, eve]:
             unread = list(
                 Notification.objects.filter(user=user).select_related("event__item")
             )
             self.assertEqual(len(_deliverable(unread, user)), 1, user)
-
-    def test_moving_back_later_tells(self):
-        """Not within the window: the move back is news to the watchers of
-        the list it came back to"""
-        eve = person("Eve")
-        project_ops.add_member(self.project, eve, actor=self.ada)
-        self.watch(self.bob)
-        set_level_override(eve, NotificationLevel.EVERYTHING, item=self.other)
-        self.told(lambda: ops.move_todo(self.todo, todolist=self.other, actor=self.ada))
-        Event.objects.filter(action=Action.MOVED).update(
-            created_at=timezone.now() - dt.timedelta(hours=1)
-        )
-        self.told(lambda: ops.move_todo(self.todo, todolist=self.board, actor=self.ada))
-        unread = list(
-            Notification.objects.filter(user=self.bob).select_related("event__item")
-        )
-        self.assertEqual(len(_deliverable(unread, self.bob)), 1)
-
-    def test_moving_back_is_not_mailed(self):
-        """Into "Doing" and back out: nothing to tell, whether the moves
-        merged into one event or not"""
-        subscribe(self.dan, self.todo)
-
-        def notifications():
-            return list(
-                Notification.objects.filter(user=self.dan).select_related("event__item")
-            )
-
-        for group in [self.doing, None]:
-            self.told(self.move(group))
-        self.assertEqual(len(notifications()), 1)
-        self.assertEqual(_deliverable(notifications(), self.dan), [])
-        # Separate events (more than 10 minutes apart, not merged)
-        Notification.objects.all().delete()
-        Event.objects.filter(action=Action.MOVED).delete()
-        for group in [self.doing, None]:
-            self.told(self.move(group))
-            Event.objects.filter(action=Action.MOVED).update(
-                created_at=timezone.now() - dt.timedelta(hours=1)
-            )
-        self.assertEqual(len(notifications()), 2)
-        self.assertEqual(_deliverable(notifications(), self.dan), [])
-        # Moved on: told
-        self.told(self.move(self.done))
-        self.assertEqual(len(_deliverable(notifications(), self.dan)), 1)
 
 
 class ToldByDefaultTest(TestCase):

@@ -91,12 +91,12 @@ und „Nur Erwähnungen“.
   auch nicht von dem, was du inzwischen nur als zugewiesene Person
   erfahren hast (ein Kommentar, eine Änderung). Was du schon gelesen
   hast, bleibt.
-- **Was rückgängig gemacht wird, erfährst du nicht:** ein To-do
-  erledigt und wieder geöffnet, irgendwohin verschoben und zurück, für
-  Kund:innen sichtbar und wieder intern gemacht, oder etwas, das dieselbe
-  Person innerhalb einer Stunde in den Papierkorb gelegt und
-  wiederhergestellt hat (ein Rückgängig): kein Eintrag in der Laterne,
-  keine Mail und keine Push-Benachrichtigung dazu.
+- **Jede Änderung wird gemeldet, auch wenn sie rückgängig gemacht
+  wird:** ein To-do erledigt und wieder geöffnet zeigt beides in der
+  Laterne, in der Mail und in der Push-Benachrichtigung; der Feed zeigt
+  nur, was bleibt. Etwas aus
+  dem Papierkorb wiederherstellen meldet niemandem etwas, wie es in den
+  Papierkorb zu legen.
 - Einträge mit Lesezeichen und Benachrichtigungen bleiben in einem
   Abschnitt „Lesezeichen“, und Zeilen auf dem Start mit ungelesenen
   Benachrichtigungen sind markiert.

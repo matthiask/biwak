@@ -11,8 +11,6 @@ or marking them read, not opening the item some other way; read before
 its mail goes, a notification isn't mailed (``mails.send_mails()``).
 """
 
-import copy
-
 from django.db import models, transaction
 from django.urls import reverse
 from django.utils import timezone
@@ -55,16 +53,13 @@ def notifications_for(user, *, unread=None, mentions=False):
 
 def wanted(notifications, user, *, mentions=False):
     """Those the person may still get (``mails._deliverable()``: the item
-    visible to them now, of the unread ones only the net change of
-    completing and reopening, counting those outside ``notifications``;
-    the rest is in ``notifications_for()``). ``mentions``: of to-dos added
-    from text only those mentioning them now (``mails.adding_mentions()``;
-    ``notifications_for(mentions=True)`` goes by the event's data)"""
-    from biwak.activity.mails import _deliverable, adding_mentions, done_neighbours
+    visible to them now; the rest is in ``notifications_for()``).
+    ``mentions``: of to-dos added from text only those mentioning them now
+    (``mails.adding_mentions()``; ``notifications_for(mentions=True)`` goes
+    by the event's data)"""
+    from biwak.activity.mails import _deliverable, adding_mentions
 
-    # The neighbours beyond a page's edge or the menu's limit count too
-    others = done_neighbours(notifications_for(user, unread=True), notifications)
-    found = _deliverable(notifications, user, others=others)
+    found = _deliverable(notifications, user)
     if mentions:
         found = [
             n
@@ -242,28 +237,19 @@ def unread_counts(user):
     """``(notifications, entries)``: how many unread notifications the
     person has, and about how many items (the menu groups by item, and a
     batch of files is one entry). Counted in the database (consistent,
-    2026-11-28): only what needs the order of events is loaded, the
-    notifications of items with completing, reopening, visibility switches
-    or moves among them (which may cancel out, ``wanted()``), those of batches
-    (``group_batches()``) and of to-dos added from text (whose count of
+    2026-11-28): only what needs more is loaded, the notifications of
+    batches (``group_batches()``) and of to-dos added from text (whose count of
     what the person sees now may be none, ``mails.added_count()``; found
     2026-12-08, verification round 21: the badge counted them, the menu
     hid them); the same numbers as the menu's."""
-    from biwak.activity.mails import NETTED, _deliverable
+    from biwak.activity.mails import _deliverable
 
     unread = notifications_for(user, unread=True).order_by()
     batched = models.Q(event__data__has_key="batch") & models.Q(
         event__action__in=[*TODO_BATCHES, Action.CREATED]
     )
-    ordered = models.Q(
-        event__item__in=unread.filter(event__action__in=[*NETTED, Action.MOVED]).values(
-            "event__item"
-        )
-    )
     added = models.Q(event__action=Action.ADDED_TODOS)
-    loaded_ones = ordered | batched | added
-    # ``wanted()`` without looking for neighbours: those of the items
-    # completed or reopened are all here
+    loaded_ones = batched | added
     loaded = group_batches(_deliverable(list(unread.filter(loaded_ones)), user))
     # A bookmarked item is an entry of its own, also one of a batch (found
     # 2026-11-28, verification round 2), as ``menu()`` shows it
@@ -757,29 +743,12 @@ def read(user, *, item=None, items=None, until=None, mentions=False):
 
 
 def _to_mark_unread(user, item):
-    """The newest read notification of the item the lantern would show
-    unread, or None: of those it shows (``wanted()``), the newest not
-    cancelling out once unread with those read together with it and the
-    unread ones (decided 2026-12-10 by the user, verification round 24: a
-    completing and reopening read together changed nothing visible)"""
+    """The newest read notification of the item the lantern shows
+    (``wanted()``), or None"""
     read = wanted(
         list(notifications_for(user, unread=False).filter(event__item=item)), user
     )
-    if not read:
-        return None
-    unread = list(notifications_for(user, unread=True).filter(event__item=item))
-    tried = set()
-    for newest in read:
-        if newest.read_at in tried:
-            continue
-        tried.add(newest.read_at)
-        together = [copy.copy(n) for n in read if n.read_at == newest.read_at]
-        for notification in together:
-            notification.read_at = None
-        shown = {n.pk for n in wanted([*unread, *together], user)}
-        if any(n.pk in shown for n in together):
-            return newest
-    return None
+    return read[0] if read else None
 
 
 @transaction.atomic

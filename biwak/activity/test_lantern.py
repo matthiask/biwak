@@ -1467,8 +1467,7 @@ class CountByItemsTest(LanternTestCase):
     def test_counted_in_the_database(self):
         """Many unread notifications aren't loaded to be counted, the same
         number of queries for any number (consistent, 2026-11-28); only
-        those whose order matters (completing and reopening, moves,
-        batches) are, and the numbers stay those of the menu"""
+        batches are, and the numbers stay those of the menu"""
         todos = [
             ops.create_todo(todolist=self.shared, title=f"To-do {n}", creator=self.ada)
             for n in range(10)
@@ -1488,7 +1487,7 @@ class CountByItemsTest(LanternTestCase):
         Notification.objects.bulk_create([
             Notification(user=self.bob, event=event) for event in events
         ])
-        # Completed and reopened: cancels out; one "Assign…" of two
+        # Completed and reopened: both count; one "Assign…" of two
         self.act(lambda: ops.complete(self.secret, actor=self.ada))
         self.act(lambda: ops.reopen(self.secret, actor=self.ada))
         self.act(lambda: ops.assign_todos(todos[:2], [self.bob], actor=self.ada))
@@ -1500,7 +1499,7 @@ class CountByItemsTest(LanternTestCase):
             )
         )
         expected = (len(everything), len({lantern.entry_key(n) for n in everything}))
-        self.assertEqual(expected, (63, 11))
+        self.assertEqual(expected, (65, 12))
 
         loaded = []
         from_db = Notification.from_db.__func__
@@ -1516,9 +1515,8 @@ class CountByItemsTest(LanternTestCase):
             self.assertNumQueries(6),
         ):
             self.assertEqual(lantern.unread_counts(self.bob), expected)
-        # The completing and reopening, the to-do completed (and its
-        # comments), the assignments
-        self.assertLess(len(loaded), 15)
+        # The assignments
+        self.assertLess(len(loaded), 5)
 
 
 class UnreadMarkupTest(LanternTestCase):
@@ -1550,241 +1548,23 @@ class UnreadMarkupTest(LanternTestCase):
 
 
 class BackAndForthTest(LanternTestCase):
-    """Unread notifications of completing and reopening which cancel out
-    don't show (decided 2026-11-21); an odd number shows the last"""
+    """Nothing nets out in the lantern: completing and reopening both show;
+    restoring from the trash tells nobody (decided 2026-12-17 by the user,
+    review of the notification code; the feed nets)"""
 
-    def test_cancelled_out(self):
+    def test_both_shown(self):
         self.act(lambda: ops.complete(self.todo, actor=self.ada))
         self.act(lambda: ops.reopen(self.todo, actor=self.ada))
-        self.assertEqual(lantern.unread_count(self.bob), 0)
-        self.assertEqual(self.items(self.bob, unread=True), [])
-        self.act(lambda: ops.complete(self.todo, actor=self.ada))
-        self.assertEqual(lantern.unread_count(self.bob), 1)
+        self.assertEqual(lantern.unread_counts(self.bob), (2, 1))
         [(_item, entries)] = lantern.menu(self.bob)[1]
-        self.assertEqual([n.event.action for n in entries], ["completed"])
+        self.assertEqual([n.event.action for n in entries], ["reopened", "completed"])
 
-    def test_a_page_boundary_doesnt_split_them(self):
-        # The page's edge falls between the completing and the reopening
-        self.act(lambda: ops.complete(self.todo, actor=self.ada))
-        self.act(lambda: ops.reopen(self.todo, actor=self.ada))
-        self.comment(self.secret)
-        groups, cursor = lantern.page(self.bob, size=2)
-        self.assertEqual([item.title for item, _e in groups], ["Budget"])
-        # No "Older" to an empty page (decided 2026-12-08, verification
-        # round 21)
-        self.assertIsNone(cursor)
-        # And the menu's limit
-        with mock.patch.object(lantern, "MENU_UNREAD", 1):
-            unread = lantern.menu(self.bob)[1]
-        self.assertEqual([item.title for item, _e in unread], ["Budget"])
-
-    def test_a_page_reads_on_past_them(self):
-        """A page has as many entries as asked for where there are, those
-        cancelling out don't take their places"""
-        self.comment(self.secret, "Before")
-        self.act(lambda: ops.complete(self.todo, actor=self.ada))
-        self.act(lambda: ops.reopen(self.todo, actor=self.ada))
-        self.comment(self.secret, "After")
-        groups, cursor = lantern.page(self.bob, size=2)
-        self.assertEqual([len(e) for _i, e in groups], [2])
-        self.assertIsNone(cursor)
-        self.comment(self.secret, "Latest")
-        groups, cursor = lantern.page(self.bob, size=2)
-        self.assertEqual([len(e) for _i, e in groups], [2])
-        groups, cursor = lantern.page(self.bob, size=2, before=cursor)
-        self.assertEqual([len(e) for _i, e in groups], [1])
-        self.assertIsNone(cursor)
-
-    def test_menu_with_a_cancelled_pair_at_the_top(self):
-        """The menu reads on past those cancelling out until it fills its
-        limit, as a page (decided 2026-12-09, verification round 22)"""
-        self.comment(self.secret, "Older")
-        self.act(lambda: ops.complete(self.todo, actor=self.ada))
-        self.act(lambda: ops.reopen(self.todo, actor=self.ada))
-        self.assertEqual(lantern.unread_count(self.bob), 1)
-        with mock.patch.object(lantern, "MENU_UNREAD", 1):
-            _marks, unread, _read, more = lantern.menu(self.bob)
-        self.assertEqual([item.title for item, _e in unread], ["Budget"])
-        self.assertFalse(more)
-        self.comment(self.secret, "Newer")
-        self.act(lambda: ops.complete(self.todo, actor=self.ada))
-        self.act(lambda: ops.reopen(self.todo, actor=self.ada))
-        with mock.patch.object(lantern, "MENU_UNREAD", 1):
-            _marks, unread, _read, more = lantern.menu(self.bob)
-        self.assertEqual([len(e) for _i, e in unread], [1])
-        self.assertTrue(more)
-
-    def test_a_read_completion_stays_and_the_reopening_shows(self):
-        self.act(lambda: ops.complete(self.todo, actor=self.ada))
-        lantern.read(self.bob)
-        self.act(lambda: ops.reopen(self.todo, actor=self.ada))
-        self.assertEqual(lantern.unread_count(self.bob), 1)
-
-    def test_a_bookmarked_item_with_a_cancelled_pair_shows_its_comment(self):
-        # The latest two cancel out; the older unread comment still shows
-        # the bookmarked item, which the badge counts
-        self.comment(self.todo, "Which tent?")
-        self.act(lambda: ops.complete(self.todo, actor=self.ada))
-        self.act(lambda: ops.reopen(self.todo, actor=self.ada))
-        lantern.bookmark(self.bob, self.todo)
-        self.assertEqual(lantern.unread_count(self.bob), 1)
-        marks = lantern.menu(self.bob)[0]
-        self.assertEqual([item.title for item, _e in marks], ["Order the tent"])
-        [(_item, [notification])] = marks
-        self.assertEqual(notification.event.action, "commented")
-
-    def test_a_bookmarked_item_with_a_cancelled_pair_shows_the_read_one(self):
-        self.comment(self.todo, "Which tent?")
-        lantern.read(self.bob)
-        self.act(lambda: ops.complete(self.todo, actor=self.ada))
-        self.act(lambda: ops.reopen(self.todo, actor=self.ada))
-        lantern.bookmark(self.bob, self.todo)
-        self.assertEqual(lantern.unread_count(self.bob), 0)
-        [(_item, [notification])] = lantern.menu(self.bob)[0]
-        self.assertEqual(notification.event.action, "commented")
-
-    def test_marking_unread_skips_a_pair_cancelling_out(self):
-        """ "Mark as unread" takes the newest read notification the lantern
-        shows, not a pair cancelling out once unread (decided 2026-12-10 by
-        the user, verification round 24: it changed nothing, the API said
-        ``unread: true``)"""
-        self.comment(self.todo, "Which tent?")
-        lantern.read(self.bob)
-        self.act(lambda: ops.complete(self.todo, actor=self.ada))
-        self.act(lambda: ops.reopen(self.todo, actor=self.ada))
-        # "Mark all as read" reads the pair too (decided the same day)
-        lantern.read(self.bob)
-        self.assertTrue(lantern.unread(self.bob, item=self.todo))
-        self.assertEqual(lantern.unread_count(self.bob), 1)
-        # The pair stays read, in the entry
-        [(_item, entries)] = lantern.menu(self.bob)[1]
-        self.assertEqual(
-            [(n.event.action, n.read_at is None) for n in entries],
-            [("reopened", False), ("completed", False), ("commented", True)],
-        )
-        self.assertEqual(
-            Notification.objects.filter(user=self.bob, read_at__isnull=True).count(),
-            1,
-        )
-
-    def test_a_visibility_switched_back_split_by_a_page(self):
-        """Switching the visibility and back cancels out across a page's
-        edge, the menu's limit and in the badge, as completing and
-        reopening (found 2026-12-14, verification round 32)"""
-        subscribe(self.bob, self.internal)
-        self.act(
-            lambda: ops.set_visibility(self.internal, visible=True, actor=self.ada)
-        )
-        self.act(
-            lambda: ops.set_visibility(self.internal, visible=False, actor=self.ada)
-        )
-        self.comment(self.secret)
-        self.assertEqual(lantern.unread_count(self.bob), 1)
-        groups, cursor = lantern.page(self.bob, size=2)
-        self.assertEqual([item.title for item, _e in groups], ["Budget"])
-        self.assertIsNone(cursor)
-        with mock.patch.object(lantern, "MENU_UNREAD", 1):
-            unread = lantern.menu(self.bob)[1]
-        self.assertEqual([item.title for item, _e in unread], ["Budget"])
-
-    def switch_back(self, by=None, *, minutes=30):
-        """A message visible to clients made internal by Ada, ``minutes``
-        before it's made visible again ``by`` her or someone else"""
-        message = self.act(
-            lambda: ops.create_message(
-                project=self.project, title="Packing", creator=self.ada, visible=True
-            )
-        )
-        for user in [self.bob, self.cleo]:
-            subscribe(user, message)
-            # Its posting read
-            lantern.read(user)
-        start = timezone.now()
-        with time_machine.travel(start, tick=False):
-            self.act(lambda: ops.set_visibility(message, visible=False, actor=self.ada))
-        with time_machine.travel(start + dt.timedelta(minutes=minutes), tick=False):
-            self.act(
-                lambda: ops.set_visibility(message, visible=True, actor=by or self.ada)
-            )
-        return start + dt.timedelta(minutes=minutes)
-
-    def client_mail(self, now):
-        mail.outbox.clear()
-        with self.captureOnCommitCallbacks(execute=True):
-            send_mails(now=now + dt.timedelta(minutes=11))
-        return [m for m in mail.outbox if m.to == [self.cleo.email]]
-
-    def test_a_client_isnt_told_of_a_switch_back(self):
-        """Made internal and visible again by the same person within the
-        hour: clients never got the switch to internal, the missing half is
-        read (decided 2026-12-14 by the user, verification round 32), as
-        staff aren't told of either"""
-        now = self.switch_back()
-        for user in [self.bob, self.cleo]:
+    def test_restoring_tells_nobody(self):
+        self.act(lambda: ops.trash(self.todo, actor=self.ada))
+        self.act(lambda: ops.restore(self.todo, actor=self.bob))
+        for user in [self.ada, self.bob, self.cleo]:
             with self.subTest(user=user):
                 self.assertEqual(self.items(user, unread=True), [])
-                self.assertEqual(lantern.unread_count(user), 0)
-        self.assertEqual(self.client_mail(now), [])
-
-    def test_a_client_is_told_after_the_hour(self):
-        now = self.switch_back(minutes=61)
-        self.assertEqual(self.items(self.cleo, unread=True), ["Packing"])
-        self.assertEqual(lantern.unread_count(self.cleo), 1)
-        (message,) = self.client_mail(now)
-        self.assertIn("Ada Example made it visible to clients.", message.body)
-
-    def test_a_client_is_told_when_someone_else_switched_it_back(self):
-        """Not the same person's run: both told, as staff"""
-        self.switch_back(self.bob)
-        self.assertEqual(self.items(self.cleo, unread=True), ["Packing"])
-        self.assertEqual(lantern.unread_count(self.cleo), 1)
-
-    def trash_and_restore(self, by=None, *, minutes=30):
-        """The to-do trashed by Ada, ``minutes`` before it's restored ``by``
-        her or someone else"""
-        start = timezone.now()
-        with time_machine.travel(start, tick=False):
-            self.act(lambda: ops.trash(self.todo, actor=self.ada))
-        with time_machine.travel(start + dt.timedelta(minutes=minutes), tick=False):
-            self.act(lambda: ops.restore(self.todo, actor=by or self.ada))
-        return start + dt.timedelta(minutes=minutes)
-
-    def mails(self, now):
-        mail.outbox.clear()
-        with self.captureOnCommitCallbacks(execute=True):
-            send_mails(now=now + dt.timedelta(minutes=11))
-        return [m for m in mail.outbox if "restored" in m.body]
-
-    def test_restored_after_trashing_it_isnt_told(self):
-        """Trashed and restored by the same person within the hour, an
-        Undo: trashing tells nobody, the missing half is read, as the feed
-        nets them out (decided 2026-12-16 by the user, verification round
-        33)"""
-        now = self.trash_and_restore()
-        for user in [self.bob, self.cleo]:
-            with self.subTest(user=user):
-                self.assertEqual(self.items(user, unread=True), [])
-                self.assertEqual(lantern.unread_count(user), 0)
-        self.assertEqual(self.mails(now), [])
-
-    def test_restored_after_the_hour_is_told(self):
-        now = self.trash_and_restore(minutes=61)
-        for user in [self.bob, self.cleo]:
-            with self.subTest(user=user):
-                self.assertEqual(self.items(user, unread=True), ["Order the tent"])
-        self.assertEqual(len(self.mails(now)), 2)
-
-    def test_restored_by_someone_else_is_told(self):
-        self.trash_and_restore(self.bob)
-        self.assertEqual(self.items(self.cleo, unread=True), ["Order the tent"])
-        self.assertEqual(lantern.unread_count(self.cleo), 1)
-
-    def test_marking_unread_with_only_a_pair_cancelling_out(self):
-        self.act(lambda: ops.complete(self.todo, actor=self.ada))
-        self.act(lambda: ops.reopen(self.todo, actor=self.ada))
-        lantern.read(self.bob)
-        self.assertFalse(lantern.unread(self.bob, item=self.todo))
-        self.assertEqual(lantern.unread_count(self.bob), 0)
 
 
 class CreatedAndAssignedTest(LanternTestCase):

@@ -54,6 +54,9 @@ SILENT = {
     # verification round 28: "Ada changed it."): the feed says it
     Action.PAUSED,
     Action.RESUMED,
+    # Restoring from the trash, like trashing (decided 2026-12-17 by the
+    # user, review of the notification code): the feed says it
+    Action.RESTORED,
 }
 
 # Told in the lantern only, never mailed or pushed: reactions (decided

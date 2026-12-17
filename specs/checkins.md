@@ -416,7 +416,8 @@ Traps the tests cover (`schedule.py`):
   summary left them out. Staff answering again,
   restoring their answer from the trash and changing it, isn't mailed
   as an answer (decided 2026-11-29 by the user, verification round 5):
-  it's the restoring and an edit of the old answer, told as those are.
+  it's the restoring (telling nobody since 2026-12-17) and an edit of
+  the old answer, told as edits are.
   **Switched from the summary to "each"**, the answers the summary would
   have carried go as their mails (decided 2026-12-07 by the user,
   verification round 19: no notification was made for them, and at
