@@ -429,6 +429,12 @@ all confirmed by the user (decided 2026-12-17 by the user, issue #15).
    round 34): `PUT items/<id>/subscription/` with its token is a 400
    "Integrations aren't subscribed."; found the same day answering
    `"subscribed": true` and subscribing nothing.
+6. **Named in a merge's plan** (decided 2026-12-17 by the user,
+   verification round 34): "Newsletter outreach (integration) will see
+   Shop's items.", the source's and the target's, like externals
+   (`merging.merge_notes()`); no admin needed, the merge takes it along
+   ("Decided too" 3). Found the same day: the source's wasn't named, the
+   target's was "(external)".
 
 ## Done when
 

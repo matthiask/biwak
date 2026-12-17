@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-17 08:50+0100\n"
+"POT-Creation-Date: 2026-12-17 08:51+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -6236,8 +6236,20 @@ msgstr[1] "%(names)s sehen, was in %(project)s für Kund:innen sichtbar ist."
 
 #: biwak/projects/merging.py
 #, python-format
+msgid "%(name)s (integration)"
+msgstr "%(name)s (Integration)"
+
+#: biwak/projects/merging.py
+#, python-format
 msgid "%(name)s (external)"
 msgstr "%(name)s (extern)"
+
+#: biwak/projects/merging.py
+#, python-format
+msgid "%(count)d other integration"
+msgid_plural "%(count)d other integrations"
+msgstr[0] "%(count)d weitere Integration"
+msgstr[1] "%(count)d weitere Integrationen"
 
 #: biwak/projects/merging.py
 #, python-format
