@@ -6405,3 +6405,51 @@ moves (the help says so); decision 12, `_beyond()` adds the hour in
 real time and then keeps to the local day, `_run_reach()` skips the
 moves `timeline._move_kind()` drops (folder moves, which broke up the
 run read). Tests in `activity/test_feed_netting.py`.
+
+## Review of the notification and mail code (2026-12-17)
+
+After round 34 the user asked for a review of the mail sending and
+notification code: "a simple model with some rough edges instead of a
+complex model with unknown edge cases and problems. We do not have to
+write hundreds of lines of code just to avoid the odd mail or
+notification." The review (read-only, one agent) found the core model
+small (subscriptions, mentions and assignments tell; visibility always
+checked; mails 10 minutes after the newest change, 30 at the latest;
+digests; quiet hours; the outbox's retries) and eight layers of special
+cases added in rounds 3–34, about 2,500 lines of code and 4,000–5,000 of
+tests, most of the recent bugs among them.
+
+**Decided** (2026-12-17, the user): all as the review recommended:
+
+1. Taken off within the creation's minute: the rule goes
+   (`forget_taken_off()`, `keep_out()`/`replaced`, `_tell_instead()`,
+   `_forget_told_meanwhile()`, `due()`'s creation minute,
+   `_not_too_new()`, `_send_held()`'s groups); somebody assigned by
+   mistake and taken off at once gets the assignment's notification,
+   mail and push. The feed and Home keep `taken_off` (a small writer).
+2. Removed mentions: once told, it stays told (`forget_mentions()`,
+   `told_anyway()`, `unmentioned`, `bring_back()`, `removed_mention_at`
+   go).
+3. Retries send the mail as built, checking only: deactivated, the
+   address undeliverable, "No mails", and items the person can't see
+   any more (given up quietly, the lantern keeps them); no rebuilding,
+   holding, narrowing or translating again.
+4. No netting in the lantern, mails and pushes (the feed keeps its
+   own); restoring from the trash tells nobody, like trashing.
+5. To-dos added from text tell the list's watchers and the people
+   mentioned then; the mail shows what the reader sees when it's built;
+   a list merge carries nothing.
+6. A notification is pushed at most once; turning pushes on for a device
+   marks the person's earlier notifications as pushed; a mention merged
+   in later isn't pushed again; a push is given up 12 hours after the
+   notification.
+7. The joined line "Ada added it and assigned you, Dan." stays; a page's
+   edge may split it (`_to_creations()` goes).
+8. The "added you" mail still waits for the working time, without
+   narrowing or replacing (removed and added again overnight: two
+   mails).
+
+Round 34's held items (to fix 7 and 8, decisions 6 and 7) are moot: the
+rules they refine go. The decisions these reverse are marked in their
+parts' specs (dated) as the steps are built; the unused columns are
+dropped in a later deploy, after the code no longer reads them.
