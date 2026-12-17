@@ -186,6 +186,19 @@ class FeedPagesTest(FeedBase):
             further, '<a class="btn btn-sm btn-quiet" href="/feed/">Newest</a>'
         )
 
+    def test_a_refused_filter_drops_only_itself(self):
+        """The valid filters still apply, as the text by the refused field
+        says (decided 2026-12-17 by the user, verification round 34)"""
+        self.client.force_login(self.ada)
+        page = self.client.get("/feed/", {"person": self.bob.pk, "kind": "foo"})
+        self.assertEqual(set(page.context["form"].errors), {"kind"})
+        names = {
+            entry.latest.actor
+            for _day, _label, entries in page.context["days"]
+            for entry in entries
+        }
+        self.assertEqual(names, {self.bob})
+
     def test_a_refused_filter_says_so_by_its_field(self):
         """Not only ``aria-invalid``: a short text by the field, as on the
         to-dos page, in the reader's language (decided 2026-12-16 by the

@@ -372,7 +372,9 @@ From the events (`biwak/activity/`, `notifications.md`);
   not everybody's entries under the filtered ones: "Older" stays and,
   activated, opens the page with the form's error (decided 2026-12-16 by
   the user, verification round 33; the page alone ignores invalid
-  filters, as before). A filter already refused on the opened page (a
+  filters, as before: a refused filter only itself, the valid ones
+  apply, decided 2026-12-17 by the user, verification round 34, they
+  were all dropped). A filter already refused on the opened page (a
   person removed, a team deleted, `?kind=foo`, a staff-only `?action=`
   for a client, also from remembered filters) is left out of its "Older"
   and "Newest", so scrolling goes on (found 2026-12-17 in verification
