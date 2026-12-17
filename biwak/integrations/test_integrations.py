@@ -327,6 +327,21 @@ class PagesTest(TestCase):
         response = self.client.get(f"/projects/{other.pk}/people/add/")
         self.assertContains(response, "Newsletter outreach")
 
+    def test_not_among_the_assignees_to_filter_by(self):
+        """Nothing is assigned to it, so the to-dos page's "Assigned to"
+        leaves it out (decided 2026-12-17 by the user, verification round
+        35); Ada, a member too, is offered"""
+        self.website.memberships.create(user=self.ada)
+        self.client.force_login(self.ada)
+        response = self.client.get("/todos/")
+        values = [
+            value
+            for value, _label in response.context["form"].fields["assignee"].choices
+        ]
+        self.assertIn(str(self.ada.pk), values)
+        self.assertNotIn(str(self.tool.pk), values)
+        self.assertNotContains(response, "Newsletter outreach")
+
 
 class PaletteTest(TestCase):
     def setUp(self):

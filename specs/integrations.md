@@ -458,6 +458,12 @@ all confirmed by the user (decided 2026-12-17 by the user, issue #15).
 2. **The unused-token mail's subject for several** (found 2026-12-17 in
    verification round 35) counts tokens: "[Biwak] 2 tokens of
    integrations weren't used for 30 days", not "2 integrations' tokens".
+3. **Not among the assignees to filter by** (decided 2026-12-17 by the
+   user, verification round 35): nothing can be assigned to an
+   integration, so "Assigned to" leaves it out (`assignee_choices()`: the
+   to-dos page, which listed every member of the projects, and a list's
+   filter). The activity's filter by person keeps it: it filters by who
+   did something.
 
 ## Done when
 

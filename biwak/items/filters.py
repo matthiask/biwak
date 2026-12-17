@@ -32,7 +32,9 @@ def without_empty(query):
 def assignee_choices(user, people, *, mine=False):
     """The choices of "assigned to", the empty one the default (decided
     2026-11-21): "Me" with ``mine``, else "Anybody"; ``people`` (a
-    queryset of users) only for staff"""
+    queryset of users) only for staff, never integrations: nothing can be
+    assigned to them (decided 2026-12-17 by the user, verification round 35)"""
+    people = people.exclude(is_integration=True)
     if mine:
         choices = [("", _("Me")), (ANYBODY, _("Anybody"))]
     else:
