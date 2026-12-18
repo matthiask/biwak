@@ -693,8 +693,9 @@ class PagesTest(ViewsTestCase):
         )
 
     def test_added_and_removed_again_in_one_session(self):
-        """The merged change no longer concerns them: what waited for them
-        goes (found 2026-11-29, verification round 4: it was never sent)"""
+        """Told as for any change: what told them of the adding stays, no
+        netting (decided 2026-12-18 by the user, verification round 36,
+        reversing round 4's deleting it)"""
         from biwak.activity.models import Notification
 
         dora = person("Dora")
@@ -702,36 +703,10 @@ class PagesTest(ViewsTestCase):
         people = [self.ada, self.cleo]
         with self.captureOnCommitCallbacks(execute=True):
             ops.update_question(self.shared, actor=self.ada, people=[*people, dora])
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.update_question(self.shared, actor=self.ada, people=people)
         told = Notification.objects.filter(event__item=self.shared)
-        self.assertTrue(told.filter(user=dora).exists())
-        with self.captureOnCommitCallbacks(execute=True):
-            ops.update_question(self.shared, actor=self.ada, people=people)
-        self.assertFalse(told.filter(user=dora).exists())
-        # Removed and added again: nothing; removed once more: told
-        with self.captureOnCommitCallbacks(execute=True):
-            ops.update_question(self.shared, actor=self.ada, people=[self.ada])
-            ops.update_question(self.shared, actor=self.ada, people=people)
-        self.assertFalse(told.filter(user=self.cleo).exists())
-        with self.captureOnCommitCallbacks(execute=True):
-            ops.update_question(self.shared, actor=self.ada, people=[self.ada])
-        self.assertTrue(told.filter(user=self.cleo, sent_at=None).exists())
-
-    def test_added_and_removed_again_after_its_mail_was_skipped(self):
-        """Marked sent without a mail (unsubscribed in between) goes too:
-        it would stay unread in the lantern (found 2026-12-02, verification
-        rounds 12 and 13)"""
-        from biwak.activity import lantern
-        from biwak.activity.operations import unsubscribe
-
-        dora = person("Dora")
-        Membership.objects.create(project=self.project, user=dora)
-        with self.captureOnCommitCallbacks(execute=True):
-            ops.set_people(self.item, [self.ada, self.bob, dora], actor=self.ada)
-        with self.captureOnCommitCallbacks(execute=True):
-            unsubscribe(dora, self.item)
-        with self.captureOnCommitCallbacks(execute=True):
-            ops.set_people(self.item, [self.ada, self.bob], actor=self.ada)
-        self.assertEqual(list(lantern.notifications_for(dora, unread=True)), [])
+        self.assertTrue(told.filter(user=dora, sent_at=None).exists())
 
 
 @on_the_checkins_day
