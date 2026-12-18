@@ -6590,7 +6590,8 @@ renames, moves and merges: no leak, `check_visibility` empty.
 
 **Risks** (not shown): events written by the old pods during the deploy
 of `50e066b9` may keep `unmentioned` (person IDs) and the others, which
-the API no longer strips (production's data would tell); `save_left()`
+the API no longer strips (checked 2026-12-18 in a copy of production:
+no event has any of them); `save_left()`
 waiting while somebody else keeps the editor open without typing (the
 nightly `save_pending()` saves it); `restore_doc_version()`,
 `save_version()` and uploading to a doc not checking again under the
