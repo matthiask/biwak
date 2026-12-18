@@ -1206,6 +1206,16 @@ class AssignedAndMentionedTest(LanternTestCase):
         Notification.objects.filter(user=self.bob, event__action="created").delete()
         self.assertEqual(self.told(self.bob), ["assigned"])
 
+    def test_a_later_edit_merged_in_tells(self):
+        """The swap is the change's own: an edit merged into it later
+        tells the assigned subscriber of the edit (found 2026-12-18,
+        verification round 36)"""
+        self.test_edit_with_both()
+        self.act(
+            lambda: ops.update_todo(self.todo, actor=self.ada, title="Order two tents")
+        )
+        self.assertEqual(self.told(self.bob), ["assigned", "edited"])
+
     def test_only_a_mention(self):
         self.create(notes=f"For {mentions.syntax(self.bob)}")
         self.assertEqual(self.told(self.bob), ["created"])

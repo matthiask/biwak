@@ -6,7 +6,6 @@ mails, merged per item or as a daily digest.
 """
 
 from django.db import models, transaction
-from django.db.models import Q
 from django.utils import timezone
 from django.utils.text import get_text_list
 from django.utils.translation import gettext, ngettext
@@ -339,11 +338,9 @@ def candidates(event):
         ids |= set(event.data.get("assignees", ()))
     else:
         # Assigned and mentioned by the same change: the assignment tells
-        # them (``items.operations.assign()``)
-        # (unless mentioned again since: a merged edit)
-        ids -= set(event.data.get("assigned", ())) - set(
-            event.data.get("mentioned", ())
-        )
+        # them (``items.operations.assign()``); an edit merged in later
+        # tells them again (``record()`` drops ``assigned``)
+        ids -= set(event.data.get("assigned", ()))
     ids.discard(event.actor_id)
     return User.objects.active().filter(pk__in=ids)
 
@@ -370,15 +367,6 @@ def notify(event_pk, *, only=None, even_trashed=False):
         # Nothing that happens inside a template tells anybody
         # (specs/templates.md)
         return []
-    if people_asked_changed(event):
-        # Added and removed again in one session (a merged change): what
-        # waited for them goes, it no longer concerns them (found
-        # 2026-11-29, verification round 4: it was never sent), also when
-        # marked sent without a mail (``skipped``: unread in the lantern
-        # otherwise; found 2026-12-02, verification round 13)
-        Notification.objects.filter(
-            Q(sent_at=None) | Q(skipped=True), event=event
-        ).exclude(user__in=candidates(event)).delete()
     seeing = who_can_see(event.item, even_trashed=even_trashed)
     if not event.is_client_visible:
         # The event happened while the item was internal: clients never

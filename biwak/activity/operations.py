@@ -252,6 +252,11 @@ def record(*, actor, action, project, item=None, internal=False, **data):
             for k, v in data.items()
             if not (k.endswith("_was") and k in event.data)
         }
+        # Assigned and mentioned by the change that merged first: its
+        # assignment told them of that change, not of this one
+        # (``items.operations.assign()``; found 2026-12-18, verification
+        # round 36)
+        event.data.pop("assigned", None)
         event.data |= data
         if fields:
             event.data["fields"] = list(dict.fromkeys(fields))

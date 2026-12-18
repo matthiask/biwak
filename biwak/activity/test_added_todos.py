@@ -10,7 +10,7 @@ from django.test import TestCase, override_settings
 from django.utils import timezone
 
 from biwak.accounts.models import APIToken
-from biwak.activity import lantern
+from biwak.activity import lantern, push
 from biwak.activity.mails import added_count
 from biwak.activity.mentions import syntax
 from biwak.activity.models import Action, Event, Notification
@@ -132,6 +132,24 @@ class MovedAwayTest(AddedTodosBase, TestCase):
             ops.trash(call, actor=self.ada)
         self.assertEqual(self.mailed(), [self.bob.email])
         self.assertNotIn("You were mentioned", mail.outbox[0].body)
+
+    def test_the_mention_edited_out(self):
+        """Once told, it stays told: still mentioned in the lantern, the
+        push and "Mentions only" (found 2026-12-18, verification round
+        36)"""
+        self.add(f"- Call {syntax(self.bob)}\n")
+        call = self.todo(f"Call {syntax(self.bob)}")
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.update_todo(call, actor=self.ada, title="Call")
+        notification = Notification.objects.get(
+            user=self.bob, event__action=Action.ADDED_TODOS
+        )
+        [shown] = lantern.prepare([notification], self.bob)
+        self.assertTrue(shown.mentioned)
+        self.assertTrue(push.wanted(notification))
+        self.assertEqual(
+            lantern.wanted([notification], self.bob, mentions=True), [notification]
+        )
 
     def test_trashed_another_to_do_still_mentions_them(self):
         self.add(f"- Call {syntax(self.bob)}\n- Ask {syntax(self.bob)}\n")

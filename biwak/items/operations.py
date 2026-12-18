@@ -957,9 +957,9 @@ def _comment_mentions(comment, content, *, actor, previous):
     """The mentions of the comment's new text (``mentions.update()``),
     through the event of posting it: those it newly mentions are subscribed
     and told after the commit, nobody else (``notify(only=)``; a mail
-    about the comment sent already, a new one), and mentions removed
-    before their mail send none (decided 2026-12-02 by the user). No new
-    event. A client newly mentioned (the item visible to clients now,
+    about the comment sent already, a new one); mentions removed only
+    lose their ``Mention`` rows, what told them stays (decided 2026-12-17
+    by the user, review of the notification code). No new event. A client newly mentioned (the item visible to clients now,
     ``mentions.update()`` mentions only who sees it) is told even if the
     comment was posted while the item was internal: its event becomes
     visible, with the item's title of now (decided 2026-12-02 by the
@@ -1092,9 +1092,8 @@ def edit_comment(comment, *, actor, content, base=None):
     (shown as "edited"). Files edited out are dropped unless another text
     of the item uses them. No event, the comment's subscribers aren't told;
     people newly mentioned are subscribed and told through the comment's
-    event, a mention removed before its mail sends none
-    (``_comment_mentions()``, decided 2026-12-02 by the user, GitHub issue
-    #12). The pages showing the item update. ``base``: the
+    event; a mention removed stays told (``_comment_mentions()``,
+    decided 2026-12-17 by the user, review of the notification code). The pages showing the item update. ``base``: the
     ``editing.comment_version()`` the form carried, so
     ``editing.StaleEdit`` if it was ticked meanwhile (verification round
     12); the form's editing marker goes. Returns the comment."""
@@ -1123,9 +1122,9 @@ def delete_comment(comment, *, actor):
     replies after it), but emptied, ``deleted_at`` set, its reactions (and
     their events) and attachments gone; the row stays with author and date, saying "Deleted
     comment" (decided 2026-12-02, GitHub issue #12). Its mentions are
-    removed: those not mailed yet send nothing (``_comment_mentions()``,
-    decided 2026-12-02 by the user); the other notifications and mails
-    about it stay as they were. Returns the comment."""
+    removed (``_comment_mentions()``); the notifications and mails about
+    it stay as they were, also those not mailed yet (decided 2026-12-17
+    by the user, review of the notification code). Returns the comment."""
     from biwak.reactions.operations import drop_comment_reactions
 
     comment = _locked_comment(comment, actor)

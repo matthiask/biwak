@@ -353,11 +353,11 @@ Traps the tests cover (`schedule.py`):
   removed** (decided 2026-11-29 by the user, verification round 4), the
   net change of a merged one, whatever their subscription, not the
   question's subscribers (`notify.people_asked_changed()`); somebody
-  added and removed again in one session isn't told, what waited for
-  them is deleted (found 2026-11-29, verification round 4: it stayed
-  unsent for good), also when it was marked sent without a mail
-  (`skipped`, e.g. unsubscribed in between: found 2026-12-02,
-  verification round 13, it stayed unread in the lantern). It reads by acting, as edits do. The history
+  added and removed again in one session is told of the adding as of
+  any change, what told them stays (decided 2026-12-18 by the user,
+  verification round 36, reversing 2026-11-29's and 2026-12-02's
+  deleting it: no netting, as the review of the notification code
+  decided for the lantern, mails and pushes). It reads by acting, as edits do. The history
   shows it from the audit log ("Asked", "No longer asked") as before.
   Not when the question is created, nor the importer's adding who
   answered in Basecamp (the question's events keep Basecamp's times).

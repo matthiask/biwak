@@ -660,8 +660,8 @@ class LanternUnreadOut(Schema):
 @notifications_router.post("lantern/unread/", response=LanternUnreadOut)
 def lantern_unread(request, data: LanternUnreadIn):
     """Marks the item's entry unread again, as the menu's "Mark unread"
-    does: its newest notification the lantern shows unread then (not a
-    pair cancelling out) and those read with it, never mailed (decided
+    does: its newest notification the lantern shows unread then and
+    those read with it, never mailed (decided
     2026-11-28 by the user, verification round 2; 2026-12-10, round 24)"""
     item = item_for(request, data.item_id)
     return {"unread": lantern.unread(request.user, item=item)}

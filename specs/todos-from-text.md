@@ -181,7 +181,12 @@ disabled and the preview says why.
   they are (`mails.added_count()`), by the adding's own mentions only
   (those it told, `data["mentioned"]`, not a later edit's: decided
   2026-12-09 by the user, verification round 22); "You were mentioned."
-  only while such a to-do is one they see (`mails.adding_mentions()`).
+  only while such a to-do is one they see (`mails.adding_mentions()`),
+  also when its mention was edited out since (found 2026-12-18,
+  verification round 36: they lost "mentioned", its push and "Mentions
+  only"). The event doesn't say which to-do mentioned whom, so a to-do
+  of the adding mentioning somebody counts for everybody it told as
+  mentioned (a rough edge).
   None left, nothing is mailed (`mails._adding_wanted()` in
   `_deliverable()`; the lantern's badge leaves it out too). Rough edges,
   accepted: a person mentioned in a to-do trashed or moved out of their
