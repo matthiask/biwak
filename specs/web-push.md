@@ -183,7 +183,11 @@ In this order, each step with its tests:
   next start of the person's working time then** (`push.expired()`,
   `quiet.next_release()`; decided 2026-12-17 by the user, review of the notification code: a mention at 18:30 is pushed the
   next working morning, not 12 hours after it was made, as decided
-  earlier the same day): while every device fails (a 404 or 410 deletes
+  earlier the same day). "Then" is when it's due at the latest,
+  `WAIT_AT_MOST` after the notification's time: a mention at 17:55 for
+  somebody working until 18:00, due after the end, goes the next
+  working morning too (found 2026-12-18, verification round 36: counted
+  from 17:55, it was given up at 05:55). While every device fails (a 404 or 410 deletes
   that device, other errors are logged); the push service would drop it
   by then anyway. `pending()` looks back a week and 12 hours, what's
   past is marked pushed when claimed. Rough edge, accepted: a

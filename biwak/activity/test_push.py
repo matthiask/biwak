@@ -465,6 +465,14 @@ class QuietTest(PushBase):
         self.quiet_mention("2026-11-19 18:30")
         self.assertEqual(push.send_due(at("2026-11-20 08:00")), 1)
 
+    def test_due_after_the_working_times_end(self):
+        """Made in the working time, due after its end: held, pushed the
+        next working morning (found 2026-12-18, verification round 36: given
+        up at 05:55)"""
+        self.quiet_mention("2026-11-19 17:55")
+        self.assertEqual(push.send_due(at("2026-11-19 18:05")), 0)
+        self.assertEqual(push.send_due(at("2026-11-20 08:00")), 1)
+
     def test_given_up_12_hours_after_the_working_times_start(self):
         self.quiet_mention("2026-11-19 18:30")
         self.webpush.side_effect = WebPushException(
