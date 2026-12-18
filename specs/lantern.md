@@ -98,12 +98,11 @@ verification round 2).
   button shows a small dot in the accent's fill without a number, the number is in its
   tooltip and screen-reader text and `/lantern/count/`
   (`unread_count()`; `unread_counts()` gives both, counted in the
-  database since 2026-11-28: only what needs the order of events, the
-  items with completing, reopening, visibility switches (verification
-  round 32) or moves and batches, is loaded; also
-  the to-dos added from text, whose "added N to-dos" with nothing left
-  the menu hides: found 2026-12-08, verification round 21, the badge
-  counted it; restored, it comes back unread: `todos-from-text.md`). The API answers
+  database since 2026-11-28: only what needs more is loaded, the
+  batches and the to-dos added from text, whose "added N to-dos" with
+  nothing left the menu hides: found 2026-12-08, verification round 21,
+  the badge counted it; restored, it comes back unread:
+  `todos-from-text.md`). The API answers
   `unread` (notifications) and `unread_items` next to `results`;
   `biwak lantern` prints one row per item ("(+N)" for more), `--json`
   the entries. Digests are unaffected.
@@ -242,10 +241,10 @@ verification round 2).
   the mark: an edit merged in after reading is mailed and pushed as
   usual (decided 2026-11-29 by the user, verification round 4: it stayed
   unmailed for good).
-- **A mention removed before its mail** takes its notification out of
-  the lantern, unless it was read, pushed or marked unread since the
-  mention: those stay (decided 2026-12-02 by the user, verification
-  round 12; `notifications.md`, "Removed mentions").
+- **A mention removed before its mail** changes nothing: the
+  notification stays as it was (decided 2026-12-17 by the user, review
+  of the notification code, reversing 2026-12-02's taking it out;
+  `notifications.md`, "Removed mentions").
 - **Switching mail back from "none":** whatever is unread and wasn't
   marked unread by hand goes with the next mail or digest. To a mail
   per change (decided 2026-11-28, it was a mail per item): what piled

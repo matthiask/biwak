@@ -3,8 +3,8 @@
 The same notifications as the mails (``notify()`` writes them), listed
 with the rules of mailing them (``mails._deliverable()``): only about
 items the person sees now (subscribing is the switch: the level doesn't
-hide anything), and of completing and reopening only the net change.
-Others stay in the database, unseen. Only the lantern reads them
+hide anything; no netting since 2026-12-17, the review of the
+notification code). Others stay in the database, unseen. Only the lantern reads them
 (decided 2026-11-21): following an entry (a link posting ``views.lantern_open``
 in the background)
 or marking them read, not opening the item some other way; read before
@@ -199,7 +199,7 @@ def entry_items(user, notification):
         None,
     )
     if entry is None:
-        # Not shown (completing and reopening cancelled out): its item
+        # Not shown (not deliverable now, ``wanted()``): its item
         return [notification.event.item]
     return [n.event.item for n in same if n.batch_entry == entry]
 
@@ -603,9 +603,10 @@ def bookmarked(user, items=None):
         return []
     notifications = notifications_for(user).filter(event__item__in=items)
     # The unread ones and the latest read one of each item go through
-    # wanted(), then the latest left of each item: the latest may cancel
-    # out against another, an older one still shows the item (an unread
-    # one is in the badge's count)
+    # wanted(), then the latest left of each item: the latest may not be
+    # wanted (to-dos added from text with none left the person sees), an
+    # older one still shows the item (an unread one is in the badge's
+    # count)
     candidates = [
         *notifications.filter(read_at__isnull=True),
         *notifications
