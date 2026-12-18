@@ -6632,3 +6632,13 @@ undeliverable and "No mails" (the person could see the item when it
 was built; replaces that part of the review's decision 3); 3 as
 recommended; 4, 5 and 6 only if simple ("worse is better"): 4 and 6
 are built the simplest way, 5 accepted and said in `notifications.md`.
+
+Built (2026-12-18, `fix53-feed`): to fix 4 with decision 6,
+`netted()` drops, for a client, the runs whose first move the client
+didn't get (`is_client_visible` false, among `_others()`): each move
+reads as it is, "Ada moved Hidden point to Shared", on the activity,
+the project's, its page and Home; staff still read "from Website"
+(`FirstMoveInternalTest`, `feed.md`). Decision 4: `tell_unanswered()`
+sets `tell_pending` false without telling for a doc whose project is
+archived, under the locks it already takes, so bringing the project
+back tells nobody either (`files.md`, the help's "Docs").
