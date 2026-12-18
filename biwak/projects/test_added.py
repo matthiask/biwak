@@ -196,14 +196,13 @@ class HeldAddedTest(TestCase):
         self.assertEqual(mail.outbox, [])
 
     def test_removed_from_the_project(self):
+        """Goes as built (decided 2026-12-18 by the user, verification
+        round 36: retries check only deactivated, undeliverable and "No
+        mails")"""
         self.add(self.garden)
         project_ops.remove_member(self.garden, self.dora, actor=self.ada)
-        self.assertEqual(outbox.retry(now=self.monday), {outbox.DROPPED: 1})
-        self.assertEqual(mail.outbox, [])
-        self.assertEqual(
-            OutgoingMail.objects.get().last_error,
-            "Not sent: the recipient isn't in the project any more.",
-        )
+        self.assertEqual(outbox.retry(now=self.monday), {outbox.SENT: 1})
+        self.assertEqual(len(mail.outbox), 1)
 
     def test_still_in_the_project(self):
         self.add(self.garden)
@@ -252,13 +251,13 @@ class HeldAddedTest(TestCase):
         self.dora.save()
         self.assertEqual(outbox.retry(now=self.monday), {outbox.SENT: 1})
 
-    def test_address_changed_and_removed(self):
+    def test_address_changed_and_no_mails(self):
         """Checked though its person's address changed meanwhile (found
         2026-12-04, verification round 15)"""
         self.add(self.garden)
         self.dora.email = "dora.new@example.com"
+        self.dora.mail_delivery = MailDelivery.NONE
         self.dora.save()
-        project_ops.remove_member(self.garden, self.dora, actor=self.ada)
         self.assertEqual(outbox.retry(now=self.monday), {outbox.DROPPED: 1})
         self.assertEqual(mail.outbox, [])
 

@@ -159,8 +159,7 @@ obsolete:
   (decided 2026-12-04 by the user, verification round 17: somebody
   made a client after the run got it, with "Keep open" links): made a
   client meanwhile, they get none (`stale._deliverable()`,
-  `still_warned()`; a retry dropped, "Not sent: the recipient isn't
-  staff any more.", the one check of the stale mail's retries left),
+  `still_warned()`; a retry goes as built, decided 2026-12-18 by the user, verification round 36),
   and the mail's "Keep open" link is a 404 for a
   client, like one for a to-do they don't see.
 - **Without such a subscriber** (decided 2026-12-03 by the user,

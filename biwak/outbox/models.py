@@ -95,12 +95,6 @@ class OutgoingMail(models.Model):
         related_name="+",
         verbose_name=_("person"),
     )
-    # The projects an "added you" mail tells about: not sent once its
-    # recipient is in none of them any more (decided 2026-12-03 by the
-    # user, verification round 14)
-    projects = ArrayField(
-        models.IntegerField(), default=list, blank=True, verbose_name=_("projects")
-    )
     # Given up after 24 hours of trying, the admins not told yet: every
     # ``retry()`` tells them, at its start and its end, so a run killed or
     # failing after giving it up doesn't lose the notice (found 2026-12-04,

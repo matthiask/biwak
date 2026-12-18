@@ -52,7 +52,6 @@ def send(
     *,
     person=None,
     item=None,
-    projects=(),
     now=None,
     held_until=None,
 ):
@@ -60,8 +59,7 @@ def send(
     commit; returns the row. ``item``: the item it's about, if one (shown
     in the admin).
     ``person``: who a mail to one person is for, whom a retry checks
-    (``_recipient()``). ``projects``: their IDs, the recipient must still be
-    in one of them. ``now``: when it was made (the notification mails'
+    (``_recipient()``). ``now``: when it was made (the notification mails'
     run), also the first attempt's time. ``held_until``: not sent before
     then (the recipient's working time, "added you"), by ``retry()``,
     dated then."""
@@ -84,7 +82,6 @@ def send(
         expires_at=expires_at,
         person=person,
         item_id=getattr(item, "pk", item),
-        projects=list(projects),
     )
     if not held_until:
         transaction.on_commit(
@@ -146,13 +143,13 @@ def _undeliverable(row):
     """Why the row isn't to be tried again, or "": every recipient is a
     person deactivated since, or one whose address was marked undeliverable
     or who switched to "No mails" (for the kinds that stops; decided
-    2026-11-28), or who isn't in any of the projects it tells about (an "added you" mail held for their working
-    time, decided 2026-12-03 by the user, verification round 14); its
-    person deleted. Addresses which aren't a person's don't stop anything.
+    2026-11-28); its person deleted. Addresses which aren't a person's don't stop anything.
     The person of a mail to one person is the row's (``_recipient()``),
-    whatever their address now. Whether they still see the item it's about
-    isn't checked: they could when it was built (decided 2026-12-18 by the
-    user, verification round 36; given up before, decided 2026-11-29)."""
+    whatever their address now. Nothing else is checked, the mail goes as
+    built: whether they still see the item it's about, are still staff
+    (the stale to-dos mail) or in the projects an "added you" mail names
+    (decided 2026-12-18 by the user, verification round 36; given up
+    before, decided 2026-11-29, 2026-12-03 and 2026-12-04)."""
     from django.db.models.functions import Lower
 
     from biwak.accounts.models import MailDelivery, User
@@ -177,12 +174,6 @@ def _undeliverable(row):
         return "Not sent: the address was marked undeliverable."
     if all(p.mail_delivery == MailDelivery.NONE for p in people):
         return "Not sent: the recipient switched to no mails."
-    pks = [p.pk for p in people]
-    # The stale to-dos mail names to-dos staff see, no item to check
-    if row.kind == Kind.STALE and all(p.is_client for p in people):
-        return "Not sent: the recipient isn't staff any more."
-    if row.projects and not _in_projects(row.projects, pks):
-        return "Not sent: the recipient isn't in the project any more."
     return ""
 
 
@@ -206,13 +197,6 @@ def _recipient(row):
     if user is not None:
         return User.objects.filter(pk=user).first()
     return User.objects.filter(email__iexact=row.recipients[0]).first()
-
-
-def _in_projects(projects, people):
-    """Whether one of ``people`` (IDs) is a member of one of ``projects``"""
-    from biwak.projects.models import Membership
-
-    return Membership.objects.filter(project__in=projects, user__in=people).exists()
 
 
 def _wait(row):

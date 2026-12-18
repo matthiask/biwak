@@ -6674,3 +6674,12 @@ the project's, its page and Home; staff still read "from Website"
 sets `tell_pending` false without telling for a doc whose project is
 archived, under the locks it already takes, so bringing the project
 back tells nobody either (`files.md`, the help's "Docs").
+
+**Decided and built** (2026-12-18, the user, `fix53-retries`): retries
+check only deactivated (or deleted), undeliverable and "No mails": the
+stale to-dos mail to somebody made a client since and an "added you"
+mail whose recipient left its projects go as built too
+(`_undeliverable()`; `OutgoingMail.projects` went, migration `outbox`
+0016); `mail-sending.md`, `notifications.md`, `stale-todos.md`. Round
+36's risk of the dropped event keys checked in a copy of production:
+none left.
