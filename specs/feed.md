@@ -138,7 +138,12 @@ From the events (`biwak/activity/`, `notifications.md`);
   first move named too where it's beyond the events read
   (`feed._others()`: a page's edge, a person's page, Home; found
   2026-12-17 in verification round 34: "from Website" lost, the viewer
-  passed to `netted()` for it); assignments, removals and shares everybody
+  passed to `netted()` for it), but only to viewers who got that first
+  move: a client, for whom it was internal, reads each move of the run
+  as it is, "Ada moved Hidden point to Shared", as when the moves are
+  more than an hour apart (decided 2026-12-18 by the user, verification
+  round 36: a client read "from Website" of an internal to-do's move to
+  another project's internal list); assignments, removals and shares everybody
   once, oldest first ("Pack – assigned to Bob, Dan", "taken on" only
   where its actor alone is assigned; merged removals of assignees
   "Ada removed people from 2 to-dos", decided 2026-12-14 by the user,

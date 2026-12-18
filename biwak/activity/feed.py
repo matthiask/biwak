@@ -1664,6 +1664,14 @@ def netted(events, *, others=None, user=None):
     hidden -= kept
     for pk in kept:
         spans.pop(pk, None)
+    if user is not None and user.is_client:
+        # A run whose first move the client didn't get (internal, among
+        # ``others``): no run, each move as it is (decided 2026-12-18 by
+        # the user, verification round 36: "from Website" of an internal
+        # to-do's first move)
+        for pk, (_start, _end, first) in list(spans.items()):
+            if not first.is_client_visible:
+                del spans[pk]
     for event in events:
         # None where there's none: none left over from an earlier netting
         # of fewer events (``latest()``)
