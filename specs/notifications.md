@@ -387,10 +387,12 @@ outside changed nothing but fields the batch changed (decided
   is still mailed.
 - **A mail whose comment changed before it went out** goes as built: a
   retry isn't built again after an edit, a deleted comment, an answer or
-  message edited, nor for what the person can't see any more (given up
-  then, the lantern keeps it); every digest's retry likewise
-  (`mail-sending.md`; the rebuilding decided 2026-12-03 and 2026-12-04,
-  verification rounds 14, 16 and 17, was reversed 2026-12-17 by the user, review of the notification code).
+  message edited, nor given up for what the person can't see any more
+  (decided 2026-12-18 by the user, verification round 36: they could
+  when it was built; replaces that part of the review's decision 3);
+  every digest's retry likewise (`mail-sending.md`; the rebuilding
+  decided 2026-12-03 and 2026-12-04, verification rounds 14, 16 and 17,
+  was reversed 2026-12-17 by the user, review of the notification code).
 - **The API and mail replies** may write `@ada@example.org`, the syntax,
   or `@Ada` when exactly one person who can see the item matches. What
   clients write resolves and notifies the project's members only, and

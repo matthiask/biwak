@@ -6648,3 +6648,19 @@ docstrings of `_comment_mentions()`, `edit_comment()`,
 `delete_comment()`, `lantern.py`'s and the API's "mark unread";
 question 1, the people-asked netting in `notify()` went (`checkins.md`,
 dated; the help says nothing of it); question 5 in `notifications.md`.
+||||||| d668e9c8
+
+**Built (2026-12-18, `fix53-delivery`):** to fix 3, `push.expired()`
+counts the 12 hours from the next start of the working time after the
+push is due at the latest (`mails.WAIT_AT_MOST` after the notification),
+so a mention at 17:55 for somebody working until 18:00 goes the next
+working morning (`QuietTest.test_due_after_the_working_times_end`; one
+line, the `max()` went, outside quiet hours it's given up 12½ hours
+after it was made instead of 12); question 2, `_undeliverable()` no
+longer checks the item (`_seeing()` went): a retry of a one-item mail or
+a check-in mail goes as built to somebody who can't see the item any
+more, trashed too (`AboutAnItemTest`, the check-in summary's retry
+test turned around; `OutgoingMail.item` stays for the admin), said in
+`mail-sending.md`, `notifications.md` and `checkins.md`; the "added
+you" mail's projects and the stale to-dos mail's staff check stay;
+question 3 said in `web-push.md`. The help says nothing that changed.

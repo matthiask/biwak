@@ -249,7 +249,8 @@ during an attempt leaves the others' rows to the outbox's retries
 (found 2026-12-05, verification round 18: made one at a time after the
 commit, each attempting at once, everybody after the person whose
 attempt was killed was never mailed). Who sees the question is decided
-there, like notification mails; the outbox's retries check it again. A
+there, like notification mails; the outbox's retries don't check it
+again (decided 2026-12-18 by the user, verification round 36). A
 mail which can't be built is logged, the others go out.
 
 Traps the tests cover (`schedule.py`):
@@ -371,8 +372,9 @@ Traps the tests cover (`schedule.py`):
   one mail per question with the occurrences one after the other
   (decided 2026-11-28 by the user, verification round 2). A question's
   or summary's mail that failed is retried as built, given up only for
-  the outbox's reasons (deactivated, undeliverable, "No mails", the
-  question not visible to them any more: trashed too; `mail-sending.md`).
+  the outbox's reasons (deactivated, undeliverable, "No mails";
+  `mail-sending.md`; not any more for the question no longer visible to
+  them, decided 2026-12-18 by the user, verification round 36).
   Holding retries for the working time, building a summary again after
   an answer was edited, waiting for a trashed question's restore and
   dropping a question no longer due or a summary no longer wanted

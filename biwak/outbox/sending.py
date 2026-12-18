@@ -57,8 +57,8 @@ def send(
     held_until=None,
 ):
     """Queues the message (a Django ``EmailMessage``) and sends it after the
-    commit; returns the row. ``item``: the item it's about, if one, which
-    its recipients must still see for a retry (``_undeliverable()``).
+    commit; returns the row. ``item``: the item it's about, if one (shown
+    in the admin).
     ``person``: who a mail to one person is for, whom a retry checks
     (``_recipient()``). ``projects``: their IDs, the recipient must still be
     in one of them. ``now``: when it was made (the notification mails'
@@ -146,14 +146,13 @@ def _undeliverable(row):
     """Why the row isn't to be tried again, or "": every recipient is a
     person deactivated since, or one whose address was marked undeliverable
     or who switched to "No mails" (for the kinds that stops; decided
-    2026-11-28), or who can't see the item it's about any more (decided
-    2026-11-29 by the user, verification round 4; a mail about several
-    items, a digest, goes as built, decided 2026-12-17) or who isn't in any of the
-    projects it tells about (an "added you" mail held for their working
+    2026-11-28), or who isn't in any of the projects it tells about (an "added you" mail held for their working
     time, decided 2026-12-03 by the user, verification round 14); its
     person deleted. Addresses which aren't a person's don't stop anything.
     The person of a mail to one person is the row's (``_recipient()``),
-    whatever their address now."""
+    whatever their address now. Whether they still see the item it's about
+    isn't checked: they could when it was built (decided 2026-12-18 by the
+    user, verification round 36; given up before, decided 2026-11-29)."""
     from django.db.models.functions import Lower
 
     from biwak.accounts.models import MailDelivery, User
@@ -182,8 +181,6 @@ def _undeliverable(row):
     # The stale to-dos mail names to-dos staff see, no item to check
     if row.kind == Kind.STALE and all(p.is_client for p in people):
         return "Not sent: the recipient isn't staff any more."
-    if row.item_id and not _seeing(row.item_id, pks):
-        return "Not sent: the recipient can't see it any more."
     if row.projects and not _in_projects(row.projects, pks):
         return "Not sent: the recipient isn't in the project any more."
     return ""
@@ -221,18 +218,6 @@ def _in_projects(projects, people):
 def _wait(row):
     """The wait after the row's failed attempt"""
     return BACKOFF[min(row.attempts - 1, len(BACKOFF) - 1)]
-
-
-def _seeing(item_id, people):
-    """Whether one of ``people`` (IDs) can still see the item
-    (``notify.who_can_see()``; none when it was deleted)"""
-    from biwak.activity.notify import who_can_see
-    from biwak.items.models import Item
-
-    item = Item.objects.select_related("project").filter(pk=item_id).first()
-    if item is None:
-        return False
-    return who_can_see(item).filter(pk__in=people).exists()
 
 
 def _readdress(row):

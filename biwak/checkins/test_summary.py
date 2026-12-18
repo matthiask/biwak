@@ -263,10 +263,11 @@ class SummaryTest(CheckinTestCase):
         self.summarize("2027-03-30 07:00")
         self.assertNotIn(self.cleo.email, [m.to[0] for m in self.summaries()])
 
-    def test_visibility_is_checked_again_when_retrying(self):
+    def test_a_retry_goes_as_built(self):
         """Who sees the question is decided in the transaction which
         summarizes (``mails.queue()``, like notification mails); a retry
-        after the question turned internal doesn't reach the client"""
+        after the question turned internal goes as built (decided
+        2026-12-18 by the user, verification round 36)"""
         visible = self.question("Shared", visible=True, people=[self.ada, self.cleo])
         self.run_at("2027-03-29 09:00")
         ops.set_mail_mode(visible, user=self.cleo, mode=Mode.SUMMARY)
@@ -287,8 +288,7 @@ class SummaryTest(CheckinTestCase):
         ):
             outbox.retry(now=at("2027-03-30 07:02"))
         recipients = [m.to[0] for m in self.summaries()]
-        self.assertIn(self.ada.email, recipients)
-        self.assertNotIn(self.cleo.email, recipients)
+        self.assertCountEqual(recipients, [self.ada.email, self.cleo.email])
 
     @override_settings(TIME_ZONE="Asia/Tokyo")
     def test_the_morning_is_in_the_installations_time_zone(self):

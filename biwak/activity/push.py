@@ -106,14 +106,17 @@ def pending(now=None):
 
 
 def expired(notification, user, now):
-    """Whether it's past pushing: ``TTL`` after the later of when it was
-    made and the next start of the person's working time then (decided
+    """Whether it's past pushing: ``TTL`` after it was due or, held by quiet
+    hours, after the next start of the person's working time (decided
     2026-12-17 by the user, review of the notification code: a mention at
-    18:30 is pushed the next working morning)"""
+    18:30 is pushed the next working morning). Counted from when it's due
+    at the latest, ``mails.WAIT_AT_MOST`` after it was made: a mention at
+    17:55, due after the working time's end, goes the next morning too
+    (found 2026-12-18, verification round 36)."""
     from biwak.accounts.quiet import next_release
 
-    made = notification.created_at
-    return now >= max(made, next_release(user, made)) + TTL
+    due = notification.created_at + mails.WAIT_AT_MOST
+    return now >= next_release(user, due) + TTL
 
 
 def send_due(now=None):
