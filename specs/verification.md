@@ -8,7 +8,7 @@ decided 2026-11-28 by the user).
 **Status:** spec written (2026-11-28); rounds 1, 2 and 3 run on
 2026-11-28; round 2's questions were answered and built the same day,
 round 3's too; rounds 4 and 5 and a second check of the risks run,
-decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run, decided and built on 2026-12-03, its risks checked, decided and built the same day; round 15 run, decided and built on 2026-12-04; rounds 16 and 17 and their risks run, decided and built the same day; round 18 run, decided and built on 2026-12-05; round 19 run, decided and built on 2026-12-07; round 20 run, decided and built on 2026-12-08; round 21 run, decided and built on 2026-12-08; round 22 run, decided and built on 2026-12-09; round 23 run, decided and built on 2026-12-09, its risks checked the same day, decided and built on 2026-12-10; round 24 run, decided and built on 2026-12-10; round 25 run, decided and built on 2026-12-11; round 26 run, decided and built on 2026-12-11; round 27 run, decided and built on 2026-12-13; round 28 run, decided and built on 2026-12-13; round 29 run, decided and built on 2026-12-13; round 30 run, decided and built on 2026-12-14; round 31 run, decided and built on 2026-12-14; round 32 run, decided and built on 2026-12-14; round 33 run, decided and built on 2026-12-16; round 34 run, decided and built on 2026-12-17 (its notification items held for the review); round 35 (integrations) run, decided and built on 2026-12-17. What's open now is under "Open now";
+decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run, decided and built on 2026-12-03, its risks checked, decided and built the same day; round 15 run, decided and built on 2026-12-04; rounds 16 and 17 and their risks run, decided and built the same day; round 18 run, decided and built on 2026-12-05; round 19 run, decided and built on 2026-12-07; round 20 run, decided and built on 2026-12-08; round 21 run, decided and built on 2026-12-08; round 22 run, decided and built on 2026-12-09; round 23 run, decided and built on 2026-12-09, its risks checked the same day, decided and built on 2026-12-10; round 24 run, decided and built on 2026-12-10; round 25 run, decided and built on 2026-12-11; round 26 run, decided and built on 2026-12-11; round 27 run, decided and built on 2026-12-13; round 28 run, decided and built on 2026-12-13; round 29 run, decided and built on 2026-12-13; round 30 run, decided and built on 2026-12-14; round 31 run, decided and built on 2026-12-14; round 32 run, decided and built on 2026-12-14; round 33 run, decided and built on 2026-12-16; round 34 run, decided and built on 2026-12-17 (its notification items held for the review); round 35 (integrations) run, decided and built on 2026-12-17; round 36 run on 2026-12-18. What's open now is under "Open now";
 the rounds below are the history (each open list says where it was
 settled).
 
@@ -6532,3 +6532,95 @@ out of "Assigned to" (the to-dos page, a list's filter), the activity's
 person filter keeps them; questions 1–3 and 5 and the API's language
 (`Accept-Language`) written into `integrations.md` ("Verification
 round 35"). No help changed: nothing it says changed.
+
+### Round 36 (2026-12-18): after the notification code's simplification
+
+Four agents, read-only in the `biwak-verify-*` worktrees at `7b6ebb2a`
+(`main`, deployed): who is told after the simplification; mails,
+digests and pushes after it; docs and files over time; visibility
+through every entry point. Every bug shown with a throwaway test by the
+agents and run again in this session. Held: nothing reads the dropped
+columns or event keys (code, templates, admin, API, CLI, skills);
+restoring is silent; visibility checked in `notify()`,
+`_deliverable()` and `notifications_for()`; integrations never told;
+pushes at most once; mails' 10 and 30 minutes, digests and per-change
+mails never sharing a notification, two `send_mails` at once, midnight
+and DST; retries checking only decision 3's list; public links ended
+by every move, trash, archive and merge; the API's `read_only` with a
+stale `base_version`; deleted text not kept in the shared doc state;
+drafts out of lists, search and the API; a crawl as a client, an
+external and an integration's read token over pages, the lantern,
+search, the palette, the API and mails after a scenario of switches,
+renames, moves and merges: no leak, `check_visibility` empty.
+
+**To fix**
+
+1. Notifications: assigned and mentioned by one edit, Dan isn't told of
+   the later edits merged into it (subscribed and assigned): the edit's
+   `assigned` (`items/operations.py:1444-1447`) keeps him out of every
+   later `notify()` of the merged event (`activity/notify.py:340-346`).
+   Round 32's to fix 1 again: its repair (`_tell_instead()`) went with
+   the review.
+2. Notifications: a to-do added from text whose mention is edited out
+   before the mail is no longer "mentioned": not pushed, the lantern and
+   mail lose "You were mentioned", out of "Mentions only"
+   (`mails.add_added_counts()` requires a current `Mention`,
+   `activity/mails.py:376-435`, used by `push.wanted()` and
+   `lantern.prepare()`); decision 2 of the review and
+   `todos-from-text.md`: once told, it stays told.
+3. Pushes: a mention at 17:55 for somebody with quiet hours (working
+   until 18:00) is never pushed: due at 18:05, held, and given up at
+   05:55: `push.expired()` (`activity/push.py:115`) counts from
+   `next_release(user, made)`, which is `made` when they weren't held
+   then. Also any mention whose 10 or 30 minutes run past the working
+   time's end.
+4. Feed (a leak): an internal to-do moved to another project's internal
+   list and within the hour into a visible list there reads "Ada moved
+   Hidden point from Website to Shared" for a client (the activity, the
+   project's, its page, Home): the first move is internal, among
+   `_others()`, and `netted()` names it with `add_projects()`, which
+   checks only the project (`activity/feed.py:907-916, 1662-1677`).
+   `access.md`: arriving internal takes its past out of clients' sight.
+   See question 6.
+5. Stale text: `lantern.md` ("A mention removed before its mail takes
+   its notification out…", the badge's loaded kinds), the docstrings of
+   `_comment_mentions`, `edit_comment` and `delete_comment` ("sends
+   none"), `activity/lantern.py`'s "net change", "cancelled out",
+   `bookmarked()`.
+
+**Risks** (not shown): events written by the old pods during the deploy
+of `50e066b9` may keep `unmentioned` (person IDs) and the others, which
+the API no longer strips (production's data would tell); `save_left()`
+waiting while somebody else keeps the editor open without typing (the
+nightly `save_pending()` saves it); `restore_doc_version()`,
+`save_version()` and uploading to a doc not checking again under the
+doc's lock; `biwak files download` overwriting a file of the same name;
+a long `send_mails` retrying a failed first attempt in the same run;
+`feed._filled()` reading moves into a list regardless of visibility
+(stops netting, names nothing); the calendar's `DTSTAMP` (accepted).
+
+**Questions**
+
+1. Check-ins: added to and removed from a question's people asked within
+   one session deletes their unsent notifications (`notify.py:367-377`),
+   netting that the review's decision 4 didn't remove: it goes, they're
+   told as for any change? Recommended: yes.
+2. Retries: a digest (or a mail about several items) built while the
+   person was staff is retried after their organization became a client
+   one and delivers internal items: decision 3's "items the person can't
+   see any more" checked for every item of such a mail, given up if one
+   isn't visible? Recommended: yes.
+3. Pushes: a mention merged into an edit's notification marked pushed
+   when the person's first device was turned on isn't pushed: accepted
+   like decision 6, said in `web-push.md`? Recommended: yes.
+4. Docs: a doc whose creator never clicked "Done" in a project archived
+   meanwhile still tells its folder's subscribers an hour later
+   (`files/operations.py:836-845`): stop asking without telling when the
+   project is archived, as for trashed docs? Recommended: yes.
+5. Docs: a mention saved into a doc trashed in the seconds before the
+   save is never told (restoring tells nobody, the mention is stored):
+   accepted as a rough edge, said in `notifications.md`? Recommended:
+   yes.
+6. Feed (to fix 4): a run's first project is named only to viewers who
+   got its first move (a client reads "moved Hidden point to Shared", as
+   when the moves are more than an hour apart)? Recommended: yes.
