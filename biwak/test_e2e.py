@@ -211,8 +211,10 @@ class E2ETestCase(LiveServerTestCase):
         return browser
 
     def console(self, message):
-        # The favicon lives in an app's static files, the test server
-        # serves only the bundle in static/. Live updates need the ASGI
+        # The favicon and allauth's passkey script (the sign-in page) live
+        # in apps' static files, the test server serves only the bundle in
+        # static/ (the script's 404 raced the feed's sign-out test, found
+        # 2026-12-18). Live updates need the ASGI
         # server (LiveTest), the others' pages try in vain. A refused tick
         # (409) is part of the pages' dealings, the browser logs it anyway.
         # Only a test taking the network away causes
@@ -221,6 +223,7 @@ class E2ETestCase(LiveServerTestCase):
         if (
             message.type == "error"
             and not message.location["url"].endswith("/favicon.svg")
+            and "/static/mfa/" not in message.location["url"]
             and "ERR_INTERNET_DISCONNECTED" not in message.text
             and not (
                 "/ws/live/" in message.text
