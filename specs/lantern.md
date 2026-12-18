@@ -302,7 +302,11 @@ you)." The mention adds nothing on top (Basecamp sends two, which is
 annoying). `items.operations.assign(mentioned=…)`, called by
 `create_todo()` and `update_todo()`, moves those both assigned and
 mentioned from the event's `mentioned` to `assigned`, which
-`notify.candidates()` leaves out. Mentions in a later edit or a comment
+`notify.candidates()` leaves out. Only for that change: a later edit
+merged into its event (`record()`) drops `assigned`, and the merged
+edit tells them as any subscriber, the first change again with it (a
+rough edge; found 2026-12-18, verification round 36: they weren't told
+of the later edits at all). Mentions in a later edit or a comment
 notify as usual; assigned-only people get `created` and `assigned` as
 before.
 

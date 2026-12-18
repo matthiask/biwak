@@ -339,11 +339,9 @@ def candidates(event):
         ids |= set(event.data.get("assignees", ()))
     else:
         # Assigned and mentioned by the same change: the assignment tells
-        # them (``items.operations.assign()``)
-        # (unless mentioned again since: a merged edit)
-        ids -= set(event.data.get("assigned", ())) - set(
-            event.data.get("mentioned", ())
-        )
+        # them (``items.operations.assign()``); an edit merged in later
+        # tells them again (``record()`` drops ``assigned``)
+        ids -= set(event.data.get("assigned", ()))
     ids.discard(event.actor_id)
     return User.objects.active().filter(pk__in=ids)
 
