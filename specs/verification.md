@@ -6648,7 +6648,7 @@ docstrings of `_comment_mentions()`, `edit_comment()`,
 `delete_comment()`, `lantern.py`'s and the API's "mark unread";
 question 1, the people-asked netting in `notify()` went (`checkins.md`,
 dated; the help says nothing of it); question 5 in `notifications.md`.
-||||||| d668e9c8
+
 
 **Built (2026-12-18, `fix53-delivery`):** to fix 3, `push.expired()`
 counts the 12 hours from the next start of the working time after the
@@ -6664,3 +6664,13 @@ test turned around; `OutgoingMail.item` stays for the admin), said in
 `mail-sending.md`, `notifications.md` and `checkins.md`; the "added
 you" mail's projects and the stale to-dos mail's staff check stay;
 question 3 said in `web-push.md`. The help says nothing that changed.
+
+Built (2026-12-18, `fix53-feed`): to fix 4 with decision 6,
+`netted()` drops, for a client, the runs whose first move the client
+didn't get (`is_client_visible` false, among `_others()`): each move
+reads as it is, "Ada moved Hidden point to Shared", on the activity,
+the project's, its page and Home; staff still read "from Website"
+(`FirstMoveInternalTest`, `feed.md`). Decision 4: `tell_unanswered()`
+sets `tell_pending` false without telling for a doc whose project is
+archived, under the locks it already takes, so bringing the project
+back tells nobody either (`files.md`, the help's "Docs").

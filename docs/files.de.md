@@ -121,7 +121,8 @@ Seite) und füge sie mit „Abonnent:innen…“ und „Jetzt benachrichtigen“
 hinzu. Klickst du nie auf
 „Fertig“, wird benachrichtigt, wer hören will, eine Stunde nach deiner
 letzten Änderung (das Dokument aus dem Papierkorb zu holen, auch mit
-seinem Ordner, startet die Stunde neu). Du wirst nur einmal gefragt;
+seinem Ordner, startet die Stunde neu; wird das Projekt vorher
+archiviert, wird niemand benachrichtigt). Du wirst nur einmal gefragt;
 später fügst du Personen mit „Verwalten…“ neben den Abonnent:innen
 hinzu.
 

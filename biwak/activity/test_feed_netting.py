@@ -585,3 +585,40 @@ class FolderMovesInARunTest(FeedBase):
         text = page_text(self.client.get(f"/people/{self.ada.pk}/"))
         self.assertIn("Ada created Secret", text)
         self.assertNotIn("moved Kick-off", text)
+
+
+@time_machine.travel(NOW, tick=False)
+class FirstMoveInternalTest(FeedBase):
+    """An internal to-do moved to another project's internal list and on
+    into a visible list there: the first project named only to those who
+    got the first move (decided 2026-12-18 by the user, verification round
+    36: a client read "from Website")"""
+
+    def test_named_only_to_staff(self):
+        shop = project("Shop", members=[self.ada, self.cleo])
+        shop_internal = ops.create_list(project=shop, title="Backlog", creator=self.ada)
+        shop_shared = ops.create_list(
+            project=shop, title="Shared", creator=self.ada, visible=True
+        )
+        Event.objects.all().delete()
+        at(
+            NOW - dt.timedelta(minutes=20),
+            ops.move_todos_to,
+            [self.secret],
+            todolist=shop_internal,
+            actor=self.ada,
+        )
+        at(
+            NOW - dt.timedelta(minutes=10),
+            ops.move_todo,
+            self.secret,
+            todolist=shop_shared,
+            actor=self.ada,
+        )
+        for user, named in [(self.ada, True), (self.cleo, False)]:
+            self.client.force_login(user)
+            for url in ["/feed/", f"/feed/?project={shop.pk}", f"/projects/{shop.pk}/"]:
+                with self.subTest(user=user, url=url):
+                    text = page_text(self.client.get(url))
+                    self.assertIn("Ada moved Secret", text)
+                    self.assertEqual("from Website" in text, named)

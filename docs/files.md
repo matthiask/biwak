@@ -103,7 +103,8 @@ clients…" in "More" on its page) and add them with "Subscribers…" and
 "Tell them now".
 If you never click "Done", those who want to hear are told an hour after
 your last change (restoring the doc from the trash, also with its
-folder, starts the hour again). You're asked only once; later, add
+folder, starts the hour again; archiving the project before then tells
+nobody). You're asked only once; later, add
 people with "Manage…" next to the subscribers.
 
 - **Edit** opens the doc for editing together: everybody who edits it
