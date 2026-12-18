@@ -603,9 +603,8 @@ it (one mail, like an invitation). Held for the working time, it's
 checked when it goes, like a retry (decided 2026-12-03 by the user,
 verification round 14: it went to somebody who had switched to "No
 mails"): not sent to somebody deactivated, on "No mails" or with an
-address marked undeliverable meanwhile, nor to somebody who isn't a
-member of any of its projects any more (`OutgoingMail.projects`, "Not
-sent: the recipient isn't in the project any more."). Otherwise it goes
+address marked undeliverable meanwhile; removed from its projects
+meanwhile, it goes all the same (decided 2026-12-18 by the user, verification round 36). Otherwise it goes
 as built (decision 8 of the review, 2026-12-17): naming every project it
 was made with, at the working time it waited for, also when the person
 went away meanwhile; removed and added again overnight, two mails.

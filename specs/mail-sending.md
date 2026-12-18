@@ -75,12 +75,12 @@ coming in are `notifications.md`.
   - for notifications, digests, check-ins and stale to-dos: every
     recipient's address marked undeliverable ("Not sent: the address
     was marked undeliverable."), or every recipient switched to "No
-    mails" ("Not sent: the recipient switched to no mails.");
-  - the stale to-dos mail to somebody made a client since ("Not sent:
-    the recipient isn't staff any more.");
-  - an "added you" mail held for the working time whose recipient is in
-    none of its projects any more ("Not sent: the recipient isn't in the
-    project any more.").
+    mails" ("Not sent: the recipient switched to no mails.").
+  Nothing else: the stale to-dos mail to somebody made a client since
+  and an "added you" mail whose recipient is in none of its projects any
+  more go as built too (decided 2026-12-18 by the user, verification
+  round 36; given up before, decided 2026-12-04 and 2026-12-03;
+  `OutgoingMail.projects` went).
   The person checked is the row's (`OutgoingMail.person`, set for every
   mail to one person), not whoever has its address, and the retry goes
   to their address now (decided 2026-12-04). Addresses that aren't a

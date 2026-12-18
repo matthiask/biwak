@@ -23,7 +23,6 @@ from biwak.items import operations as ops, stale
 from biwak.items.models import Item, StaleWarning, Todo
 from biwak.organizations.operations import role_changed, sight
 from biwak.outbox import sending as outbox
-from biwak.outbox.models import OutgoingMail
 from biwak.outbox.test_sending import failing
 from biwak.palette.test_actions import palette_data
 from biwak.projects import locks, operations as project_ops
@@ -1082,16 +1081,11 @@ class MadeClientTest(StaleBase):
             time_machine.travel(when, tick=False),
             self.captureOnCommitCallbacks(execute=True),
         ):
-            # Ada's goes
-            self.assertEqual(
-                outbox.retry(now=when), {outbox.DROPPED: 1, outbox.SENT: 1}
-            )
-        self.assertEqual(self.to_pia(), [])
-        row = OutgoingMail.objects.get(recipients=[self.pia.email])
-        self.assertTrue(
-            row.last_error.startswith("Not sent: the recipient isn't staff any more.")
-        )
-        self.assertEqual(stale.still_warned(self.pia, [self.first.pk], when), [])
+            # Both go as built (decided 2026-12-18 by the user, verification
+            # round 36: retries check only deactivated, undeliverable and
+            # "No mails"); its "Keep open" link is a 404 for her now
+            self.assertEqual(outbox.retry(now=when), {outbox.SENT: 2})
+        self.assertEqual(len(self.to_pia()), 1)
 
     def test_keep_link(self):
         """A 404, as for a to-do they don't see: keeping is staff's"""

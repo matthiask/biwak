@@ -229,7 +229,6 @@ def tell_added(projects, user, *, actor, message="", now=None):
         mail,
         MailKind.NOTIFICATION,
         person=user,
-        projects=[project.pk for project in projects],
         now=given,
         held_until=release if release > now else None,
     )
