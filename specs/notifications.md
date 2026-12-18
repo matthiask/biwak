@@ -708,6 +708,11 @@ large).
   31 and 32) and of trashing and restoring (2026-12-16, round 33) was
   reversed 2026-12-17 by the user, review of the notification code.
   Restoring from the trash tells nobody (`notify.SILENT`, above).
+  Rough edge, accepted (decided 2026-12-18 by the user, verification
+  round 36, question 5): a mention saved into a doc trashed in the
+  seconds before the save (its editor still open) is never told: nobody
+  sees a trashed item (`notify()`), restoring tells nobody, the mention
+  is stored.
 - **Checked again when sending:** inactive people and people who can't
   see the item any more get nothing, and read ones are left out
   (`lantern.md`). Inactive people's notifications are deleted, and so
