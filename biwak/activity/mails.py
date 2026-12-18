@@ -24,7 +24,7 @@ from django.utils.translation import gettext as _, gettext_lazy, ngettext
 from biwak.accounts.languages import language_for
 from biwak.accounts.models import MailDelivery, User
 from biwak.activity import digest, feed, mentions
-from biwak.activity.models import Action, Mention, Notification
+from biwak.activity.models import Action, Notification
 from biwak.activity.operations import is_subscribed
 from biwak.activity.reading import read_url
 from biwak.api_conventions import absolute
@@ -367,7 +367,10 @@ def added_count(event, user):
     see where they were moved (mentions follow the to-do, decided
     2026-12-08 by the user, verification round 21): the adding's own
     mentions only, of those it told (``data["mentioned"]``), not a later
-    edit's (decided 2026-12-09 by the user, verification round 22); the
+    edit's (decided 2026-12-09 by the user, verification round 22); a
+    to-do of the adding mentioning somebody counts for each person it
+    told as mentioned (it doesn't say whom; the mention edited out since,
+    once told stays told: verification round 36); the
     count of the adding for events from before (no ``added``)"""
     add_added_counts([event], user)
     return event.added_counts[user.pk]
@@ -376,7 +379,9 @@ def added_count(event, user):
 def adding_mentions(event, user):
     """Whether the ``added_todos`` event mentions the person now: it told
     them as mentioned (``data["mentioned"]``) and a to-do of the adding
-    mentioning them is one they see now, wherever it is (judged when
+    with a mention then (``data["mentioning"]``) is one they see now,
+    wherever it is, whether it still mentions them or not (once told,
+    stays told; found 2026-12-18, verification round 36) (judged when
     delivered, found 2026-12-09, verification round 22: the to-do's list
     made internal, trashed, merged or moved away, or the person removed
     from its project, still told a client "You were mentioned"). False for
@@ -408,19 +413,14 @@ def add_added_counts(events, user):
         if ids
         else ()
     )
-    mentioning = set(
-        Mention.objects.filter(user=user, item__in=parents, comment=None).values_list(
-            "item", flat=True
-        )
-        if parents
-        else ()
-    )
     for event in events:
         if not hasattr(event, "added_counts"):
             event.added_counts = {}
             event.added_mentions = {}
+        # The to-dos whose mentions it told of, mentioning them or others
+        # (once told, it stays told: no current ``Mention`` needed)
         own = (
-            {pk for pk in event.data.get("mentioning", ()) if pk in mentioning}
+            {pk for pk in event.data.get("mentioning", ()) if pk in parents}
             if user.pk in event.data.get("mentioned", ())
             else set()
         )
