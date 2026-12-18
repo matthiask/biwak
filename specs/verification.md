@@ -6624,3 +6624,11 @@ a long `send_mails` retrying a failed first attempt in the same run;
 6. Feed (to fix 4): a run's first project is named only to viewers who
    got its first move (a client reads "moved Hidden point to Shared", as
    when the moves are more than an hour apart)? Recommended: yes.
+
+**Decided** (2026-12-18, the user): 1 as recommended (the netting
+goes); 2 no new check, "super rare", and the one-item mail's check
+goes too: retries send as built, checking only deactivated,
+undeliverable and "No mails" (the person could see the item when it
+was built; replaces that part of the review's decision 3); 3 as
+recommended; 4, 5 and 6 only if simple ("worse is better"): 4 and 6
+are built the simplest way, 5 accepted and said in `notifications.md`.
