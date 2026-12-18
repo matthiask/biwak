@@ -178,7 +178,11 @@ In this order, each step with its tests:
   after subscribing:** the person's first device marks their
   notifications not pushed yet as pushed (one `UPDATE` in
   `add_device()`), so turning pushes on doesn't bring old mentions; a
-  further device gets what's waiting. **Given up 12 hours after the
+  further device gets what's waiting. Rough edge, accepted (decided
+  2026-12-18 by the user, verification round 36): a mention merged
+  later into a notification marked so (an edit's, waiting for its mail)
+  isn't pushed, like any mention merged into a notification pushed
+  already. **Given up 12 hours after the
   later of the notification's time (`Notification.created_at`) and the
   next start of the person's working time then** (`push.expired()`,
   `quiet.next_release()`; decided 2026-12-17 by the user, review of the notification code: a mention at 18:30 is pushed the
