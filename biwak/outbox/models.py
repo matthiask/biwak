@@ -69,10 +69,9 @@ class OutgoingMail(models.Model):
     )
     delivery_at = models.DateTimeField(_("delivery reported at"), null=True)
     delivery_detail = models.TextField(_("delivery detail"), blank=True)
-    # The item a mail is about (notifications of one item, check-ins), so a
-    # retry to somebody who can't see it any more is given up (decided
-    # 2026-11-29 by the user, verification round 4). No constraint: an
-    # item deleted meanwhile gives it up too.
+    # The item a mail is about (notifications of one item, check-ins), shown
+    # in the admin; retries don't check it (decided 2026-12-18 by the user,
+    # verification round 36). No constraint: items are deleted.
     item = models.ForeignKey(
         "items.Item",
         on_delete=models.DO_NOTHING,

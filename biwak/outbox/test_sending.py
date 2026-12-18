@@ -664,11 +664,12 @@ class TwoAtOnceTest(TransactionTestCase):
 
 
 class AboutAnItemTest(MailsBase):
-    """Retries of a mail about an item to somebody who can't see it any
-    more are given up (decided 2026-11-29 by the user, verification round
-    4); mails not about an item stay as they are"""
+    """Retries of a mail about an item go as built, also to somebody who
+    can't see it any more: they could when it was built (decided 2026-12-18
+    by the user, verification round 36; given up before, decided 2026-11-29
+    by the user, verification round 4)"""
 
-    def test_given_up_once_hidden(self):
+    def test_goes_once_hidden(self):
         subscribe(self.cleo, self.todo)
         self.act(lambda: ops.add_comment(self.todo, author=self.ada, content="One"))
         later = timezone.now() + dt.timedelta(minutes=11)
@@ -676,16 +677,9 @@ class AboutAnItemTest(MailsBase):
             self.assertEqual(self.send(later), 2)
         self.act(lambda: ops.set_visibility(self.shared, visible=False, actor=self.ada))
         mail.outbox.clear()
-        self.assertEqual(
-            outbox.retry(now=later + dt.timedelta(minutes=2)),
-            {"dropped": 1, "sent": 1},
-        )
-        self.assertEqual([m.to for m in mail.outbox], [[self.bob.email]])
-        dropped = OutgoingMail.objects.get(given_up_at__isnull=False)
-        self.assertEqual(dropped.recipients, [self.cleo.email])
-        self.assertEqual(
-            dropped.last_error,
-            "Not sent: the recipient can't see it any more. OSError: down",
+        self.assertEqual(outbox.retry(now=later + dt.timedelta(minutes=2)), {"sent": 2})
+        self.assertCountEqual(
+            [m.to for m in mail.outbox], [[self.bob.email], [self.cleo.email]]
         )
 
     def test_trashed(self):
@@ -694,9 +688,7 @@ class AboutAnItemTest(MailsBase):
         with failing(), self.assertLogs("biwak.outbox.sending", "WARNING"):
             self.assertEqual(self.send(later), 1)
         self.act(lambda: ops.trash(self.todo, actor=self.ada))
-        self.assertEqual(
-            outbox.retry(now=later + dt.timedelta(minutes=2)), {"dropped": 1}
-        )
+        self.assertEqual(outbox.retry(now=later + dt.timedelta(minutes=2)), {"sent": 1})
 
     def test_a_digest_goes_as_built_when_one_of_its_items_is_trashed(self):
         """Visible when it was built: not checked again (decided 2026-12-17
@@ -734,18 +726,6 @@ class AboutAnItemTest(MailsBase):
         self.assertEqual(outbox.retry(now=later + dt.timedelta(minutes=2)), {"sent": 1})
         (message,) = mail.outbox
         self.assertIn("One", message.body)
-
-    def test_mails_not_about_an_item_go(self):
-        with (
-            failing(),
-            self.assertLogs("biwak.outbox.sending", "WARNING"),
-            self.captureOnCommitCallbacks(execute=True),
-        ):
-            outbox.send(message(to=self.cleo.email), Kind.DIGEST)
-        self.act(lambda: ops.set_visibility(self.shared, visible=False, actor=self.ada))
-        self.assertEqual(
-            outbox.retry(now=timezone.now() + dt.timedelta(minutes=2)), {"sent": 1}
-        )
 
     def test_the_item_in_the_admin(self):
         """Shown, read only, linked to its page (found 2026-11-29,

@@ -19,7 +19,7 @@ coming in are `notifications.md`.
   state. Not audited (only the system writes it); a read-only admin with
   a state filter (waiting, sent, given up), showing the item a mail is
   about (`item`, linked to its page; found missing 2026-11-29,
-  verification round 4).
+  verification round 4; retries don't check it, decided 2026-12-18).
 - **Queued in the transaction of the change** (notifications and
   digests where they're marked sent, invitations, refused replies,
   login codes, check-in questions and summaries where the occurrence is
@@ -76,13 +76,6 @@ coming in are `notifications.md`.
     recipient's address marked undeliverable ("Not sent: the address
     was marked undeliverable."), or every recipient switched to "No
     mails" ("Not sent: the recipient switched to no mails.");
-  - the item it's about (`OutgoingMail.item`: a notification mail of one
-    item, check-in mails) not visible to them any more, trashed or
-    deleted too ("Not sent: the recipient can't see it any more."); the
-    lantern keeps the notifications. A mail about several items (a
-    digest, the mail after quiet hours) goes as built: it was visible
-    when built (decided 2026-12-17 by the user, review of the
-    notification code);
   - the stale to-dos mail to somebody made a client since ("Not sent:
     the recipient isn't staff any more.");
   - an "added you" mail held for the working time whose recipient is in
@@ -92,8 +85,13 @@ coming in are `notifications.md`.
   mail to one person), not whoever has its address, and the retry goes
   to their address now (decided 2026-12-04). Addresses that aren't a
   person's never stop a mail. Rough edges, accepted: a retry may quote a
-  text edited since, name a to-do moved or trashed since (in a digest,
-  or when its item is still visible), go during quiet hours or while away, or in the
+  text edited since, name an item moved, made internal or trashed since
+  (whether the person still sees the item it's about isn't checked: they
+  could when it was built, as for a digest; decided 2026-12-18 by the
+  user, verification round 36, replacing that part of the review's
+  decision 3, which gave up a mail of one item and check-in mails "Not
+  sent: the recipient can't see it any more.", decided 2026-11-29,
+  verification round 4), go during quiet hours or while away, or in the
   language the person had when it was built; an "added you" mail names
   every project it was built with and isn't replaced when the person is
   added again. Withdrawing an invitation whose account is deleted gives

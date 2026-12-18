@@ -915,7 +915,7 @@ def _prepare(user, pks, now, build, kind):
     if message is None:
         return False
     items = {n.event.item_id for n in deliverable}
-    # About one item: a retry checks they still see it (the outbox)
+    # About one item: shown in the outbox's admin
     about = (
         deliverable[0].event.item
         if kind == MailKind.NOTIFICATION and len(items) == 1
