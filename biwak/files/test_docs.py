@@ -17,6 +17,7 @@ from biwak.files import operations
 from biwak.items import operations as ops
 from biwak.items.models import DocVersion, Item
 from biwak.projects import locks
+from biwak.projects.operations import archive_project, unarchive_project
 from biwak.test_utils import (
     assert_modal,
     assert_modal_redirect,
@@ -643,6 +644,19 @@ class TellTest(TellFixture, TestCase):
         # An empty draft isn't a doc yet
         self.client.get(reverse("doc_new", args=[self.project.pk]))
         self.assertEqual(self.unanswered(61), 0)
+        self.assertFalse(Event.objects.filter(action=Action.SHARED).exists())
+
+    def test_archived_project_tells_nobody(self):
+        """Its project archived meanwhile: the question goes, nobody told,
+        also once it's brought back (decided 2026-12-18 by the user,
+        verification round 36)"""
+        self.published()
+        archive_project(self.project, actor=self.ada)
+        self.assertEqual(self.unanswered(61), 0)
+        self.doc.refresh_from_db()
+        self.assertFalse(self.doc.doc.tell_pending)
+        unarchive_project(self.project, actor=self.ada)
+        self.assertEqual(self.unanswered(120), 0)
         self.assertFalse(Event.objects.filter(action=Action.SHARED).exists())
 
     def test_restoring_counts_as_a_change(self):

@@ -831,8 +831,9 @@ def tell_unanswered(*, now=None):
     another run, the creator answering, an import, waits for the next
     run, decided 2026-11-29 by the user, verification round 10), then
     its row locked and checked again; one with typing not merged yet
-    (``LiveUpdate`` rows) waits for the next run too. Returns how many
-    docs told."""
+    (``LiveUpdate`` rows) waits for the next run too; one in an archived
+    project isn't asked any more, nobody told. Returns how many docs
+    told."""
     from biwak.collab.models import LiveUpdate
 
     cutoff = (now or timezone.now()) - TELL_AFTER
@@ -851,10 +852,16 @@ def tell_unanswered(*, now=None):
                 Doc.objects
                 .select_for_update(of=("self",), skip_locked=True)
                 .filter(item__in=unanswered.filter(pk=pk))
-                .select_related("item__creator")
+                .select_related("item__creator", "item__project")
                 .first()
             )
             if doc is None or LiveUpdate.objects.filter(doc_id=pk).exists():
+                continue
+            if doc.item.project.archived_at:
+                # Its project archived meanwhile: not asked any more, nobody
+                # told (decided 2026-12-18 by the user, verification round 36)
+                doc.tell_pending = False
+                doc.save(update_fields=["tell_pending"])
                 continue
             count += tell(doc.item, actor=doc.item.creator, unattended=True) is not None
     return count

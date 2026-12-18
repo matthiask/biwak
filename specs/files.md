@@ -689,7 +689,10 @@ the content in a card (`card`, `card-body`, like the to-do's page, its
   the doc locked with `skip_locked` and checked again, so two runs or
   the creator's answer can't tell twice; typing
   not merged yet (`LiveUpdate` rows) waits for the next run; drafts and
-  trashed docs are left alone. Restoring one from the trash counts as a
+  trashed docs are left alone. In a project archived meanwhile the
+  question goes and nobody is told, also once it's brought back (decided
+  2026-12-18 by the user, verification round 36: the folder's
+  subscribers were told an hour later). Restoring one from the trash counts as a
   change, so it's told an hour later (decided 2026-11-21: trash is
   trash, but not a way around telling), also when it comes back with its
   folder (`restore()` sets `updated_at` on everything it brings back,
