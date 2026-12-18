@@ -6632,3 +6632,19 @@ undeliverable and "No mails" (the person could see the item when it
 was built; replaces that part of the review's decision 3); 3 as
 recommended; 4, 5 and 6 only if simple ("worse is better"): 4 and 6
 are built the simplest way, 5 accepted and said in `notifications.md`.
+
+**Built (2026-12-18, `fix53-notify`):** to fix 1, the swap of "assigned
+and mentioned" is the change's own: `record()` drops `assigned` when an
+edit merges into the event, so the merged edit tells them as any
+subscriber (the first change again with it, a rough edge written into
+`lantern.md`), and `candidates()` subtracts `assigned` plainly; to fix
+2, `mails.add_added_counts()` no longer asks for a current `Mention`: a
+to-do of the adding with a mention then (`mentioning`) that the person
+sees now keeps "mentioned" for everybody it told as mentioned (the
+event doesn't say whom each to-do mentioned, so it counts for all of
+them: a rough edge, in `todos-from-text.md`), one query less; to fix 5,
+`lantern.md` (removed mentions, the badge's loaded kinds), the
+docstrings of `_comment_mentions()`, `edit_comment()`,
+`delete_comment()`, `lantern.py`'s and the API's "mark unread";
+question 1, the people-asked netting in `notify()` went (`checkins.md`,
+dated; the help says nothing of it); question 5 in `notifications.md`.
