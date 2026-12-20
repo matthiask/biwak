@@ -959,6 +959,21 @@ class PagesTest(RecurrenceTestCase):
         self.assertContains(response, "Previous:")
         self.assertIn(" by Biwak", strip_tags(response.content.decode()))
 
+    def test_an_obsolete_previous_isnt_completed(self):
+        """Found 2026-12-20 (verification round 37): a previous to-do
+        reopened and marked obsolete read "completed … by"; its title"""
+        item = self.todo("FREQ=DAILY", "2026-11-20")
+        ops.complete(item, actor=self.ada)
+        new = self.following(item)
+        ops.reopen(item, actor=self.ada)
+        ops.mark_obsolete(item, actor=self.ada)
+        self.client.force_login(self.ada)
+        html = self.client.get(new.get_absolute_url()).content.decode()
+        link = re.search(
+            rf'href="{item.get_absolute_url()}"\s*>(.*?)</a>', html, re.DOTALL
+        )
+        self.assertEqual(strip_tags(link[1]), item.title)
+
     def test_a_client_doesnt_see_an_internal_previous(self):
         item = self.todo("FREQ=DAILY", "2026-11-20")
         ops.complete(item, actor=self.ada)

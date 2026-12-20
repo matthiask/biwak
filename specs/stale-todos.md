@@ -65,7 +65,10 @@ like GitHub's "Close as not planned").
   (`cli/biwak_cli/skills/`), what the API's `completed` lists say
   (`obsolete: true` on every to-do).
 - **Recurring** to-dos marked obsolete create no next one: the series
-  ends (decided 2026-11-26).
+  ends (decided 2026-11-26). A next one whose previous was reopened and
+  marked obsolete since names it by its title on "Previous:", as when
+  the previous is open, not "completed … by" (decided 2026-12-20 by the
+  user, verification round 37).
 
 ## What is stale
 
