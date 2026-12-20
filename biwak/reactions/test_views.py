@@ -203,3 +203,19 @@ class ViewsTest(TestCase):
         page = self.client.get(self.todo.get_absolute_url())
         self.assertContains(page, 'title="Ada, Bob"')
         self.assertNotContains(page, "is-mine")
+
+    def test_names_of_people_who_left(self):
+        """ "(inactive)" after them in the titles and "Who?", as everywhere
+        people show (specs/handover.md, verification round 37)"""
+        operations.toggle_reaction(self.ada, "👍", item=self.todo)
+        operations.toggle_reaction(self.bob, "👍", item=self.todo)
+        self.bob.is_active = False
+        self.bob.save()
+        self.client.force_login(self.ada)
+        page = self.client.get(self.todo.get_absolute_url())
+        self.assertContains(page, 'title="Ada, Bob (inactive)"')
+        who = page.content.decode().split("Who?")[1]
+        self.assertIn("Bob (inactive)", who[: who.index("</ul>")])
+        self.client.force_login(self.cleo)
+        page = self.client.get(self.todo.get_absolute_url())
+        self.assertContains(page, 'title="Ada, Bob (inactive)"')

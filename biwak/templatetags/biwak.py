@@ -492,15 +492,20 @@ def conversation_faces(context, entry):
 
 
 @register.simple_tag(takes_context=True)
-def short_name(context, person):
+def short_name(context, person, *, inactive=False):
     """The person's short name as the viewer sees it (``display_name()``:
     "Moritz F." when somebody else they may know is a Moritz too). The one
     way templates print a short name. Nobody (a to-do completed by the
     import or after a warning, specs/stale-todos.md): "Biwak", like
-    ``person_link``."""
+    ``person_link``. With ``inactive`` "Ada (inactive)" for people who
+    left, where no mark says so (titles, lists of names,
+    specs/handover.md)."""
     if person is None:
         return gettext("Biwak")
-    return display_name(person, _viewer(context))
+    name = display_name(person, _viewer(context))
+    if inactive and not person.is_active:
+        return gettext("%(name)s (inactive)") % {"name": name}
+    return name
 
 
 @register.simple_tag(takes_context=True)

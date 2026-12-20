@@ -31,6 +31,9 @@ impossible to find afterwards.
   and the feed's names (`feed.attach()`), the picker's labels
   (`PeopleField`, the marks through `avatar_data`'s `inactive`), the
   API's people (`is_active` on every person) and the CLI's names.
+  Names without a mark too (found 2026-12-20 in verification round 37):
+  the People page's teams, reactions' titles and "Who?" (`{% short_name
+  person inactive=True %}`).
 - **They aren't offered** for new assignments (the people picker),
   but stay in the to-do's assignees until someone takes them out; also
   on the next to-do of a repeating one and on copies of lists and
