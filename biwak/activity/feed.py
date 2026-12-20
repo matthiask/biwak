@@ -1639,7 +1639,7 @@ def _paired_below(loaded, others):
     return min((e.created_at for e in reached.values()), default=None)
 
 
-def netted(events, *, others=None, user=None):
+def netted(events, *, others=None, user=None, as_client=False):
     """``events`` (newest first) as ``merge()`` takes them before joining:
     without the completing, reopening and moves a later one cancels out
     (``timeline.cancelled()``, ``moved_back()``), the moves shown carrying
@@ -1664,13 +1664,18 @@ def netted(events, *, others=None, user=None):
     hidden -= kept
     for pk in kept:
         spans.pop(pk, None)
-    if user is not None and user.is_client:
+    if as_client or (user is not None and user.is_client):
         # A run whose first move the client didn't get (internal, among
         # ``others``): no run, each move as it is (decided 2026-12-18 by
         # the user, verification round 36: "from Website" of an internal
-        # to-do's first move)
-        for pk, (_start, _end, first) in list(spans.items()):
-            if not first.is_client_visible:
+        # to-do's first move), also under staff's "Visible to clients"
+        # (decided 2026-12-20 by the user, verification round 37). A run
+        # back in the project it began in stays: its line, the move within
+        # it, names no project (decided 2026-12-20 by the user, verification
+        # round 37: the client read "from Shop to Website", staff a move
+        # within Website)
+        for pk, (start, end, first) in list(spans.items()):
+            if not first.is_client_visible and start != end:
                 del spans[pk]
     for event in events:
         # None where there's none: none left over from an earlier netting
@@ -1687,9 +1692,9 @@ def netted(events, *, others=None, user=None):
     return without_round_trips([event for event in events if event.pk not in hidden])
 
 
-def merge(events, *, others=None, user=None):
+def merge(events, *, others=None, user=None, as_client=False):
     """Entries from events newest first (``others`` from ``_others()``
-    unless given, ``user`` the viewer, ``netted()``): comments on the same item become
+    unless given, ``user`` the viewer, ``as_client``, ``netted()``): comments on the same item become
     conversations (``conversations()``); consecutive events of the same
     person (``timeline.who()``: Biwak and the import are two) with the
     same action in the same list or project (reactions: on
@@ -1704,7 +1709,9 @@ def merge(events, *, others=None, user=None):
 
     events = [
         event
-        for event in with_assignments(netted(events, others=others, user=user))
+        for event in with_assignments(
+            netted(events, others=others, user=user, as_client=as_client)
+        )
         if not getattr(event, "left_out", False)
     ]
     entries = []

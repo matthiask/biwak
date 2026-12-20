@@ -140,7 +140,9 @@ def feed_page(request, *, title, url, project=None):
     days = [
         (day, feed_module.day_label(day, today), entries)
         for day, entries in feed_module.by_day(
-            feed_module.merge(found, user=request.user)
+            feed_module.merge(
+                found, user=request.user, as_client=filters.get("clients", False)
+            )
         )
     ]
     query = request.GET.copy()
