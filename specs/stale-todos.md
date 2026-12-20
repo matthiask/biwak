@@ -208,8 +208,9 @@ obsolete:
   another run holds), so one failing leaves its warnings for the next
   (verification, 2026-11-29: the waiting run marked them sent too). A
   retry of the mail (the outbox) goes as it was built, given up only
-  for the outbox's reasons and for somebody made a client since
-  (`mail-sending.md`; building it again without the to-dos the person
+  for the outbox's reasons, also to somebody made a client since
+  (decided 2026-12-18 by the user, verification round 36;
+  `mail-sending.md`; building it again without the to-dos the person
   can't see or that aren't stale any more, and holding it for the
   working time, decided 2026-12-04, were reversed 2026-12-17 by the user, review of the notification code). To-dos the person
   unsubscribed from since the warning are left out of the mail when

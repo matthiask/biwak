@@ -183,10 +183,10 @@ def tell_added(projects, user, *, actor, message="", now=None):
     inactive people, "No mails", an address marked undeliverable, while
     importing. The round's personal ``message`` is quoted above it, like in
     the invitation (decided 2026-11-29 by the user, GitHub issue #5).
-    Held, it goes as built, unless the person is in none of its projects
-    any more (``outbox.sending._undeliverable()``; no narrowing or
-    replacing, decided 2026-12-17 by the user, review of the notification
-    code). ``now``: when."""
+    Held, it goes as built (no narrowing or replacing, decided 2026-12-17
+    by the user, review of the notification code), also to somebody who
+    left its projects since (decided 2026-12-18 by the user, verification
+    round 36). ``now``: when."""
     from biwak.accounts.models import MailDelivery
     from biwak.accounts.quiet import next_release
 
