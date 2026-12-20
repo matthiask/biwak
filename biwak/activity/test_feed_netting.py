@@ -622,3 +622,42 @@ class FirstMoveInternalTest(FeedBase):
                     text = page_text(self.client.get(url))
                     self.assertIn("Ada moved Secret", text)
                     self.assertEqual("from Website" in text, named)
+
+    def move_through(self, *todolists):
+        """``self.secret`` moved into each of ``todolists``, ten minutes
+        apart, the last ten minutes ago"""
+        Event.objects.all().delete()
+        for n, todolist in enumerate(todolists):
+            at(
+                NOW - dt.timedelta(minutes=10 * (len(todolists) - n)),
+                ops.move_todos_to,
+                [self.secret],
+                todolist=todolist,
+                actor=self.ada,
+            )
+
+    def lists(self, name):
+        """A project's internal and visible list"""
+        other = project(name, members=[self.ada, self.cleo])
+        return (
+            ops.create_list(project=other, title="Backlog", creator=self.ada),
+            ops.create_list(
+                project=other, title="Shared", creator=self.ada, visible=True
+            ),
+        )
+
+    def test_the_filter_reads_as_the_client(self):
+        # Staff's "visible to clients" filter drops the run as a client's
+        # view does (decided 2026-12-20 by the user, verification round 37)
+        shop_internal, shop_shared = self.lists("Shop")
+        _garden_internal, garden_shared = self.lists("Garden")
+        self.move_through(shop_internal, shop_shared, garden_shared)
+        self.client.force_login(self.cleo)
+        client = activity(page_text(self.client.get("/feed/")))
+        self.assertIn("Ada moved Secret from Shop to Garden", client)
+        self.client.force_login(self.ada)
+        text = activity(page_text(self.client.get("/feed/")))
+        self.assertIn("Ada moved Secret from Website to Garden", text)
+        filtered = activity(page_text(self.client.get("/feed/?clients=on")))
+        self.assertIn("Ada moved Secret from Shop to Garden", filtered)
+        self.assertNotIn("Website", filtered)

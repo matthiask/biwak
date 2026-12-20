@@ -143,7 +143,10 @@ From the events (`biwak/activity/`, `notifications.md`);
   as it is, "Ada moved Hidden point to Shared", as when the moves are
   more than an hour apart (decided 2026-12-18 by the user, verification
   round 36: a client read "from Website" of an internal to-do's move to
-  another project's internal list); assignments, removals and shares everybody
+  another project's internal list), and so does staff's filter "Visible
+  to clients" (decided 2026-12-20 by the user, verification round 37: it
+  read "from Website to Garden" where the client read "from Shop to
+  Garden"); assignments, removals and shares everybody
   once, oldest first ("Pack – assigned to Bob, Dan", "taken on" only
   where its actor alone is assigned; merged removals of assignees
   "Ada removed people from 2 to-dos", decided 2026-12-14 by the user,
