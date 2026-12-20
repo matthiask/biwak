@@ -1669,9 +1669,13 @@ def netted(events, *, others=None, user=None, as_client=False):
         # ``others``): no run, each move as it is (decided 2026-12-18 by
         # the user, verification round 36: "from Website" of an internal
         # to-do's first move), also under staff's "Visible to clients"
-        # (decided 2026-12-20 by the user, verification round 37)
-        for pk, (_start, _end, first) in list(spans.items()):
-            if not first.is_client_visible:
+        # (decided 2026-12-20 by the user, verification round 37). A run
+        # back in the project it began in stays: its line, the move within
+        # it, names no project (decided 2026-12-20 by the user, verification
+        # round 37: the client read "from Shop to Website", staff a move
+        # within Website)
+        for pk, (start, end, first) in list(spans.items()):
+            if not first.is_client_visible and start != end:
                 del spans[pk]
     for event in events:
         # None where there's none: none left over from an earlier netting

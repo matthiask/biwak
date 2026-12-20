@@ -6788,4 +6788,8 @@ Built (2026-12-20, `fix54-feed`): question 2, `merge()` and `netted()`
 take `as_client`, which the feed's filter "Visible to clients" sets:
 the runs whose first move clients didn't get are dropped as for a
 client (`FirstMoveInternalTest.test_the_filter_reads_as_the_client`,
-`feed.md`).
+`feed.md`). Question 3 fixed, one condition: a client's
+run whose first move was internal keeps its span when it ends in the
+project it began in (its line names no project), so the client reads
+the move within Website as staff do
+(`FirstMoveInternalTest.test_back_in_the_first_project`, `feed.md`).

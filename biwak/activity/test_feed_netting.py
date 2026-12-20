@@ -661,3 +661,22 @@ class FirstMoveInternalTest(FeedBase):
         filtered = activity(page_text(self.client.get("/feed/?clients=on")))
         self.assertIn("Ada moved Secret from Shop to Garden", filtered)
         self.assertNotIn("Website", filtered)
+
+    def test_back_in_the_first_project(self):
+        # Out of Website through Shop's lists and back within the hour: a
+        # move within Website for everybody, the client naming no project
+        # staff don't (decided 2026-12-20 by the user, verification round
+        # 37: the client read "from Shop to Website")
+        shop_internal, shop_shared = self.lists("Shop")
+        self.move_through(shop_internal, shop_shared, self.shared)
+        for user, url in [
+            (self.ada, "/feed/"),
+            (self.ada, "/feed/?clients=on"),
+            (self.cleo, "/feed/"),
+            (self.cleo, f"/projects/{self.project.pk}/"),
+        ]:
+            with self.subTest(user=user, url=url):
+                self.client.force_login(user)
+                text = activity(page_text(self.client.get(url)))
+                self.assertIn("Ada moved Secret to Shared", text)
+                self.assertNotIn("Shop", text)
