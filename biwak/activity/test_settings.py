@@ -338,6 +338,25 @@ class SettingsAPITest(SettingsBase):
         )
         self.assertEqual(response.status_code, 403)
 
+    def test_working_times_without_an_offset(self):
+        """Found 2026-12-20 (verification round 37): an offset was dropped;
+        strict like the dates, ninja's 422"""
+        for field in ["working_from", "working_until"]:
+            for time in ["09:00+05:00", "9:00", 32400]:
+                with self.subTest(field=field, time=time):
+                    response = self.call(
+                        "put", self.ada, "me/notifications/", {field: time}
+                    )
+                    self.assertEqual(response.status_code, 422, response.content)
+        response = self.call(
+            "put",
+            self.ada,
+            "me/notifications/",
+            {"working_from": "07:30", "working_until": "17:00:00"},
+        )
+        self.assertEqual(response.json()["working_from"], "07:30:00")
+        self.assertEqual(response.json()["working_until"], "17:00:00")
+
     def test_project_override(self):
         path = f"projects/{self.project.pk}/notifications/"
         for user in [self.ada, self.cleo]:

@@ -23,6 +23,7 @@ from biwak.api_conventions import (
     PersonOut,
     Refused,
     Text,
+    Time,
     Title,
     ask,
     html,
@@ -209,7 +210,7 @@ def question_resume_all(request, project_id: int):
 class QuestionIn(Schema):
     title: Title
     schedule: str
-    time_of_day: dt.time
+    time_of_day: Time
     starts_on: Date | None = None
     people: list[int] = []
     visible_to_clients: bool = False
@@ -267,7 +268,7 @@ class QuestionPatch(Schema):
     title: Title | None = None
     schedule: str | None = None
     starts_on: Date | None = None
-    time_of_day: dt.time | None = None
+    time_of_day: Time | None = None
     people: list[int] | None = None
     paused: bool | None = None
 
