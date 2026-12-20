@@ -6773,3 +6773,13 @@ a repeating to-do completed in an archived list keeps its rule.
 7. API: a check-in's `time_of_day` with a UTC offset (`"09:00+05:00"`)
    is stored as 09:00 in the installation's time zone
    (`checkins/schedule.py:46`): refuse it with a 400? Recommended: yes.
+
+**Decided** (2026-12-20, the user, "worse is better"): 1 no change,
+the merged edit may be relevant and is pushed again (less code), said
+in `web-push.md`; 2 as recommended; 3 fixed only if simple, otherwise
+accepted and said in `feed.md`; 4, 5 and 6 accepted, said in
+`files.md`, `dashboard.md` and `stale-todos.md`; 7 strict like the
+dates (round 12): a `Time` type in `api_conventions.py` taking only
+"HH:MM" or "HH:MM:SS", no offset, ninja's 422 like every other wrong
+type, for every time the API takes (a check-in's `time_of_day`, the
+settings' working times).
