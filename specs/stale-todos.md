@@ -65,7 +65,10 @@ like GitHub's "Close as not planned").
   (`cli/biwak_cli/skills/`), what the API's `completed` lists say
   (`obsolete: true` on every to-do).
 - **Recurring** to-dos marked obsolete create no next one: the series
-  ends (decided 2026-11-26).
+  ends (decided 2026-11-26). A next one whose previous was reopened and
+  marked obsolete since names it by its title on "Previous:", as when
+  the previous is open, not "completed … by" (decided 2026-12-20 by the
+  user, verification round 37).
 
 ## What is stale
 
@@ -125,6 +128,10 @@ cause isn't a change of the to-do. Taking somebody off the to-do,
 reopening it, moving it to another list or project and the import's
 changes of its assignees stay activity (the reopening and the move are
 activity anyway).
+**Trashing and restoring** a to-do on its own starts its clock again
+(its `trashed` and `restored` events are activity); trashing and
+restoring its list doesn't (the events are the list's). Accepted
+(decided 2026-12-20 by the user, verification round 37).
 
 One query a day (`fairy_tasks`), events by item and time: an index on
 `Event(item, created_at)` if the plan needs one.
@@ -205,8 +212,9 @@ obsolete:
   another run holds), so one failing leaves its warnings for the next
   (verification, 2026-11-29: the waiting run marked them sent too). A
   retry of the mail (the outbox) goes as it was built, given up only
-  for the outbox's reasons and for somebody made a client since
-  (`mail-sending.md`; building it again without the to-dos the person
+  for the outbox's reasons, also to somebody made a client since
+  (decided 2026-12-18 by the user, verification round 36;
+  `mail-sending.md`; building it again without the to-dos the person
   can't see or that aren't stale any more, and holding it for the
   working time, decided 2026-12-04, were reversed 2026-12-17 by the user, review of the notification code). To-dos the person
   unsubscribed from since the warning are left out of the mail when

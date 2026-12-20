@@ -85,7 +85,13 @@ API first: everything the web interface does is possible through the API
   `Date` there, for every date the API takes, in bodies and queries,
   only a string "2026-12-02", not a number, nor a time or an offset,
   which pydantic's lax mode took as a date, `0` as 1970-01-01, decided
-  2026-12-02 by the user, verification round 12), what the
+  2026-12-02 by the user, verification round 12; times: `Time` there,
+  for every time of day the API takes, a check-in's `time_of_day` and
+  the settings' `working_from` and `working_until`, only a string
+  "09:00" or "09:00:30", not an offset, which was dropped ("09:00+05:00"
+  stored as 09:00 in the installation's time zone), nor a number, a 422
+  like the dates, decided 2026-12-20 by the user, verification round
+  37), what the
   models refuse (`ValidationError`) a 400 from one handler in
   `biwak/api.py`, 404 where an object's existence mustn't leak.
   Something gone meanwhile (trashed, deleted, moved where the person

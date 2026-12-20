@@ -8,9 +8,11 @@ Not pushed: what the person read in the lantern already, their own
 actions. Judged when it would go (decided 2026-11-28 by the user,
 verification round 2): outside the working time it waits for its start,
 while away it's dropped (nothing later: the lantern has it). At most one
-push per notification, given up 12 hours after it was made or, held by
-quiet hours, after the next start of the working time (decided 2026-12-17
-by the user, review of the notification code)."""
+push per notification, given up 12 hours after it's due at the latest
+(``mails.WAIT_AT_MOST`` after it was made) or, held by quiet hours, after
+the next start of the working time (decided 2026-12-17 by the user, review
+of the notification code; counted from when it's due, verification round
+36: ``expired()``)."""
 
 import datetime as dt
 import json
@@ -36,9 +38,10 @@ logger = logging.getLogger(__name__)
 
 # How long a push service keeps a push for a device which is offline
 # (decided 2026-11-22); a push not delivered meanwhile is dropped. A
-# notification isn't pushed any more this long after it was made, or after
-# the next start of the working time (``expired()``, decided 2026-12-17 by
-# the user, review of the notification code)
+# notification isn't pushed any more this long after it's due at the
+# latest, or after the next start of the working time when that's later
+# (``expired()``, decided 2026-12-17 by the user, review of the
+# notification code, and verification round 36)
 TTL = dt.timedelta(hours=12)
 # How far back ``pending()`` looks: the 12 hours after the next start of
 # the working time, a week away at most (``quiet.next_release()``)
@@ -126,7 +129,8 @@ def send_due(now=None):
     to at least one device. Judged when they'd go (specs/web-push.md,
     decided 2026-11-28): those due while the person is away are marked
     pushed without a push, those outside their working time wait for its
-    start (``TTL`` at most)."""
+    start; given up ``TTL`` after they're due at the latest or after that
+    start (``expired()``)."""
     from biwak.accounts.quiet import is_away, mails_held
 
     if not enabled():

@@ -79,6 +79,27 @@ DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 Date = Annotated[dt.date, BeforeValidator(_date_string)]
 
 
+def _time_string(value):
+    """Only "09:00" or "09:00:30": not an offset, which pydantic took and
+    dropped ("09:00+05:00" stored as 09:00 in the installation's time zone),
+    nor a number (decided 2026-12-20 by the user, verification round 37);
+    a ``time`` without a time zone as the API's own answers have it"""
+    if isinstance(value, dt.time) and value.tzinfo is None:
+        return value
+    if not isinstance(value, str) or not TIME.fullmatch(value):
+        raise PydanticCustomError(
+            "time_type", "Input should be a valid time in the format HH:MM[:SS]"
+        )
+    return value
+
+
+TIME = re.compile(r"\d{2}:\d{2}(:\d{2})?")
+# Every time of day the API takes (a check-in's, the working times;
+# specs/api-cli.md), in the installation's time zone; a wrong one is
+# ninja's 422 like every other wrong type
+Time = Annotated[dt.time, BeforeValidator(_time_string)]
+
+
 class Refused(HttpError):
     """A 400 saying what to send to go ahead: the ``asks`` (``ask()``) are
     answered as ``detail``, each reason followed by its instruction, and

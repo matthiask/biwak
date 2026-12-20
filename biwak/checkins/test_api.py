@@ -185,6 +185,30 @@ class QuestionsAPITest(APITestCase):
         )
         self.assertFalse(Item.objects.filter(title="Mine").exists())
 
+    def test_only_times_without_an_offset(self):
+        """Found 2026-12-20 (verification round 37): "09:00+05:00" was
+        stored as 09:00 in the installation's time zone; strict like the
+        dates, ninja's 422"""
+        path = f"projects/{self.project.pk}/checkins/"
+        base = {"title": "Timed", "schedule": "weekly"}
+        for time in ["09:00+05:00", "09:00Z", "9:00", "0900", 32400, "09:00:00.5"]:
+            with self.subTest(time=time):
+                response = self.post(self.ada, path, base | {"time_of_day": time})
+                self.assertEqual(response.status_code, 422, response.content)
+                response = self.patch(
+                    self.ada, f"checkins/{self.item.pk}/", {"time_of_day": time}
+                )
+                self.assertEqual(response.status_code, 422, response.content)
+        self.assertFalse(Item.objects.filter(title="Timed").exists())
+        for time, stored in [("07:30", "07:30:00"), ("07:30:15", "07:30:15")]:
+            response = self.post(self.ada, path, base | {"time_of_day": time})
+            self.assertEqual(response.status_code, 201, response.content)
+            self.assertEqual(response.json()["time_of_day"], stored)
+            response = self.patch(
+                self.ada, f"checkins/{self.item.pk}/", {"time_of_day": time}
+            )
+            self.assertEqual(response.json()["time_of_day"], stored)
+
     def test_update(self):
         response = self.patch(
             self.ada,

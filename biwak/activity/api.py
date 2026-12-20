@@ -21,6 +21,7 @@ from biwak.activity.operations import set_level_override, set_notification_setti
 from biwak.api_conventions import (
     Date,
     PersonOut,
+    Time,
     absolute,
     page_of,
     paginated,
@@ -418,8 +419,8 @@ class SettingsIn(Schema):
     )
     quiet_hours: bool | None = None
     working_days: list[int] | None = None
-    working_from: dt.time | None = None
-    working_until: dt.time | None = None
+    working_from: Time | None = None
+    working_until: Time | None = None
 
 
 def settings_out(user):

@@ -696,7 +696,14 @@ the content in a card (`card`, `card-body`, like the to-do's page, its
   change, so it's told an hour later (decided 2026-11-21: trash is
   trash, but not a way around telling), also when it comes back with its
   folder (`restore()` sets `updated_at` on everything it brings back,
-  decided 2026-11-22).
+  decided 2026-11-22). Accepted (decided 2026-12-20 by the user,
+  verification round 37): the creator's own "Done" (the page or `POST
+  docs/<id>/tell/`) in a project archived meanwhile still tells, being
+  asked on purpose; a doc that was in the trash when its project was
+  archived is told an hour after being restored in the project brought
+  back (restoring counts as a change); a project archived and brought
+  back within the hour still tells, as the project is read when the hour
+  is up.
 - The API and CLI create docs with title and text, not as drafts.
 
 ## Files
