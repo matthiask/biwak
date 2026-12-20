@@ -33,7 +33,9 @@ impossible to find afterwards.
   API's people (`is_active` on every person) and the CLI's names.
   Names without a mark too (found 2026-12-20 in verification round 37):
   the People page's teams, reactions' titles and "Who?" (`{% short_name
-  person inactive=True %}`).
+  person inactive=True %}`), and the CLI's lists of people (`biwak
+  members`, `biwak teams`, `biwak orgs show`); the handover skill
+  proposes only active members.
 - **They aren't offered** for new assignments (the people picker),
   but stay in the to-do's assignees until someone takes them out; also
   on the next to-do of a repeating one and on copies of lists and

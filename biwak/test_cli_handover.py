@@ -6,6 +6,8 @@ import re
 from biwak import test_cli
 from biwak.items import operations as ops
 from biwak.organizations import activation
+from biwak.organizations.models import Organization
+from biwak.teams import operations as team_ops
 from biwak.test_utils import person, project
 
 
@@ -22,6 +24,28 @@ class HandoverCLITest(test_cli.CLITest):
         activation.deactivate([self.gil], actor=self.root)
         output = self.biwak("todos", "show", self.todo.pk).output
         self.assertIn("Gil (inactive)", output)
+
+    def test_people_who_left_in_lists_of_people(self):
+        """ "(inactive)" after them in every list of people, as on the web
+        (specs/handover.md, verification round 37)"""
+        team_ops.create_team(name="Design team", members=[self.gil], actor=self.ada)
+        activation.deactivate([self.gil], actor=self.root)
+        self.assertIn(
+            "Gil Example (inactive)",
+            self.biwak("members", "--project", self.project.pk).output,
+        )
+        self.assertIn(
+            f"Gil Example ({self.gil.pk}, inactive)", self.biwak("teams").output
+        )
+        own = Organization.objects.own()
+        self.assertIn(
+            f"Gil Example ({self.gil.pk}, staff, inactive)",
+            self.biwak("orgs", "show", own.pk).output,
+        )
+        self.assertNotIn(
+            "Ada Example (inactive)",
+            self.biwak("members", "--project", self.project.pk).output,
+        )
 
     def test_todos_of_a_person(self):
         """Somebody's open to-dos, also after they left (handing over)"""
