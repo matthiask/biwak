@@ -8,7 +8,7 @@ decided 2026-11-28 by the user).
 **Status:** spec written (2026-11-28); rounds 1, 2 and 3 run on
 2026-11-28; round 2's questions were answered and built the same day,
 round 3's too; rounds 4 and 5 and a second check of the risks run,
-decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run, decided and built on 2026-12-03, its risks checked, decided and built the same day; round 15 run, decided and built on 2026-12-04; rounds 16 and 17 and their risks run, decided and built the same day; round 18 run, decided and built on 2026-12-05; round 19 run, decided and built on 2026-12-07; round 20 run, decided and built on 2026-12-08; round 21 run, decided and built on 2026-12-08; round 22 run, decided and built on 2026-12-09; round 23 run, decided and built on 2026-12-09, its risks checked the same day, decided and built on 2026-12-10; round 24 run, decided and built on 2026-12-10; round 25 run, decided and built on 2026-12-11; round 26 run, decided and built on 2026-12-11; round 27 run, decided and built on 2026-12-13; round 28 run, decided and built on 2026-12-13; round 29 run, decided and built on 2026-12-13; round 30 run, decided and built on 2026-12-14; round 31 run, decided and built on 2026-12-14; round 32 run, decided and built on 2026-12-14; round 33 run, decided and built on 2026-12-16; round 34 run, decided and built on 2026-12-17 (its notification items held for the review); round 35 (integrations) run, decided and built on 2026-12-17; round 36 run, decided and built on 2026-12-18. What's open now is under "Open now";
+decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run, decided and built on 2026-12-03, its risks checked, decided and built the same day; round 15 run, decided and built on 2026-12-04; rounds 16 and 17 and their risks run, decided and built the same day; round 18 run, decided and built on 2026-12-05; round 19 run, decided and built on 2026-12-07; round 20 run, decided and built on 2026-12-08; round 21 run, decided and built on 2026-12-08; round 22 run, decided and built on 2026-12-09; round 23 run, decided and built on 2026-12-09, its risks checked the same day, decided and built on 2026-12-10; round 24 run, decided and built on 2026-12-10; round 25 run, decided and built on 2026-12-11; round 26 run, decided and built on 2026-12-11; round 27 run, decided and built on 2026-12-13; round 28 run, decided and built on 2026-12-13; round 29 run, decided and built on 2026-12-13; round 30 run, decided and built on 2026-12-14; round 31 run, decided and built on 2026-12-14; round 32 run, decided and built on 2026-12-14; round 33 run, decided and built on 2026-12-16; round 34 run, decided and built on 2026-12-17 (its notification items held for the review); round 35 (integrations) run, decided and built on 2026-12-17; round 36 run, decided and built on 2026-12-18; round 37 run on 2026-12-20. What's open now is under "Open now";
 the rounds below are the history (each open list says where it was
 settled).
 
@@ -6683,3 +6683,93 @@ mail whose recipient left its projects go as built too
 0016); `mail-sending.md`, `notifications.md`, `stale-todos.md`. Round
 36's risk of the dropped event keys checked in a copy of production:
 none left.
+
+### Round 37 (2026-12-20): round 36's fixes, people and to-dos over time
+
+Four agents, read-only in the `biwak-verify-*` worktrees at `78a31508`
+(`main`, deployed): notifications, mails, digests and pushes after round
+36's fixes; the outbox's retries, the feed's first move and docs in
+archived projects; people over time (new); to-dos and check-ins over
+time. Every bug shown with a throwaway test by the agents; the lines
+read again in this session. Held: `record()` dropping `assigned` on a
+merge through every path to `update_todo()`; `add_added_counts()`
+without a current mention (clients lose it once the to-do is hidden);
+`push.expired()` with merges, revivals, people away and DST; check-ins'
+people asked without netting; nothing reads `OutgoingMail.projects` or
+`_seeing()`, migration `outbox` 0016 safe on existing rows, the decided
+retries go; no internal project or list name reaches a client across
+three projects on every page of the feed; deactivating and activating
+(sessions, tokens, calendar links, devices, subscriptions), members
+leaving, role changes, mentions; repeating to-dos (dates, clamps,
+counts, carriers, trash and archive), check-ins across DST, pausing and
+resuming, answers by mail, the purge's cascades, stale to-dos' days.
+
+**To fix**
+
+1. Previous to-do: a next to-do whose previous one was reopened and
+   then marked obsolete reads "Previous: completed … by Biwak"
+   (`items/todo.html:84-89` checks only `is_completed`);
+   `stale-todos.md`: obsolete isn't done anywhere.
+2. People who left not marked "(inactive)" (`handover.md`: "everywhere
+   people show… one rule"): the People page's teams
+   (`teams/_teams.html:27`), reactions' "Who?" and their titles
+   (`reactions/_reactions.html:20,45,98`), the CLI's `biwak members`
+   (`with_away()`, `core.py:476-483`), `biwak teams`
+   (`people.py:563-570`) and `biwak orgs show` (`people.py:365-367`).
+   The handover skill proposes assignees from `biwak members` and
+   doesn't say to leave inactive members out.
+3. To-dos page: across projects, "Assigned to" offers only members of
+   active projects (`items/by_due.py:91-93`), so somebody who left,
+   still assigned in another all-access project (a copied list keeps
+   them assigned without making them a member) or in a template, can't
+   be filtered for after their own projects are archived ("not one of
+   the available choices"); `handover.md`: the filter offers inactive
+   people so their open to-dos can be handed over. The API's
+   `--assignee` works.
+4. Stale text: `tell_added()`'s docstring (`projects/operations.py:186-189`,
+   "unless the person is in none of its projects any more"),
+   `stale-todos.md:207-208` ("and for somebody made a client since"),
+   `activity/push.py`'s module docstring, `TTL` comment and `send_due()`
+   ("12 hours after it was made").
+
+**Risks** (not shown): `purge_trash()` counting items skipped because
+their project was busy (`items/operations.py:3154-3175`, the number
+only); a to-do trashed on its own before its list is purged 30 days
+after its own trashing, gone if the list is restored later (unwritten);
+a repeating to-do completed in an archived list keeps its rule.
+
+**Questions**
+
+1. Pushes: a mention read in the lantern before its push, then an edit
+   merged in within the session, makes it unread again
+   (`notify.py:457`) and pushes "You were mentioned" 10 minutes later.
+   Reading sets `pushed_at` too ("at most once"; a new mention merged in
+   after reading isn't pushed then, as after a push)? Recommended: yes.
+2. Feed: staff's "Visible to clients" filter (`?clients=on`) nets runs
+   whose first move was internal ("from Website to Garden") where the
+   client reads "from Shop to Garden" (`feed.py:1667` checks
+   `user.is_client` only; `HiddenChainTest` says the filter nets as a
+   client's view): drop those runs for the filter too? Recommended: yes.
+3. Feed: an internal to-do moved Website → Shop (internal) → Shop's
+   visible list → back to Website's visible list within the hour: staff
+   read "moved Secret to Shared" (within Website), the client "from Shop
+   to Website", more than staff (round 33's question 12: never more
+   than staff's). Accepted as a consequence of decision 6? Recommended:
+   yes.
+4. Docs: the creator's own "Done" (page or `POST docs/<id>/tell/`) in a
+   project archived meanwhile still tells (`files/operations.py:776`);
+   a doc trashed when the project was archived is told an hour after
+   being restored in the project brought back; archived and brought back
+   within the hour tells. Accepted: an explicit "Done" tells, restoring
+   counts as a change, the check reads the project when the hour is up?
+   Recommended: yes, said in `files.md`.
+5. Home's "Waiting on others" keeps to-dos assigned to people who left
+   (`projects/home.py:42-49`): keep them as a reminder to hand them
+   over? Recommended: yes, said in `dashboard.md`.
+6. Stale to-dos: trashing and restoring a to-do on its own restarts its
+   stale clock (its events count as activity), trashing and restoring
+   its list doesn't: accepted and said in `stale-todos.md`?
+   Recommended: yes.
+7. API: a check-in's `time_of_day` with a UTC offset (`"09:00+05:00"`)
+   is stored as 09:00 in the installation's time zone
+   (`checkins/schedule.py:46`): refuse it with a 400? Recommended: yes.
