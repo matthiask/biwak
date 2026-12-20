@@ -474,10 +474,12 @@ def kind_of(person):
 
 
 def with_away(person):
-    """The name, "(away until 2026-12-03)" after people away,
-    "(integration)" after integrations"""
+    """The name, "(inactive)" after people who left, "(away until
+    2026-12-03)" after people away, "(integration)" after integrations"""
     if person.get("is_integration"):
         return f"{person['name']} (integration)"
+    if not person.get("is_active", True):
+        return f"{person['name']} (inactive)"
     if person.get("away_until"):
         return f"{person['name']} (away until {person['away_until']})"
     return person["name"]

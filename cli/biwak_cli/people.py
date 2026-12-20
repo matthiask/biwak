@@ -366,7 +366,8 @@ def show_org(data):
         click.echo(f"Sign-in: {SIGN_IN[signin].format(provider=provider)}")
     for person in data.get("people", []):
         kind = kind_of(person)
-        click.echo(f"  {person['name']} ({person['id']}, {kind})")
+        inactive = ", inactive" if not person.get("is_active", True) else ""
+        click.echo(f"  {person['name']} ({person['id']}, {kind}{inactive})")
 
 
 @orgs.command("show")
@@ -566,7 +567,11 @@ def teams(ctx, as_json):
         t.add_row(
             str(team["id"]),
             link(team["name"], team.get("url")),
-            ", ".join(f"{p['name']} ({p['id']})" for p in team["members"]),
+            ", ".join(
+                f"{p['name']} ({p['id']}"
+                f"{', inactive' if not p.get('is_active', True) else ''})"
+                for p in team["members"]
+            ),
         )
     console.print(t)
     return None

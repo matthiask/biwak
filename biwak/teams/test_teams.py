@@ -135,6 +135,17 @@ class PagesTest(TestCase):
         response = self.client.get(reverse("people") + "?inactive=1")
         self.assertNotContains(response, "Design team")
 
+    def test_people_page_marks_people_who_left(self):
+        """ "(inactive)" after them, as everywhere people show
+        (specs/handover.md, verification round 37)"""
+        self.bob.is_active = False
+        self.bob.save()
+        self.client.force_login(self.ada)
+        response = self.client.get(reverse("people"))
+        section = response.content.decode().split('id="teams"')[1]
+        self.assertRegex(section, r"Bob Example</a>\s*<span[^>]*>\(inactive\)</span>")
+        self.assertNotRegex(section, r"Cleo Example</a>\s*<span[^>]*>\(inactive\)")
+
     def test_people_page_as_external(self):
         """Externals see the teams with the members they may know, and can't
         manage them"""

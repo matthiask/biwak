@@ -31,6 +31,11 @@ impossible to find afterwards.
   and the feed's names (`feed.attach()`), the picker's labels
   (`PeopleField`, the marks through `avatar_data`'s `inactive`), the
   API's people (`is_active` on every person) and the CLI's names.
+  Names without a mark too (found 2026-12-20 in verification round 37):
+  the People page's teams, reactions' titles and "Who?" (`{% short_name
+  person inactive=True %}`), and the CLI's lists of people (`biwak
+  members`, `biwak teams`, `biwak orgs show`); the handover skill
+  proposes only active members.
 - **They aren't offered** for new assignments (the people picker),
   but stay in the to-do's assignees until someone takes them out; also
   on the next to-do of a repeating one and on copies of lists and
@@ -39,7 +44,11 @@ impossible to find afterwards.
 - **The to-dos page's "Assigned to"** offers inactive people too, after
   the active ones under "Inactive", so their open to-dos can be listed
   and handed over (`/todos/?assignee=ID`, `biwak todos --assignee ID`): an `<optgroup>`, inactive
-  members of the projects the person can open. "Nobody active" stays: to-dos
+  members of the projects the person can open, and across projects
+  also anybody assigned to open to-dos the person sees (not trashed),
+  such as somebody who left, still assigned in a copied list or a
+  template after their own projects were archived (found 2026-12-20
+  by the user, verification round 37). "Nobody active" stays: to-dos
   whose assignees are all inactive (or none) count as unowned.
 - Inactive people get no mails and no lantern entries.
 

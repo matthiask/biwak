@@ -43,15 +43,16 @@ Admins also see projects where open to-dos are left with nobody active:
 
 ## 3. Propose, one project at a time
 
-For each project, who can take over: the project's members, with who's
-away (`away_until`):
+For each project, who can take over: the project's members, with who
+left (`is_active` false) and who's away (`away_until`):
 
     biwak members --project <project> --json
 
 Propose, per project:
 
 - **New assignees** per to-do or for groups of to-dos (by list,
-  usually), from the members who aren't away; ask the user who knows
+  usually), from the active members who aren't away (people who left
+  can't be assigned); ask the user who knows
   the work, don't guess from names. Leaving: the person comes off
   the to-dos (`--replace`). Away: ask whether the new person is added
   (the to-dos come back to the person later) or replaces them.
