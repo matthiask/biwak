@@ -263,7 +263,7 @@ class FormsTest(StartDatesBase):
                 "The start date can't be after the due date.",
             ),
         ]:
-            with self.subTest(data=data):
+            with self.subTest(data=data), on("2026-11-20"):
                 response = self.client.post(
                     url, {"title": "Bad"} | data, headers=self.FRAGMENT
                 )
@@ -272,7 +272,8 @@ class FormsTest(StartDatesBase):
         self.assertFalse(Item.objects.filter(title="Bad").exists())
         # Without the script: the page's form shows it at the start field
         # (decided 2026-11-22)
-        page = self.client.post(url, {"title": "Bad", "starts_on": "2026-12-03"})
+        with on("2026-11-20"):
+            page = self.client.post(url, {"title": "Bad", "starts_on": "2026-12-03"})
         html = page.content.decode()
         self.assertRegex(
             html,

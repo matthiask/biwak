@@ -225,12 +225,12 @@ class SelectingTodosTest(E2ETestCase):
         expect(days).to_be_hidden()
         dialog.get_by_label("Set a date").check()
         expect(days).to_be_hidden()
-        date.fill("2026-12-20")
+        date.fill("2030-12-20")
         dialog.get_by_role("button", name="Save").click()
         expect(self.row(page, "One")).to_contain_text("20")
         self.assertTrue(page.url.endswith("/todos/?assignee=anybody"))
         for title in ["One", "Two", "Three"]:
-            self.assertEqual(self.todo(title).todo.due_on.isoformat(), "2026-12-20")
+            self.assertEqual(self.todo(title).todo.due_on.isoformat(), "2030-12-20")
         self.assertIsNone(self.todo("Four").todo.due_on)
         self.assertEqual(self.errors, [])
 
