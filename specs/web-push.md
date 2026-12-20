@@ -23,7 +23,10 @@ held by the working time go at its start, built 2026-11-28.
   later (the lantern has it). A push held into a time away is dropped
   too.
 - **Read in the lantern:** a push isn't sent for a notification already
-  read. A push already shown stays when it's read elsewhere (decided
+  read. A later edit merged into one read before its push makes it
+  unread again, and it's pushed then (decided 2026-12-20 by the user,
+  verification round 37: the edit may be relevant, and setting
+  `pushed_at` on reading would be more code). A push already shown stays when it's read elsewhere (decided
   2026-11-22: no silent push to close it, "let's not punish ourselves":
   Safari revokes subscriptions after a few pushes showing nothing,
   Chrome shows "This site has been updated in the background"); the

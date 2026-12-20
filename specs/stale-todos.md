@@ -128,6 +128,10 @@ cause isn't a change of the to-do. Taking somebody off the to-do,
 reopening it, moving it to another list or project and the import's
 changes of its assignees stay activity (the reopening and the move are
 activity anyway).
+**Trashing and restoring** a to-do on its own starts its clock again
+(its `trashed` and `restored` events are activity); trashing and
+restoring its list doesn't (the events are the list's). Accepted
+(decided 2026-12-20 by the user, verification round 37).
 
 One query a day (`fairy_tasks`), events by item and time: an index on
 `Event(item, created_at)` if the plan needs one.

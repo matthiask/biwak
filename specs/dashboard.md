@@ -61,7 +61,9 @@ above it, the later days keep theirs.
    in the same window, up to 10, with their assignees; "All to-dos I
    assigned". Unlike the to-dos page's "assigned by me" without those
    I'm assigned to as well: they're in the first section already
-   (decided 2026-11-22).
+   (decided 2026-11-22). To-dos assigned to people who left stay, as a
+   reminder to hand them over (decided 2026-12-20 by the user,
+   verification round 37).
 4. **Recent updates** (everyone): up to 10 feed entries
    (`activity/_entries.html`, conversations included) of the last 7
    days from two sources (decided 2026-11-21): everything in my
