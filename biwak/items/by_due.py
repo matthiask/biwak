@@ -26,7 +26,7 @@ from biwak.forms import Form
 from biwak.items import due, glance
 from biwak.items.filters import ANYBODY, assignee_choices, without_empty
 from biwak.items.models import Assignment, Item, Kind, Status
-from biwak.projects.models import Project
+from biwak.projects.models import Membership, Project
 from biwak.projects.views import project_for
 from biwak.teams.filtering import find_team, team_choices
 from biwak.teams.operations import can_see as can_see_teams
@@ -91,7 +91,23 @@ class FilterForm(Form):
         else:
             projects = Project.objects.accessible_to(user).active()
             self.fields["project"].queryset = projects
-            people = User.objects.filter(memberships__project__in=projects).distinct()
+            # Members of the active projects, and those assigned to open
+            # to-dos the person sees elsewhere: people who left, whose own
+            # projects are archived, stay in copied lists and templates
+            # until they're handed over (verification round 37)
+            assigned = Assignment.objects.filter(
+                user=OuterRef("pk"),
+                todo__completed_at__isnull=True,
+                todo__item__in=Item.objects.visible_to(user).exclude(
+                    status=Status.TRASHED
+                ),
+            )
+            people = User.objects.filter(
+                Exists(
+                    Membership.objects.filter(user=OuterRef("pk"), project__in=projects)
+                )
+                | Exists(assigned)
+            )
         self.fields["assignee"].choices = assignee_choices(
             user, people, mine=default_assignee(project, data, user) == "me"
         )

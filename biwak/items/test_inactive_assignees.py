@@ -12,7 +12,7 @@ from biwak.items.models import Item, Kind
 from biwak.organizations import activation
 from biwak.projects import operations as project_ops
 from biwak.projects.models import Membership, Project
-from biwak.test_utils import person, project
+from biwak.test_utils import external, person, project
 
 
 class InactiveAssigneesTest(TestCase):
@@ -91,6 +91,30 @@ class InactiveAssigneesTest(TestCase):
         # Still nobody active's
         response = self.client.get("/todos/?assignee=nobody")
         self.assertContains(response, "Write the copy")
+
+    def test_the_todos_page_lists_them_after_their_projects_are_archived(self):
+        """Offered while assigned to open to-dos the person sees, also when
+        they're in no active project any more: a copied list keeps them
+        assigned without making them a member (verification round 37)"""
+        shop = project("Shop", members=[self.ada])
+        copy = ops.copy_list(
+            self.todolist, project=shop, title="Launch", actor=self.ada
+        )
+        self.assertTrue(
+            Item.objects.filter(parent=copy, todo__assignees=self.gil).exists()
+        )
+        project_ops.archive_project(self.website, actor=self.ada)
+        self.client.force_login(self.ada)
+        response = self.client.get(f"/todos/?assignee={self.gil.pk}")
+        self.assertContains(
+            response, f'<option value="{self.gil.pk}" selected>Gil</option>'
+        )
+        self.assertContains(response, "Write the copy")
+        self.assertNotContains(response, "not one of the available choices")
+        # Not for somebody who sees none of them
+        self.client.force_login(external("Pia"))
+        response = self.client.get(f"/todos/?assignee={self.gil.pk}")
+        self.assertNotContains(response, f'value="{self.gil.pk}"')
 
     def test_api(self):
         self.client.force_login(self.ada)
