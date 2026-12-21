@@ -432,7 +432,8 @@ def dates(todo):
 
 
 def show_todos_by_project(data):
-    """Headings for projects, lists and groups, as the page has them"""
+    """Headings for projects, lists and groups, as the page has them, a
+    blank line above each but the first"""
     seen = None
     t = None
     for todo in data:
@@ -444,6 +445,7 @@ def show_todos_by_project(data):
         if heading != seen:
             if t is not None:
                 console.print(t)
+                console.print()
             if seen is None or heading[0] != seen[0]:
                 console.print(todo["project_name"], style="bold")
             if seen is None or heading[:2] != seen[:2]:

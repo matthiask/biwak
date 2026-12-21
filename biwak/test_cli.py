@@ -191,6 +191,22 @@ class CLICommandsTest(CLITest):
         self.assertNotIn("[dim]", output)
         self.assertIn(f"{self.project.name}\n  Launch\n    [Week 1]\n", output)
 
+    def test_a_blank_line_above_each_heading(self):
+        """Between one table and the next heading, as on the page; none
+        above the first"""
+        other = ops.create_group(todolist=self.list.todolist, title="Week 2")
+        for title, group in [("Order the tent", None), ("Book the band", other)]:
+            ops.create_todo(
+                todolist=self.list,
+                title=title,
+                creator=self.ada,
+                group=group,
+                assignees=[self.ada],
+            )
+        output = self.biwak("todos", "--mine").output
+        self.assertTrue(output.startswith(f"{self.project.name}\n"), output)
+        self.assertRegex(output, r"Order the tent[^\n]*\n\n    Week 2\n")
+
     def test_completion_scripts(self):
         for shell in ["bash", "zsh", "fish"]:
             with self.subTest(shell=shell):
