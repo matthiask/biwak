@@ -8,7 +8,7 @@ decided 2026-11-28 by the user).
 **Status:** spec written (2026-11-28); rounds 1, 2 and 3 run on
 2026-11-28; round 2's questions were answered and built the same day,
 round 3's too; rounds 4 and 5 and a second check of the risks run,
-decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run, decided and built on 2026-12-03, its risks checked, decided and built the same day; round 15 run, decided and built on 2026-12-04; rounds 16 and 17 and their risks run, decided and built the same day; round 18 run, decided and built on 2026-12-05; round 19 run, decided and built on 2026-12-07; round 20 run, decided and built on 2026-12-08; round 21 run, decided and built on 2026-12-08; round 22 run, decided and built on 2026-12-09; round 23 run, decided and built on 2026-12-09, its risks checked the same day, decided and built on 2026-12-10; round 24 run, decided and built on 2026-12-10; round 25 run, decided and built on 2026-12-11; round 26 run, decided and built on 2026-12-11; round 27 run, decided and built on 2026-12-13; round 28 run, decided and built on 2026-12-13; round 29 run, decided and built on 2026-12-13; round 30 run, decided and built on 2026-12-14; round 31 run, decided and built on 2026-12-14; round 32 run, decided and built on 2026-12-14; round 33 run, decided and built on 2026-12-16; round 34 run, decided and built on 2026-12-17 (its notification items held for the review); round 35 (integrations) run, decided and built on 2026-12-17; round 36 run, decided and built on 2026-12-18; round 37 run, decided and built on 2026-12-20. What's open now is under "Open now";
+decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run, decided and built on 2026-12-03, its risks checked, decided and built the same day; round 15 run, decided and built on 2026-12-04; rounds 16 and 17 and their risks run, decided and built the same day; round 18 run, decided and built on 2026-12-05; round 19 run, decided and built on 2026-12-07; round 20 run, decided and built on 2026-12-08; round 21 run, decided and built on 2026-12-08; round 22 run, decided and built on 2026-12-09; round 23 run, decided and built on 2026-12-09, its risks checked the same day, decided and built on 2026-12-10; round 24 run, decided and built on 2026-12-10; round 25 run, decided and built on 2026-12-11; round 26 run, decided and built on 2026-12-11; round 27 run, decided and built on 2026-12-13; round 28 run, decided and built on 2026-12-13; round 29 run, decided and built on 2026-12-13; round 30 run, decided and built on 2026-12-14; round 31 run, decided and built on 2026-12-14; round 32 run, decided and built on 2026-12-14; round 33 run, decided and built on 2026-12-16; round 34 run, decided and built on 2026-12-17 (its notification items held for the review); round 35 (integrations) run, decided and built on 2026-12-17; round 36 run, decided and built on 2026-12-18; round 37 run, decided and built on 2026-12-20; round 38 run on 2026-12-21. What's open now is under "Open now";
 the rounds below are the history (each open list says where it was
 settled).
 
@@ -6809,3 +6809,98 @@ People page's teams, reactions (`{% short_name … inactive=True %}`),
 3, "Assigned to" across projects also offers people assigned to open
 to-dos the person sees (`handover.md`, `todos.md`). The help already
 said both.
+
+### Round 38 (2026-12-21): round 37's fixes, docs, the API and CLI, who did what
+
+Four agents, read-only in the `biwak-verify-*` worktrees at `0b1b6f53`
+(`main`, deployed): round 37's fixes over time; docs and files over
+time; the API and CLI against the pages; who did what and the admin
+(new). Every bug shown with a throwaway test by the agents; the lines
+read again in this session. Held: `as_client` passed only where the
+filter is, chains across three projects, renames and the trash read
+alike for staff, clients and the filter; the `Time` type (24:00, other
+digits, newlines refused); the API's operations, permissions,
+validation, archive and trash checks against the pages; every path and
+key the CLI sends exists, `MINIMUM` (0.94.0) holds; audit names for
+pages, tokens, replies by mail, the webhook, `send_mails`,
+`fairy_tasks`, the importer, live saves and migrations, none leaking
+between requests (`CONN_MAX_AGE=0`, nothing in threads); jobs' events
+named "Biwak"; only active admins reach the admin, editable exactly
+people, organizations and message categories, through the operations;
+restoring versions and read-only docs, public links, attachments,
+older versions staff only, the docs' websockets' access.
+
+**To fix**
+
+1. To-dos page (round 37's fix 3): "Assigned to" across projects offers
+   people assigned in templates and archived projects or lists, whose
+   to-dos the page then doesn't list (`items/by_due.py:98-104` against
+   `due.todos()`, `items/due.py:135,161`): everybody who left with open
+   to-dos in an archived project stays under "Inactive" for good. The
+   same scope as `due.todos()`; `handover.md` and `todos.md` (templates
+   are the per-project page's).
+2. CLI: `biwak subscriptions --item` shows subscribers who left (and
+   "Added by") without "(inactive)" (`notifications.py:31-36`), a list
+   of people round 37 missed. See question 5 for the other names.
+3. Docs: restoring a version (and saving one) of a doc trashed between
+   the page's `item_for()` and the lock goes through in the trash, an
+   `edited` event on the trashed item (`files/operations.py:724-755`
+   without `_refuse_unwritable()`, which `update_doc()` and `tick_doc()`
+   have; round 36's risk): `Gone`, 410.
+4. CLI: `biwak reactions create ITEM "nice  work"` (two spaces) never
+   removes the reaction: the API stores it with the spaces collapsed
+   (`clean_content()`), the CLI compares the raw argument
+   (`todos.py:1046`).
+5. `auditing.md`: the tables left out of the audit log aren't all named
+   (doc versions and their co-authors, stale warnings, mentions,
+   `items_editing`, held summaries, `importer_importedobject`, sessions,
+   `django_admin_log`): one sentence, no new triggers.
+6. OpenAPI: `Time` is documented as `format: time`, which RFC 3339
+   reads with an offset, the one thing it refuses: a `pattern` for
+   "HH:MM[:SS]".
+
+**Risks** (not shown): a client's message edit (`update_message()`)
+and `update_upload()` not checking visibility again under the lock (the
+API rolls back on its final `item_for()`, the page's edit commits; its
+event is internal); a live upload into a doc trashed meanwhile (round
+36); `POST checkins/{id}/answer/` and `PATCH comments/{id}/` without a
+`base`, undoing a box ticked meanwhile; `lantern --read ITEM
+--mentions` ignoring `--mentions`; a forwarded mail's subject over 500
+characters as the title; `PUT me/notifications/ {"working_from": null}`
+a 200 where a check-in's `time_of_day: null` is a 400; "Assigned to"
+across projects without `known_to()` (holds while open assignees are
+the projects' people); "Logged actions" counting the whole table on
+every load; no test of the audit name per entry point.
+
+**Questions**
+
+1. Admin: the Django admin shows limited projects' content to admins
+   who aren't members ("Logged actions"' row data, "Outgoing mails",
+   "Reply tokens"), where `access.md` says admins don't see it without
+   joining: accepted (round 1: admins get what they need to protect the
+   data), said in `access.md` and `auditing.md`? Recommended: yes.
+2. Admin: "mail undeliverable" is an editable date in the person's
+   form, a date in the future is never cleared by a delivery
+   (`accounts/admin.py:132`, `outbox/events.py:160`): read only, cleared
+   with the existing action? Recommended: yes.
+3. Feed: a client's run split by somebody else's netted round trip
+   still reads "from Shop to Website" where staff read the move within
+   Website (`final_state()` joining runs, `feed.py:885-912`; round 37's
+   question 3 across runs): accepted, said in `feed.md`? Recommended:
+   yes.
+4. Docs: restoring a version brings its mentions back, told as the
+   restorer's: accepted ("mentioning them again tells them again"),
+   said in `files.md`? Recommended: yes.
+5. CLI and pages: people who left unmarked where they acted: the CLI's
+   comment authors, the feed's and the lantern's actors, a message's
+   "By", check-in answers, the trash's and versions' creators; the
+   to-do peek's comment authors, the project page's "· creator ·", doc
+   versions. Marked everywhere, or `handover.md` says lists of people
+   only? Recommended: the CLI everywhere through one helper
+   (`actor()`, `echo_comments()`), the three pages with the existing
+   mark.
+6. CLI: no command comments on messages, docs, files or check-in
+   answers (`biwak todos comment` reads the to-do first, a 404), though
+   `POST items/{id}/comments/` takes them; the from-mail skill proposes
+   it for messages: `biwak comments create --item ITEM TEXT
+   [--attach]`, the skill updated? Recommended: yes.
