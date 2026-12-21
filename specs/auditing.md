@@ -104,7 +104,9 @@ forever.
   (permissions, groups, content types, migrations, social apps, mail
   confirmations).
 - **Reading it:** the admin's "Logged actions" (filter by table and
-  action); for one item its "History" (the "More" menu, staff only),
+  action; every row to every admin, limited projects' content included
+  without being a member, as in "Outgoing mails" and "Reply tokens":
+  decided 2026-12-21 by the user, verification round 38, `access.md`); for one item its "History" (the "More" menu, staff only),
   which condenses it with text diffs (`feed.md`). Mentions in titles
   and texts show as on the pages, `@` and the current name of whom the
   reader may know (`mentions.plain()`; decided 2026-11-29 by the user,
