@@ -379,7 +379,12 @@ on the hot path.
   within its list) is refused when they don't see it under its list's
   lock (`_locked_todo()`, `move_todos()`: `refuse_unseen()`, `ops.Gone`;
   found 2026-11-29, verification round 9: a list hidden at the same
-  moment, the change went through on the old instance). A comment locks
+  moment, the change went through on the old instance). An edit of a
+  message or a file is refused the same way when the editor doesn't see
+  it under the lock, trashed or hidden meanwhile (`update_message()`,
+  `update_upload()`: `refuse_unseen()`, `ops.Gone`, the refused page, a
+  410 in the API; found 2026-12-21, verification round 38: the page's
+  edit committed). A comment locks
   its item's root and reads the item again: trashed meanwhile, or out
   of the author's sight, it's refused (`ops.Gone`, nobody subscribed;
   pages keep the text, mail replies are answered "no access", the API

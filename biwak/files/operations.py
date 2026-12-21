@@ -106,9 +106,12 @@ def update_message(
     item, *, actor, title=_UNCHANGED, content=_UNCHANGED, category=_UNCHANGED, base=None
 ):
     """Changes what's given; ``category`` is a ``MessageCategory`` or None.
-    ``base``: see ``items.operations.update_todo()``."""
+    ``base``: see ``items.operations.update_todo()``. ``ops.Gone`` when
+    ``actor`` doesn't see it under the lock (trashed or hidden meanwhile,
+    found 2026-12-21, verification round 38)."""
     lock_projects_of(item)
     message = Message.objects.select_for_update().get(item=item)
+    ops.refuse_unseen(item, actor)
     editing.check_base(item, base, actor=actor)
     editing.stop(item, actor)
     previous = mentions.titled(item.title, message.content)
@@ -1039,8 +1042,10 @@ def _replace_upload(item, version, *, actor):
 
 @transaction.atomic
 def update_upload(item, *, actor, title=_UNCHANGED, description=_UNCHANGED, base=None):
+    """``ops.Gone`` as for ``update_message()``"""
     lock_projects_of(item)
     upload = Upload.objects.select_for_update().get(item=item)
+    ops.refuse_unseen(item, actor)
     editing.check_base(item, base, actor=actor)
     editing.stop(item, actor)
     previous = mentions.titled(item.title, upload.description)
