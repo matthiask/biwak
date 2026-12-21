@@ -129,8 +129,11 @@ coming in are `notifications.md`.
   Their notifications stay in the lantern and are dropped (marked sent
   without a mail, `skipped`) when the mark clears. Login codes, invitations and answers to refused
   replies still go out: someone asked for them.
-- **Clearing:** when `User.email` changes, by the admin, or the admin
-  action "Mail to the selected people works again"; and by a later
+- **Clearing:** when `User.email` changes, or with the admin action
+  "Mail to the selected people works again": the date is read only in
+  the person's form (decided 2026-12-21 by the user, verification round
+  38: a date set there in the future was never cleared by a delivery);
+  and by a later
   successful delivery (decided 2026-11-28 by the user, verification
   round 2: a sign-in code got through): an `email.delivered` of a mail
   sent after the bounced one, whichever is reported first (decided

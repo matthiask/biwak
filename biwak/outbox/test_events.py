@@ -303,6 +303,32 @@ class DeliveryEventsTest(TestCase):
         self.assertIsNone(self.cleo.mail_undeliverable_at)
         self.assertIsNotNone(self.cleo.mail_cleared_at)
 
+    def test_read_only_in_the_persons_form(self):
+        """Decided 2026-12-21 by the user, verification round 38: a date
+        set in the future was never cleared by a delivery; cleared only by
+        the action"""
+        self.post(event("email.bounced", bounce=PERMANENT))
+        self.cleo.refresh_from_db()
+        marked = self.cleo.mail_undeliverable_at
+        self.client.force_login(person("Root", is_admin=True))
+        response = self.client.post(
+            f"/admin/accounts/user/{self.cleo.pk}/change/",
+            {
+                "email": self.cleo.email,
+                "full_name": self.cleo.full_name,
+                "short_name": "",
+                "language": "",
+                "is_client": "on",
+                "organization": self.cleo.organization_id,
+                "is_active": "on",
+                "mail_undeliverable_at_0": "",
+                "mail_undeliverable_at_1": "",
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        self.cleo.refresh_from_db()
+        self.assertEqual(self.cleo.mail_undeliverable_at, marked)
+
     def test_bounces_of_mails_sent_before_clearing_are_ignored(self):
         """Decided 2026-11-29 by the user (verification): a bounce reported
         late of a mail sent before the mark was cleared doesn't mark the
