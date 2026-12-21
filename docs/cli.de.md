@@ -92,6 +92,7 @@ biwak todos --list LIST --group none
 biwak todos assign 12 13 14 --to 7 --replace
 biwak todos comment TODO "Der Plan" --attach plan.pdf
 biwak comments --item TODO
+biwak comments create --item MESSAGE "Einverstanden"
 biwak comments update COMMENT "Der neue Text"
 biwak comments delete COMMENT
 biwak checkins due

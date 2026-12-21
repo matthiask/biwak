@@ -1799,6 +1799,14 @@ def visibility_switch(request, item_id: int, data: SwitchIn):
 # The trash ----------------------------------------------------------------
 
 
+@router.get("items/{item_id}/", response=ItemOut)
+def item_detail(request, item_id: int):
+    """Any item, as far as every kind has it: its project, kind and
+    visibility (for ``biwak comments create``, decided 2026-12-21 by the
+    user, verification round 38)"""
+    return item_out(item_for(request, item_id))
+
+
 @router.delete("items/{item_id}/", response=ItemOut)
 def item_trash(request, item_id: int):
     """Moves the item (with what's in it) to the trash for 30 days; clients

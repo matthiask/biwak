@@ -59,8 +59,8 @@ you aren't a member of), and what's in it:
 
 `biwak search` finds earlier to-dos and messages about the same thing
 (the sender's name, the subject's words): if one exists, propose a
-comment there instead (`biwak todos comment <todo> <text> --attach
-<file>`) or ask. When the project or list isn't clear, ask; don't guess.
+comment there instead (`biwak comments create --item <id> <text>
+--attach <file>`, on a to-do or a message) or ask. When the project or list isn't clear, ask; don't guess.
 
 ## 3. Propose
 
