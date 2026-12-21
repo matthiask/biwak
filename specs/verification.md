@@ -8,7 +8,7 @@ decided 2026-11-28 by the user).
 **Status:** spec written (2026-11-28); rounds 1, 2 and 3 run on
 2026-11-28; round 2's questions were answered and built the same day,
 round 3's too; rounds 4 and 5 and a second check of the risks run,
-decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run, decided and built on 2026-12-03, its risks checked, decided and built the same day; round 15 run, decided and built on 2026-12-04; rounds 16 and 17 and their risks run, decided and built the same day; round 18 run, decided and built on 2026-12-05; round 19 run, decided and built on 2026-12-07; round 20 run, decided and built on 2026-12-08; round 21 run, decided and built on 2026-12-08; round 22 run, decided and built on 2026-12-09; round 23 run, decided and built on 2026-12-09, its risks checked the same day, decided and built on 2026-12-10; round 24 run, decided and built on 2026-12-10; round 25 run, decided and built on 2026-12-11; round 26 run, decided and built on 2026-12-11; round 27 run, decided and built on 2026-12-13; round 28 run, decided and built on 2026-12-13; round 29 run, decided and built on 2026-12-13; round 30 run, decided and built on 2026-12-14; round 31 run, decided and built on 2026-12-14; round 32 run, decided and built on 2026-12-14; round 33 run, decided and built on 2026-12-16; round 34 run, decided and built on 2026-12-17 (its notification items held for the review); round 35 (integrations) run, decided and built on 2026-12-17; round 36 run, decided and built on 2026-12-18; round 37 run, decided and built on 2026-12-20; round 38 run on 2026-12-21. What's open now is under "Open now";
+decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run, decided and built on 2026-12-03, its risks checked, decided and built the same day; round 15 run, decided and built on 2026-12-04; rounds 16 and 17 and their risks run, decided and built the same day; round 18 run, decided and built on 2026-12-05; round 19 run, decided and built on 2026-12-07; round 20 run, decided and built on 2026-12-08; round 21 run, decided and built on 2026-12-08; round 22 run, decided and built on 2026-12-09; round 23 run, decided and built on 2026-12-09, its risks checked the same day, decided and built on 2026-12-10; round 24 run, decided and built on 2026-12-10; round 25 run, decided and built on 2026-12-11; round 26 run, decided and built on 2026-12-11; round 27 run, decided and built on 2026-12-13; round 28 run, decided and built on 2026-12-13; round 29 run, decided and built on 2026-12-13; round 30 run, decided and built on 2026-12-14; round 31 run, decided and built on 2026-12-14; round 32 run, decided and built on 2026-12-14; round 33 run, decided and built on 2026-12-16; round 34 run, decided and built on 2026-12-17 (its notification items held for the review); round 35 (integrations) run, decided and built on 2026-12-17; round 36 run, decided and built on 2026-12-18; round 37 run, decided and built on 2026-12-20; round 38 run, decided and built on 2026-12-21. What's open now is under "Open now";
 the rounds below are the history (each open list says where it was
 settled).
 
@@ -6911,3 +6911,29 @@ with the existing action; 3 and 4 accepted, said in `feed.md` and
 `files.md`; 5 marked everywhere, the CLI through one helper, the
 three pages with the existing mark; 6 `biwak comments create --item
 ITEM TEXT [--attach]`, the from-mail skill updated.
+
+**Built (2026-12-21, `fix55-docs`):** to fix 3, `save_version()` and
+`restore_doc_version()` refuse under the doc's lock (`Gone`, 410,
+`TrashedMeanwhileVersionsTest`, `files.md`); to fix 1, `due.py`'s
+`across_projects()` scopes "Assigned to" as the page lists
+(`handover.md`, `todos.md`); decisions 3 and 4 in `feed.md` and
+`files.md`.
+
+**Built (2026-12-21, `fix55-admin`):** decision 2, `mail_undeliverable_at`
+read only (`mail-sending.md`); to fix 5, `auditing.md` names every table
+without a trigger (also Django's and allauth's tables nobody changes,
+the outbox and inbound mails); decision 1 in `access.md` and
+`auditing.md`; to fix 6, `Time` documented with a pattern
+(`api-cli.md`).
+
+**Built (2026-12-21, `fix55-cli`):** to fix 2 and decision 5, the CLI's
+`name()` marks people who left wherever it names them (also public
+links, invitations, tokens' makers, `docs tell`), the peek, the project
+page's docs and files and a doc's versions with `{% short_name …
+inactive=True %}` (`handover.md`, the help's orientation chapter); to
+fix 4, the CLI collapses a reaction's spaces; decision 6, `biwak
+comments create --item ITEM TEXT [--attach]` with a new `GET
+items/{id}/` (`item_for()`, `api-cli.md`), the from-mail skill and the
+help's CLI chapter; CLI 0.104.0, `MINIMUM` unchanged. Asked by the user
+the same day: blank lines above `biwak todos`' headings and between
+`biwak items history`'s changes.
