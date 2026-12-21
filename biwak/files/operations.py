@@ -725,8 +725,11 @@ def save_pending():
 def save_version(item, *, actor):
     """ "Save as a version": what's typed so far as a version of its own.
     Raises ``DocReadOnly`` for read-only docs, like the other saves
-    (decided 2026-11-28)."""
+    (decided 2026-11-28), ``ops.Gone`` for a doc trashed after the request
+    read it (``_refuse_unwritable()``, found 2026-12-21, verification
+    round 38)."""
     doc = _locked(item)
+    _refuse_unwritable(item, actor)
     if doc.read_only:
         raise DocReadOnly
     return _save(item, doc, actor=actor, new_version=True)
@@ -740,8 +743,10 @@ def restore_doc_version(item, version, *, actor):
     the version before (decided 2026-11-29 by the user, verification round
     6: applied to the typing as a diff, the restore kept others' typing in
     it and lost typing in a block it removed). ``CurrentVersion`` for the
-    newest."""
+    newest, ``ops.Gone`` for a doc trashed after the request read it
+    (``_refuse_unwritable()``, found 2026-12-21, verification round 38)."""
     doc = _locked(item)
+    _refuse_unwritable(item, actor)
     if version.doc_id != doc.pk:
         raise ValueError("The version belongs to another doc")
     if doc.read_only:

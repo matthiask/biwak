@@ -599,7 +599,9 @@ the content in a card (`card`, `card-body`, like the to-do's page, its
   exactly; typing not saved yet is saved first, into the version before
   (decided 2026-11-29 by the user, `collaboration.md`); the current
   version not at all, a 400 in the API (decided 2026-11-29 by the user,
-  verification round 6).
+  verification round 6). The mentions it brings back are told as the
+  restorer's, as if they had mentioned them: mentioning them again tells
+  them again (decided 2026-12-21 by the user, verification round 38).
   The versions' titles are read with the doc as item, as the heading
   beside them: mentions with the current names (decided 2026-12-11 by
   the user, verification round 25: stored labels, `notifications.md`).
@@ -812,7 +814,10 @@ as the page says it, and `docs tell` prints them (CLI 0.93.1); answered meanwhil
 round 9, 2026-11-29: a 200 telling nobody, the left out unsaid). A
 doc's `PATCH` (and a tick) by somebody who can't see or change it
 anymore is refused under the doc's lock: 410 (verification round 9:
-the save went through, then a 404 rolled it back).
+the save went through, then a 404 rolled it back); so are restoring a
+version and "Save as a version" of a doc trashed meanwhile, the page's
+"This isn't here anymore…" (found 2026-12-21, verification round 38:
+saved in the trash, an `edited` event on the trashed doc).
 Empty uploads (files, versions, attachments) are a 400 ("The submitted
 file is empty."), as the pages' forms refuse them (decided 2026-11-28 by
 the user, verification round 2: the API stored them); the pages'

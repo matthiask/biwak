@@ -464,7 +464,8 @@ see, `/projects/<pk>/todos/` per project; "To-dos" in the top bar.
   list's filter, also in an archived project or a template, which have
   no members or aren't active (decided 2026-11-28 by the user,
   verification round 3; across projects the members of the active
-  projects and those assigned to open to-dos the person sees,
+  projects and those assigned to open to-dos the page lists, not in
+  templates, archived projects or lists, verification round 38,
   `handover.md`); "Nobody
   active" is nobody or only deactivated people), assigned by (anybody or
   me: to anybody else, Basecamp's "assigned by me"; decided 2026-11-22: a

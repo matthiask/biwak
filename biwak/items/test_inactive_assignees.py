@@ -116,6 +116,36 @@ class InactiveAssigneesTest(TestCase):
         response = self.client.get(f"/todos/?assignee={self.gil.pk}")
         self.assertNotContains(response, f'value="{self.gil.pk}"')
 
+    def test_the_todos_page_leaves_out_those_it_wouldnt_list(self):
+        """Not offered for to-dos the page doesn't list across projects: in
+        a template, an archived project or an archived list (found
+        2026-12-21, verification round 38: offered under "Inactive" for
+        good, listing nothing)"""
+        self.client.force_login(self.ada)
+        option = f'value="{self.gil.pk}"'
+        self.assertContains(self.client.get("/todos/"), option)
+        for change, undo in [
+            (
+                lambda: Project.objects.filter(pk=self.website.pk).update(
+                    is_template=True
+                ),
+                lambda: Project.objects.filter(pk=self.website.pk).update(
+                    is_template=False
+                ),
+            ),
+            (
+                lambda: project_ops.archive_project(self.website, actor=self.ada),
+                lambda: project_ops.unarchive_project(self.website, actor=self.ada),
+            ),
+        ]:
+            change()
+            response = self.client.get("/todos/")
+            self.assertNotContains(response, option)
+            # The project's own page still offers them
+            response = self.client.get(f"/projects/{self.website.pk}/todos/")
+            self.assertContains(response, option)
+            undo()
+
     def test_api(self):
         self.client.force_login(self.ada)
         data = self.client.get(f"/api/v1/todos/{self.todo.pk}/").json()
