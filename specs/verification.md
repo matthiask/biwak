@@ -6904,3 +6904,10 @@ every load; no test of the audit name per entry point.
    `POST items/{id}/comments/` takes them; the from-mail skill proposes
    it for messages: `biwak comments create --item ITEM TEXT
    [--attach]`, the skill updated? Recommended: yes.
+
+**Decided** (2026-12-21, the user): all as recommended: 1 accepted,
+said in `access.md` and `auditing.md`; 2 the date read only, cleared
+with the existing action; 3 and 4 accepted, said in `feed.md` and
+`files.md`; 5 marked everywhere, the CLI through one helper, the
+three pages with the existing mark; 6 `biwak comments create --item
+ITEM TEXT [--attach]`, the from-mail skill updated.
