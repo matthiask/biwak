@@ -73,7 +73,10 @@ its item's.
   doc if the person may write in it (`live.access()`, 404 else), in
   the doc's project whatever the URL's (found 2026-11-29, verification
   round 6: an editor left open across a move to another project got a
-  404);
+  404); trashed or out of the person's reach while the file was stored,
+  it's refused under the lock as the doc's other writes (`Gone`, 410,
+  the file deleted again; found 2026-12-18, verification round 36: linked
+  to the trashed doc);
   `Attachment.objects.visible_to()` lets a draft's creator see its
   attachments. Once linked
   an attachment stays with its item. Unlinked ones are visible only to
