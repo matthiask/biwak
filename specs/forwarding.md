@@ -20,7 +20,9 @@ address avoids having to pick among many. Decided with the user
   member whose address the server couldn't confirm gets a short answer
   saying why; clients and outsiders get nothing (decided 2026-11-22:
   no mails to outsiders, failing quietly is fine).
-- **What's kept:** the forwarded mail's subject, the original sender,
+- **What's kept:** the forwarded mail's subject (cut to 500 characters,
+  a title's maximum, so filing without a title never fails on it;
+  checked 2026-12-21, verification round 38), the original sender,
   date and recipients when they can be read from the forward (the
   common forward formats of Outlook, Gmail, Apple Mail; else the
   forwarder's mail as it is), the text (HTML through the paste

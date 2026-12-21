@@ -123,7 +123,10 @@ API first: everything the web interface does is possible through the API
   out what doesn't change instead of sending null."; decided 2026-11-29
   by the user, verification round 5: it emptied the text). A check-in's
   `"paused": null` too (2026-11-29, verification round 6: ignored while
-  the other fields' nulls were refused). The CLI repeating a
+  the other fields' nulls were refused), and any field of `PUT
+  me/notifications/` but the ignored `weekly_todos` (2026-12-21,
+  verification round 38: taken as unchanged; the CLI never sends null
+  there). The CLI repeating a
   request after logging in again sends its files from their start (they
   were uploaded empty).
   Empty uploads are a 400, as the pages' forms refuse them (decided

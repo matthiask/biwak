@@ -100,7 +100,10 @@ def upload(*, project, file, uploaded_by, item=None):
     before the project's lock is taken (``stored()``), the row after: a
     doc's in the project the doc is in under the lock (it may have moved
     while the file was stored; found 2026-11-29, verification round 10:
-    saved in its old project), ``Gone`` when it's gone."""
+    saved in its old project), ``Gone`` when it's gone, or trashed or out
+    of the person's reach meanwhile, as the doc's other writes
+    (``_refuse_unwritable()``; found 2026-12-18, verification round 36:
+    linked to a trashed doc)."""
     attachment = stored(project=project, file=file, uploaded_by=uploaded_by, item=item)
     if item is None:
         locks.lock_projects(project)
@@ -110,6 +113,9 @@ def upload(*, project, file, uploaded_by, item=None):
         # By id: the doc's project now, whatever the request read
         if (project_id := locks.lock_projects_of(item.pk).get(item.pk)) is None:
             raise Gone
+        from biwak.files.operations import _refuse_unwritable
+
+        _refuse_unwritable(item, uploaded_by)
         attachment.project_id = project_id
     attachment.save()
     if item is not None:

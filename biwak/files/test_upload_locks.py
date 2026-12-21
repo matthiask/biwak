@@ -149,6 +149,38 @@ class LiveDocUploadMovedMeanwhileTest(TestCase):
         )
 
 
+class LiveDocUploadTrashedMeanwhileTest(TestCase):
+    """The editor's attachment into a doc trashed while the file was
+    stored is refused under the lock, as the doc's other writes
+    (``_refuse_unwritable()``; found 2026-12-18, verification round 36:
+    linked to the trashed doc), and its file deleted again"""
+
+    def test_refused(self):
+        ada = person("Ada")
+        p = project(members=[ada])
+        doc = ops.create_doc(project=p, title="Minutes", creator=ada)
+        real_stored = attachments.stored
+        files = []
+
+        def stored(**kwargs):
+            with locks.meanwhile():
+                ops.trash(Item.objects.get(pk=doc.pk), actor=ada)
+            attachment = real_stored(**kwargs)
+            files.append((attachment.file.storage, attachment.file.name))
+            return attachment
+
+        self.client.force_login(ada)
+        with mock.patch.object(attachments, "stored", stored):
+            response = self.client.post(
+                f"/projects/{p.pk}/attachments/?item={doc.pk}",
+                {"file": SimpleUploadedFile("photo.png", PNG)},
+            )
+        self.assertEqual(response.status_code, 410)
+        self.assertFalse(Attachment.objects.filter(item=doc).exists())
+        storage, name = files[0]
+        self.assertFalse(storage.exists(name))
+
+
 class SeveralFilesOnTheUploadPageTest(TestCase):
     """The upload page (without JavaScript) takes several files: all are
     stored before the first takes the lock, which the request holds until

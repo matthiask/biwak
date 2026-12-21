@@ -6,7 +6,9 @@ from django.conf import settings
 from django.test import override_settings
 
 from biwak.files.models import Attachment
+from biwak.forwarding import operations
 from biwak.forwarding.models import ForwardedMail
+from biwak.forwarding.support import sample
 from biwak.forwarding.test_operations import FilingTestCase
 from biwak.items import operations as ops
 from biwak.items.models import Item
@@ -135,3 +137,41 @@ class ForwardedAPITest(FilingTestCase):
         self.assertEqual(self.client.delete(url).status_code, 204)
         self.assertFalse(ForwardedMail.objects.exists())
         self.assertEqual(self.client.delete(url).status_code, 404)
+
+
+class LongSubjectTest(FilingTestCase):
+    """A subject over the title's 500 characters is cut to 500 when the
+    mail is stored (``parse._subject()``): filed without a title it's the
+    title as it is, no error (checked 2026-12-21, verification round 38)"""
+
+    def forwarded(self):
+        return operations.store(
+            self.ada,
+            sample(
+                "outlook_en.eml",
+                replace=[("Revised quote for the landing page", "Quote " * 100)],
+            ),
+        )
+
+    def test_through_the_api(self):
+        forwarded = self.forwarded()
+        self.client.force_login(self.ada)
+        response = self.client.post(
+            f"/api/v1/forwarded/{forwarded.pk}/file/",
+            {"kind": "message", "project_id": self.project.pk},
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 201, response.content)
+        self.assertEqual(response.json()["title"], ("Quote " * 100)[:500])
+
+    def test_on_the_page(self):
+        forwarded = self.forwarded()
+        self.client.force_login(self.ada)
+        url = f"/forwarded/{forwarded.pk}/message/"
+        form = self.client.get(url).context["form"]
+        self.assertEqual(form["title"].value(), ("Quote " * 100)[:500])
+        response = self.client.post(
+            url, {"title": form["title"].value(), "project": self.project.pk}
+        )
+        self.assertEqual(response.status_code, 302, response.content)
+        self.assertEqual(Item.objects.get(kind="message").title, ("Quote " * 100)[:500])
