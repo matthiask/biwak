@@ -91,7 +91,9 @@ API first: everything the web interface does is possible through the API
   "09:00" or "09:00:30", not an offset, which was dropped ("09:00+05:00"
   stored as 09:00 in the installation's time zone), nor a number, a 422
   like the dates, decided 2026-12-20 by the user, verification round
-  37), what the
+  37; documented in the OpenAPI schema with a `pattern`, not `format:
+  time`, which RFC 3339 reads with an offset, found 2026-12-21,
+  verification round 38), what the
   models refuse (`ValidationError`) a 400 from one handler in
   `biwak/api.py`, 404 where an object's existence mustn't leak.
   Something gone meanwhile (trashed, deleted, moved where the person
