@@ -62,6 +62,9 @@ class FeedCLITest(test_cli.CLITest):
         self.assertIn("  Title: Order the tent → Order the tents", result.output)
         self.assertIn("  Notes:\n    + One\n    + Two", result.output)
         self.assertIn("  Assigned: Ada Example", result.output)
+        # A blank line between the changes, none above the first
+        self.assertTrue(result.output.startswith("2026-11-28 00:30 · Ada\n"))
+        self.assertIn("Ada Example\n\n2026-11-28 00:30 · Ada\n", result.output)
         data = json.loads(self.biwak("items", "history", todo.pk, "--json").stdout)
         self.assertEqual([c["label"] for c in data], ["Assigned", "Notes", "Title"])
         self.assertEqual(data[0]["person"]["id"], self.ada.pk)

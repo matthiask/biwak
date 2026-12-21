@@ -237,9 +237,11 @@ def items_history(item, as_json):
         return echo_json(data)
     if not data:
         click.echo("Nothing recorded yet.")
-    for change in data:
+    for index, change in enumerate(data):
         person = change["person"]
         who = name(person, short=True) if person else change["person_name"]
+        if index:
+            click.echo()
         click.echo(f"{when(change['when'])} · {who}")
         if change["diff"]:
             click.echo(f"  {change['label']}:")
