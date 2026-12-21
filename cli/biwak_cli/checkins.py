@@ -14,6 +14,7 @@ from biwak_cli.core import (
     echo_linked,
     json_option,
     link,
+    name,
     names,
     need,
     paginate,
@@ -56,7 +57,7 @@ def checkins(ctx, project, as_json):
 def show_answers(occurrence):
     click.echo(f"\n{occurrence['date']} (#{occurrence['id']})")
     for answer in occurrence["answers"]:
-        click.echo(f"\n{answer['author']['name']}:")
+        click.echo(f"\n{name(answer['author'])}:")
         click.echo(answer["content"])
     if occurrence["missing"]:
         click.echo(f"\nHasn't answered yet: {names(occurrence['missing'])}")

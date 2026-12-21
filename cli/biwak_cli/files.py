@@ -21,6 +21,8 @@ from biwak_cli.core import (
     echo_linked,
     json_option,
     link,
+    name,
+    names,
     need,
     paginate,
     people_ids,
@@ -217,7 +219,7 @@ def trash(project, as_json):
             str(item["id"]),
             item["kind"],
             link(item["title"], item["url"]),
-            item["creator"]["short_name"],
+            name(item["creator"], short=True),
             clients(item),
         )
     console.print(t)
@@ -237,7 +239,7 @@ def items_history(item, as_json):
         click.echo("Nothing recorded yet.")
     for change in data:
         person = change["person"]
-        who = person["short_name"] if person else change["person_name"]
+        who = name(person, short=True) if person else change["person_name"]
         click.echo(f"{when(change['when'])} · {who}")
         if change["diff"]:
             click.echo(f"  {change['label']}:")
@@ -602,7 +604,7 @@ def docs_versions(doc_id, as_json):
             str(version["id"]),
             version["title"],
             when(version["created_at"]),
-            version["created_by"]["short_name"],
+            name(version["created_by"], short=True),
             "current" if version["is_current"] else "",
         )
     console.print(t)
@@ -643,8 +645,7 @@ def doc_tell(doc_id, also, note, as_json):
         return echo_json(data)
     click.echo(f"Told about #{doc_id}.")
     if left_out := data.get("left_out"):
-        names = ", ".join(person["short_name"] for person in left_out)
-        click.echo(f"Not told, they can't see it anymore: {names}.")
+        click.echo(f"Not told, they can't see it anymore: {names(left_out)}.")
     return None
 
 

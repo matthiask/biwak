@@ -35,7 +35,15 @@ impossible to find afterwards.
   the People page's teams, reactions' titles and "Who?" (`{% short_name
   person inactive=True %}`), and the CLI's lists of people (`biwak
   members`, `biwak teams`, `biwak orgs show`); the handover skill
-  proposes only active members.
+  proposes only active members. Also where they acted, not only in
+  lists of people (decided 2026-12-21 by the user, verification round
+  38): the CLI names everybody through `name()` in
+  `cli/biwak_cli/core.py` (subscribers and who added them, comment,
+  message and answer authors, the feed's and the lantern's actors, the
+  trash's creators, histories, doc versions, public links, invitations,
+  integration tokens), the pages the to-do peek's comment authors, the
+  project page's "· creator ·" and doc versions (`{% short_name person
+  inactive=True %}`).
 - **They aren't offered** for new assignments (the people picker),
   but stay in the to-do's assignees until someone takes them out; also
   on the next to-do of a repeating one and on copies of lists and

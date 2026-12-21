@@ -4,11 +4,15 @@ import json
 import re
 
 from biwak import test_cli
+from biwak.accounts.middleware import set_user_name
+from biwak.activity import mentions
+from biwak.activity.operations import subscribe
+from biwak.audit.models import LoggedAction
 from biwak.items import operations as ops
 from biwak.organizations import activation
 from biwak.organizations.models import Organization
 from biwak.teams import operations as team_ops
-from biwak.test_utils import person, project
+from biwak.test_utils import check_in_answers, person, project
 
 
 class HandoverCLITest(test_cli.CLITest):
@@ -139,3 +143,43 @@ class HandoverCLITest(test_cli.CLITest):
         self.assertIn(f"Moved #{self.todo.pk} Copy.", output)
         self.todo.refresh_from_db()
         self.assertEqual(self.todo.project, other)
+
+    def test_people_who_left_where_they_acted(self):
+        """ "(inactive)" after them wherever the CLI names them, not only
+        in lists of people (decided 2026-12-21 by the user, verification
+        round 38)"""
+        subscribe(person("Bob"), self.todo, added_by=self.gil)
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.add_comment(
+                self.todo, author=self.gil, content=f"Hi {mentions.syntax(self.ada)}"
+            )
+        message = ops.create_message(
+            project=self.project, title="Hello", creator=self.gil
+        )
+        doc = ops.create_doc(project=self.project, title="Notes", creator=self.gil)
+        trashed = ops.create_message(
+            project=self.project, title="Old", creator=self.gil
+        )
+        ops.trash(trashed, actor=self.ada)
+        LoggedAction.objects.all().delete()
+        set_user_name(self.gil)
+        ops.update_todo(self.todo, actor=self.gil, title="Copy again")
+        [answer] = check_in_answers(self.project, [self.gil])
+        activation.deactivate([self.gil], actor=self.root)
+        # Subscribed, and who added somebody
+        output = self.biwak("subscriptions", "--item", self.todo.pk).output
+        self.assertRegex(output, r"\d +Gil Example \(inactive\)")
+        self.assertRegex(output, r"Bob Example +Gil Example \(inactive\)")
+        for args, text in [
+            (("comments", "--item", self.todo.pk), "Gil Example (inactive), "),
+            (("feed",), "Gil (inactive)"),
+            (("lantern",), "Gil (inactive)"),
+            (("messages", "--project", self.project.pk), "Gil (inactive)"),
+            (("messages", "show", message.pk), "By: Gil Example (inactive)"),
+            (("checkins", "show", answer.parent_id), "Gil Example (inactive):"),
+            (("trash", "--project", self.project.pk), "Gil (inactive)"),
+            (("items", "history", self.todo.pk), "· Gil (inactive)"),
+            (("docs", "versions", doc.pk), "Gil (inactive)"),
+        ]:
+            with self.subTest(args):
+                self.assertIn(text, self.biwak(*args).output)
