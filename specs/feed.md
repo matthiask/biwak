@@ -151,7 +151,10 @@ From the events (`biwak/activity/`, `notifications.md`);
   project (decided 2026-12-20 by the user, verification round 37: an
   internal to-do through Shop's lists back into Website's visible list
   read "from Shop to Website" for the client, a move within Website for
-  staff); assignments, removals and shares everybody
+  staff; a client's run split by somebody else's netted round trip in
+  between still reads "from Shop to Website" where staff read the move
+  within Website, accepted, decided 2026-12-21 by the user, verification
+  round 38); assignments, removals and shares everybody
   once, oldest first ("Pack – assigned to Bob, Dan", "taken on" only
   where its actor alone is assigned; merged removals of assignees
   "Ada removed people from 2 to-dos", decided 2026-12-14 by the user,

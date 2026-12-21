@@ -599,7 +599,9 @@ the content in a card (`card`, `card-body`, like the to-do's page, its
   exactly; typing not saved yet is saved first, into the version before
   (decided 2026-11-29 by the user, `collaboration.md`); the current
   version not at all, a 400 in the API (decided 2026-11-29 by the user,
-  verification round 6).
+  verification round 6). The mentions it brings back are told as the
+  restorer's, as if they had mentioned them: mentioning them again tells
+  them again (decided 2026-12-21 by the user, verification round 38).
   The versions' titles are read with the doc as item, as the heading
   beside them: mentions with the current names (decided 2026-12-11 by
   the user, verification round 25: stored labels, `notifications.md`).
