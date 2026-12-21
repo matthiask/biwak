@@ -469,6 +469,22 @@ class APITest(QuietBase):
                 )
                 self.assertEqual(response.status_code, 400)
 
+    def test_null_is_a_400(self):
+        """As a check-in's ``PATCH`` answers it (found 2026-12-21,
+        verification round 38: a 200, the field left as it was)"""
+        for field in ["working_from", "working_until", "quiet_hours", "level"]:
+            with self.subTest(field=field):
+                response = self.call(
+                    "put", self.ada, "me/notifications/", {field: None}
+                )
+                self.assertEqual(response.status_code, 400, response.content)
+                self.assertEqual(
+                    response.json(),
+                    {
+                        "detail": "Leave out what doesn't change instead of sending null."
+                    },
+                )
+
     def test_away(self):
         for user in [self.ada, self.cleo]:
             with self.subTest(user=user):

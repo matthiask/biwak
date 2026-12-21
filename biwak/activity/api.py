@@ -448,8 +448,16 @@ def settings_detail(request):
 
 @notifications_router.put("me/notifications/", response=SettingsOut)
 def settings_update(request, data: SettingsIn):
-    """Changes what's given"""
+    """Changes what's given; null is a 400, as everywhere (found
+    2026-12-21, verification round 38: taken as unchanged)"""
     personal(request)
+    if any(
+        getattr(data, field) is None
+        for field in data.model_fields_set - {"weekly_todos"}
+    ):
+        raise HttpError(
+            400, _("Leave out what doesn't change instead of sending null.")
+        )
     set_notification_settings(
         request.user,
         level=data.level,
