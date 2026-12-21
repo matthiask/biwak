@@ -584,6 +584,54 @@ class APITest(Fixture):
         self.assertEqual(self.fresh(self.comment).content, "Giraffe")
         self.assertEqual(self.fresh(self.internal).content, "Zebra")
 
+    def test_a_tick_meanwhile_isnt_undone(self):
+        """``base_version``, the comment's ``version`` as read: ticked
+        since, the edit is a 409 like a doc's, as the page's form refuses
+        it; without it, saved as before (decided 2026-12-21, verification
+        round 38)"""
+        for author, ticker in [(self.ada, self.bob), (self.cleo, self.ada)]:
+            comment = ops.add_comment(self.todo, author=author, content="- [ ] Pegs")
+            _token, secret = APIToken.create_for(user=author, title="T", access="read")
+            listed = self.client.get(
+                f"/api/v1/items/{self.todo.pk}/comments/",
+                headers={"authorization": f"Bearer {secret}"},
+            ).json()["results"]
+            version = next(c for c in listed if c["id"] == comment.pk)["version"]
+            ops.tick(
+                self.todo,
+                actor=ticker,
+                index=0,
+                version=checklists.text_hash("- [ ] Pegs"),
+                comment=comment,
+            )
+            response = self.api(
+                "patch",
+                comment,
+                author,
+                {"content": "- [ ] Pegs, all of them", "base_version": version},
+            )
+            self.assertEqual(response.status_code, 409, response.content)
+            self.assertIn("Changed by someone", response.json()["detail"])
+            self.assertEqual(self.fresh(comment).content, "- [x] Pegs")
+            # The version as it is now, or none
+            version = self.fresh(comment)
+            response = self.api(
+                "patch",
+                comment,
+                author,
+                {
+                    "content": "- [x] Pegs, all",
+                    "base_version": editing.comment_version(version),
+                },
+            )
+            self.assertEqual(response.status_code, 200, response.content)
+            self.assertEqual(
+                response.json()["version"], checklists.text_hash("- [x] Pegs, all")
+            )
+            response = self.api("patch", comment, author, {"content": "- [ ] Pegs"})
+            self.assertEqual(response.status_code, 200, response.content)
+            self.assertEqual(self.fresh(comment).content, "- [ ] Pegs")
+
 
 class MentionsTest(Fixture):
     """Mentions added by editing a comment tell and subscribe the person

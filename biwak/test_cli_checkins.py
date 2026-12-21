@@ -16,6 +16,7 @@ from biwak.items import operations as item_ops
 from biwak.items.models import Item
 from biwak.organizations import activation
 from biwak.projects.models import Membership
+from biwak.richtext import checklists
 from biwak.test_utils import person
 
 
@@ -78,6 +79,38 @@ class CheckinCLITest(test_cli.CLITest):
         # Changing it
         self.biwak("checkins", "answer", self.item.pk, "Better")
         self.assertEqual(Item.objects.get(kind="answer").answer.content, "Better")
+
+    def test_a_tick_meanwhile_isnt_undone(self):
+        """``--version``, the answer's version as read (``--json``): ticked
+        since, answering again is refused (decided 2026-12-21, verification
+        round 38)"""
+        data = json.loads(
+            self.biwak(
+                "checkins", "answer", self.item.pk, "--json", input="- [ ] Tent"
+            ).stdout
+        )
+        answer = Item.objects.get(pk=data["id"])
+        item_ops.tick(
+            answer, actor=self.bob, index=0, version=checklists.text_hash("- [ ] Tent")
+        )
+        result = self.biwak(
+            "checkins", "answer", self.item.pk, "--version", data["version"],
+            input="- [ ] Tent, big",
+        )  # fmt: skip
+        self.assertNotEqual(result.exit_code, 0)
+        self.assertIn("Changed by Bob", result.output)
+        answer.answer.refresh_from_db()
+        self.assertEqual(answer.answer.content, "- [x] Tent")
+        # The version as listed
+        data = json.loads(self.biwak("checkins", "show", self.item.pk, "--json").stdout)
+        version = data["occurrences"][0]["answers"][0]["version"]
+        result = self.biwak(
+            "checkins", "answer", self.item.pk, "--version", version,
+            input="- [x] Tent, big",
+        )  # fmt: skip
+        self.assertEqual(result.exit_code, 0, result.output)
+        answer.answer.refresh_from_db()
+        self.assertEqual(answer.answer.content, "- [x] Tent, big")
 
     def test_answer_an_older_occurrence_with_attachments(self):
         ops.ask_due(now=at("2027-03-29 09:00"))

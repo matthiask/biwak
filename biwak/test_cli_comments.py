@@ -58,6 +58,37 @@ class CommentsCLITest(test_cli.CLITest):
         self.assertIn(f"Deleted comment {self.mine.pk}.", output)
         self.assertIsNotNone(Comment.objects.get(pk=self.mine.pk).deleted_at)
 
+    def test_a_tick_meanwhile_isnt_undone(self):
+        """``--version``, the comment's version as read (``--json``): ticked
+        since, the edit is refused (decided 2026-12-21, verification round
+        38)"""
+        self.make()
+        comment = ops.add_comment(self.todo, author=self.ada, content="- [ ] Pegs")
+        data = json.loads(
+            self.biwak("comments", "--item", self.todo.pk, "--json").stdout
+        )
+        version = next(c for c in data if c["id"] == comment.pk)["version"]
+        ops.tick(self.todo, actor=self.bob, index=0, version=version, comment=comment)
+        result = self.biwak(
+            "comments", "update", comment.pk, "--version", version,
+            input="- [ ] Pegs, all",
+        )  # fmt: skip
+        self.assertNotEqual(result.exit_code, 0)
+        self.assertIn("Changed by someone", result.output)
+        self.assertEqual(Comment.objects.get(pk=comment.pk).content, "- [x] Pegs")
+        # What the API answered
+        data = json.loads(
+            self.biwak(
+                "comments", "update", comment.pk, "--json", input="- [x] Pegs"
+            ).stdout
+        )
+        result = self.biwak(
+            "comments", "update", comment.pk, "--version", data["version"],
+            input="- [x] Pegs, all",
+        )  # fmt: skip
+        self.assertEqual(result.exit_code, 0, result.output)
+        self.assertEqual(Comment.objects.get(pk=comment.pk).content, "- [x] Pegs, all")
+
     def test_only_ones_own(self):
         self.make()
         for args in [("update", self.bobs.pk, "x"), ("delete", self.bobs.pk)]:

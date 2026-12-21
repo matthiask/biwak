@@ -186,8 +186,10 @@ by editing built 2026-12-02.
   at all (the expression index on `content`).
 - **API:** `PATCH comments/{id}/` (`content`) and `DELETE comments/{id}/`
   (answering the comment, `deleted: true`); comments carry `edited_at`,
-  `deleted` and `deleted_at`. **CLI** (0.100.0): `biwak comments --item
-  ITEM`, `comments update COMMENT [TEXT]`, `comments delete COMMENT`;
+  `deleted`, `deleted_at` and `version`, which `base_version` sends back
+  (changed since, a 409; `specs/editor.md`, "Stale saves").
+  **CLI** (0.100.0): `biwak comments --item
+  ITEM`, `comments update COMMENT [TEXT] [--version V]`, `comments delete COMMENT`;
   `show --comments` prints each comment's ID, "edited" and "(deleted)".
 
 ## Lists, groups and ordering

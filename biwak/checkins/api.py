@@ -43,6 +43,7 @@ from biwak.checkins.models import (
     QuestionMail,
     mail_mode,
 )
+from biwak.items import editing
 from biwak.items.api import item_for as any_item_for
 from biwak.items.models import Item, Kind
 from biwak.items.views import restored_note
@@ -326,6 +327,10 @@ class AnswerOut(ItemOut):
     content: str
     content_html: str
     reactions: list[ReactionOut]
+    version: str = Field(
+        description="The answer's version, to send back as ``base_version``"
+        " when answering again: changed since (a box ticked), it's a 409."
+    )
 
 
 def answer_out(answer, user):
@@ -336,6 +341,7 @@ def answer_out(answer, user):
         "content": answer.content,
         "content_html": html(answer.content, item),
         "reactions": reactions_out(item, None, user),
+        "version": editing.answer_version(answer),
     }
 
 
@@ -443,6 +449,12 @@ class AnswerIn(Schema):
         " (else 400, saying what it shows). Clients whose answer is in the"
         " trash answer anew, this is ignored.",
     )
+    base_version: str | None = Field(
+        default=None,
+        description="The ``version`` of the answer you change, as you read"
+        " it: changed since (a box ticked, or edited elsewhere), refused"
+        " (409); without it, saved over whatever it is now.",
+    )
 
 
 @router.post("checkins/{question_id}/answer/", response=AnswerOut)
@@ -466,7 +478,14 @@ def answer_create(request, question_id: int, data: AnswerIn):
             occurrence=occurrence,
             show_to_clients=data.show_to_clients,
             answer=data.answer_id,
+            base=data.base_version,
         )
+    except editing.StaleEdit as exc:
+        # As a doc's ``base_version`` (decided 2026-12-21, verification
+        # round 38: a box ticked meanwhile was undone)
+        raise HttpError(
+            409, editing.changed_message(request.user, item.project, exc.who, exc.when)
+        ) from exc
     except ops.RestoringShows as exc:
         raise Refused(
             ask(

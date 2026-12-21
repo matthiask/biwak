@@ -166,6 +166,14 @@ Ein Befehl mit mehreren IDs (`biwak todos assign 12 13 14`, `biwak todos
 obsolete 12 13`, `biwak todos keep 12 13`, `biwak files move 31 32`)
 ändert alle oder, wenn sich eine davon nicht ändern lässt, keine.
 
+`biwak docs update` speichert nicht über eine neuere Version, die
+jemand inzwischen gespeichert hat. Einen Kommentar bearbeiten oder
+nochmals antworten tut dasselbe mit `--version` und der `version` dessen,
+was du gelesen hast (`--json`): Hat sich der Text seither geändert, ist
+zum Beispiel eine Checkbox abgehakt, wird es abgelehnt, statt das
+rückgängig zu machen (`biwak comments update COMMENT "Der neue Text"
+--version VERSION`).
+
 Teams sind eine Abkürzung der Webseiten: Der Name eines Teams in einem
 Text oder unter den Zugewiesenen, über die CLI, die API oder eine
 Antwort per Mail geschickt, wird nicht aufgelöst. `biwak teams show

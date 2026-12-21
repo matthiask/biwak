@@ -155,6 +155,13 @@ A command given several IDs (`biwak todos assign 12 13 14`, `biwak todos
 obsolete 12 13`, `biwak todos keep 12 13`, `biwak files move 31 32`)
 changes all of them or, when one of them can't be changed, none.
 
+`biwak docs update` doesn't save over a newer version somebody saved
+meanwhile. Editing a comment or answering again does the same with
+`--version` and the `version` of what you read (`--json`): when the
+text changed since, a box ticked for instance, it is refused instead of
+undoing that (`biwak comments update COMMENT "The new text" --version
+VERSION`).
+
 Teams are a shortcut of the web pages: a team's name in a text or
 among the assignees sent through the CLI, the API or a reply by mail
 isn't expanded. `biwak teams show TEAM` lists its members; send them

@@ -1006,13 +1006,22 @@ def comment_create(item_id, text, attach, as_json):
 @comments.command("update")
 @click.argument("comment_id", metavar="COMMENT", type=int)
 @click.argument("text", required=False)
+@click.option(
+    "--version",
+    help="The comment's version as you read it (`version` in --json):"
+    " refused if it changed since, a box ticked (default: not checked).",
+)
 @json_option
-def comment_update(comment_id, text, as_json):
+def comment_update(comment_id, text, version, as_json):
     """Edit your COMMENT: its new TEXT (Markdown) or standard input. It
     shows "edited"; only people it newly mentions are told."""
     if text is None:
         text = click.get_text_stream("stdin").read()
-    data = request("PATCH", f"comments/{comment_id}/", json={"content": text})
+    data = request(
+        "PATCH",
+        f"comments/{comment_id}/",
+        json={"content": text, "base_version": version},
+    )
     if as_json:
         return echo_json(data)
     click.echo(f"Edited comment {comment_id}.")

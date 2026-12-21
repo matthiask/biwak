@@ -132,10 +132,15 @@ def checkin_show(question_id, limit, as_json):
     help="Staff: your answer in the trash: restore it although clients"
     " will see what they didn't when it was trashed.",
 )
+@click.option(
+    "--version",
+    help="Your answer's version as you read it (`version` in --json):"
+    " refused if it changed since, a box ticked (default: not checked).",
+)
 @attach_option
 @json_option
 def checkin_answer(
-    question_id, text, occurrence, answer_id, show_to_clients, attach, as_json
+    question_id, text, occurrence, answer_id, show_to_clients, version, attach, as_json
 ):
     """Answer QUESTION (or change your answer, --answer one of two); TEXT
     (Markdown) or standard input. Staff's answer in the trash comes back:
@@ -155,6 +160,7 @@ def checkin_answer(
             "occurrence_id": occurrence,
             "answer_id": answer_id,
             "show_to_clients": show_to_clients,
+            "base_version": version,
         },
         options={"show_to_clients": add("--show-to-clients", "answer")},
     )

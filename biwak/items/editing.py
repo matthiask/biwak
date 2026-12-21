@@ -98,6 +98,12 @@ def version(item):
     return checklists.text_hash(_title_and_text(item))
 
 
+def answer_version(answer):
+    """``version()`` of a check-in answer read with its item (the API's
+    ``version``), without reading it again"""
+    return checklists.text_hash(f"{answer.item.title}\n{answer.content}")
+
+
 def check_base(item, base, *, actor):
     """Raises ``StaleEdit`` if the title and text changed since the form
     (which carried ``base``) opened; no ``base``, no check. Call it with
