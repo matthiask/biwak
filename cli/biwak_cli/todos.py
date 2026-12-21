@@ -1043,6 +1043,9 @@ def reactions_create(todo_id, content, comment_id, event_id, as_json):
         where = f" on completing #{todo_id}"
     else:
         path, where = f"items/{todo_id}/reactions/", f" on #{todo_id}"
+    # As the API stores it (``clean_content()``), to compare it (found
+    # 2026-12-21, verification round 38: "nice  work" was never removed)
+    content = " ".join(content.split())
     mine = any(r["mine"] and r["content"] == content for r in request("GET", path))
     method = "DELETE" if mine else "POST"
     reactions = request(method, path, json={"content": content})
