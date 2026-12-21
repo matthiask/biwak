@@ -2,8 +2,11 @@
 (GitHub issue #12); the CLI test case is the one of test_cli.py"""
 
 import json
+import tempfile
+from pathlib import Path
 
 from biwak import test_cli
+from biwak.files.models import Attachment
 from biwak.items import operations as ops
 from biwak.items.models import Comment
 from biwak.test_utils import person
@@ -62,3 +65,51 @@ class CommentsCLITest(test_cli.CLITest):
             self.assertNotEqual(result.exit_code, 0)
             self.assertIn("your own comments", result.output)
         self.assertEqual(Comment.objects.get(pk=self.bobs.pk).content, "Zebra")
+
+    def test_create_on_any_item(self):
+        """``comments create --item`` on what can have comments, not only
+        to-dos (decided 2026-12-21 by the user, verification round 38)"""
+        message = ops.create_message(
+            project=self.project, title="News", creator=self.ada, visible=True
+        )
+        result = self.biwak("comments", "create", "--item", message.pk, "Giraffe")
+        self.assertEqual(result.exit_code, 0, result.output)
+        self.assertIn(f"Commented on #{message.pk}.", result.output)
+        self.assertIn("Clients can see this comment.", result.stderr)
+        self.assertEqual(Comment.objects.get(item=message).content, "Giraffe")
+        # From standard input, with a file, as JSON
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        plan = Path(directory.name) / "plan.pdf"
+        plan.write_bytes(b"%PDF-1.7")
+        data = json.loads(
+            self.biwak(
+                "comments",
+                "create",
+                "--item",
+                message.pk,
+                "--attach",
+                plan,
+                "--json",
+                input="Zebra\n",
+            ).stdout
+        )
+        self.assertTrue(data["content"].startswith("Zebra\n\n[plan.pdf](attachment:"))
+        self.assertEqual(Attachment.objects.get().item_id, message.pk)
+        # What can't have comments, and what a client doesn't see
+        result = self.biwak("comments", "create", "--item", self.list.pk, "Hi")
+        self.assertIn("Lists and folders have no comments.", result.output)
+        internal = ops.create_message(
+            project=self.project, title="Ours", creator=self.ada
+        )
+        cleo = person("Cleo", client=True)
+        self.project.memberships.create(user=cleo)
+        result = self.biwak(
+            "comments", "create", "--item", internal.pk, "Hi", user=cleo
+        )
+        self.assertNotEqual(result.exit_code, 0)
+        self.assertIn("404", result.output)
+        self.assertFalse(Comment.objects.filter(item=internal).exists())
+        result = self.biwak("comments", "create", "Hi")
+        self.assertNotEqual(result.exit_code, 0)
+        self.assertIn("--item", result.output)

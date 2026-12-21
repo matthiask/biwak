@@ -11,6 +11,7 @@ from biwak_cli.core import (
     echo_linked,
     json_option,
     link as linked,
+    name,
     need,
     request,
     table,
@@ -53,7 +54,7 @@ def public_links(ctx, as_json):
             linked(item["title"], item.get("url")),
             str(item["project_id"]),
             when(link["expires_at"]),
-            link["created_by"]["short_name"],
+            name(link["created_by"], short=True),
             link["url"],
             clients(item),
         )

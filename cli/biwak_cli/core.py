@@ -304,7 +304,7 @@ _zone = None
 
 
 def _remember_zone(name):
-    global _zone  # noqa: PLW0603
+    global _zone  # ruff: ignore[global-statement]
     if name and (_zone is None or _zone.key != name):
         try:
             _zone = ZoneInfo(name)
@@ -335,7 +335,7 @@ def echo_comments(comments, reactions=None):
     for comment in comments:
         edited = ", edited" if comment.get("edited_at") else ""
         click.echo(
-            f"\n{comment['author']['name']}, {when(comment['created_at'])}{edited}"
+            f"\n{name(comment['author'])}, {when(comment['created_at'])}{edited}"
             f" (comment {comment['id']}):"
         )
         click.echo("(deleted)" if comment.get("deleted") else comment["content"])
@@ -418,7 +418,7 @@ _client = False
 
 
 def _remember_client(value):
-    global _client  # noqa: PLW0603
+    global _client  # ruff: ignore[global-statement]
     if value is not None:
         _client = value == "1"
 
@@ -444,10 +444,18 @@ def client_marker(item):
     return f" {shown}" if (shown := clients(item)) else ""
 
 
+def name(person, *, short=False):
+    """A person's name (``short``: the short name), "(inactive)" after
+    people who left, wherever the CLI names somebody (specs/handover.md;
+    decided 2026-12-21 by the user, verification round 38)"""
+    shown = person["short_name" if short else "name"]
+    return shown if person.get("is_active", True) else f"{shown} (inactive)"
+
+
 def actor(event):
     """Who did it: an event's ``actor`` is null when Biwak itself acted
     (stale to-dos marked obsolete, the importer), named as the pages do"""
-    return event["actor"]["short_name"] if event["actor"] else "Biwak"
+    return name(event["actor"], short=True) if event["actor"] else "Biwak"
 
 
 def names(people, *, away=False, notes=False):
@@ -455,15 +463,13 @@ def names(people, *, away=False, notes=False):
     "(away until 2026-12-03)" after people away, with ``notes`` their note
     too"""
 
-    def name(p):
-        if not p.get("is_active", True):
-            return f"{p['short_name']} (inactive)"
-        if away and p.get("away_until"):
+    def one(p):
+        if away and p.get("is_active", True) and p.get("away_until"):
             note = f": {p['away_note']}" if notes and p.get("away_note") else ""
             return f"{p['short_name']} (away until {p['away_until']}{note})"
-        return p["short_name"]
+        return name(p, short=True)
 
-    return ", ".join(name(p) for p in people)
+    return ", ".join(one(p) for p in people)
 
 
 def kind_of(person):
@@ -478,11 +484,9 @@ def with_away(person):
     2026-12-03)" after people away, "(integration)" after integrations"""
     if person.get("is_integration"):
         return f"{person['name']} (integration)"
-    if not person.get("is_active", True):
-        return f"{person['name']} (inactive)"
-    if person.get("away_until"):
+    if person.get("is_active", True) and person.get("away_until"):
         return f"{person['name']} (away until {person['away_until']})"
-    return person["name"]
+    return name(person)
 
 
 attach_option = click.option(

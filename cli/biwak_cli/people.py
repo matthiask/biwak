@@ -13,6 +13,7 @@ from biwak_cli.core import (
     kind_of,
     link,
     message_option,
+    name,
     name_given,
     notify_option,
     request,
@@ -185,9 +186,9 @@ def invitations(ctx, as_json):
     for invitation in data:
         t.add_row(
             str(invitation["person"]["id"]),
-            invitation["person"]["name"],
+            name(invitation["person"]),
             invitation["email"],
-            (invitation["invited_by"] or {}).get("name", ""),
+            name(invitation["invited_by"]) if invitation["invited_by"] else "",
             when(invitation["invited_at"], date=True),
             ", ".join(str(pk) for pk in invitation["project_ids"]),
         )

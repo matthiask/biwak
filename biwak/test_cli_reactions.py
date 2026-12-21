@@ -30,6 +30,16 @@ class ReactionsCLITest(test_cli.CLITest):
         )
         self.assertFalse(Reaction.objects.exists())
 
+    def test_toggles_with_spaces(self):
+        """The API stores the reaction with its spaces collapsed, the CLI
+        compares it so (verification round 38: it never removed one)"""
+        self.make()
+        self.biwak("reactions", "create", self.todo.pk, "nice  work")
+        self.assertEqual(Reaction.objects.get().content, "nice work")
+        output = self.biwak("reactions", "create", self.todo.pk, " nice  work").output
+        self.assertIn("Removed your nice work", output)
+        self.assertFalse(Reaction.objects.exists())
+
     def test_react_to_a_comment_and_json(self):
         self.make()
         data = json.loads(

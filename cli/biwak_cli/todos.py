@@ -969,8 +969,8 @@ def checklists_tick(item_id, index, uncheck, comment_id, version, as_json):
 @json_option
 @click.pass_context
 def comments(ctx, item_id, as_json):
-    """Comments; without a command those of --item, oldest first. Edit and
-    delete your own."""
+    """Comments; without a command those of --item, oldest first. Comment
+    on any item, edit and delete your own."""
     if ctx.invoked_subcommand is not None:
         return None
     need(item_id, "--item")
@@ -980,6 +980,26 @@ def comments(ctx, item_id, as_json):
     if data and clients(data[0]):
         click.echo(clients(data[0]))
     echo_comments(data, show_reactions)
+    return None
+
+
+@comments.command("create")
+@click.option("--item", "item_id", type=int, required=True, help="The item's ID.")
+@click.argument("text", required=False)
+@attach_option
+@json_option
+def comment_create(item_id, text, attach, as_json):
+    """Comment on --item (a to-do, message, doc, file or check-in answer);
+    TEXT (Markdown) or standard input"""
+    if text is None:
+        text = click.get_text_stream("stdin").read()
+    item = request("GET", f"items/{item_id}/")
+    warn_clients(item["visible_to_clients"], "Clients can see this comment.")
+    text = with_attachments(item["project_id"], text, attach)
+    data = request("POST", f"items/{item_id}/comments/", json={"content": text})
+    if as_json:
+        return echo_json(data)
+    click.echo(f"Commented on #{item_id}.")
     return None
 
 
@@ -1045,6 +1065,9 @@ def reactions_create(todo_id, content, comment_id, event_id, as_json):
         where = f" on completing #{todo_id}"
     else:
         path, where = f"items/{todo_id}/reactions/", f" on #{todo_id}"
+    # As the API stores it (``clean_content()``), to compare it (found
+    # 2026-12-21, verification round 38: "nice  work" was never removed)
+    content = " ".join(content.split())
     mine = any(r["mine"] and r["content"] == content for r in request("GET", path))
     method = "DELETE" if mine else "POST"
     reactions = request(method, path, json={"content": content})

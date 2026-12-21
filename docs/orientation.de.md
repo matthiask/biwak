@@ -457,7 +457,9 @@ Push-Benachrichtigungen werden gelöscht, und sie kann sich
 nicht mehr anmelden, während bleibt, was sie getan hat. Ihre To-dos
 bleiben ihr zugewiesen, als inaktiv markiert, bis jemand sie übergibt;
 Erwähnungen zeigen ihren Namen, ebenfalls als inaktiv markiert, neu
-erwähnen kann man sie aber nicht. Auch wer darauf wartet, aktiviert
+erwähnen kann man sie aber nicht. Überall sonst, wo sie genannt
+wird, bei dem, was sie getan hat, und im CLI, ist sie ebenfalls als
+inaktiv markiert. Auch wer darauf wartet, aktiviert
 zu werden, lässt sich deaktivieren („Deaktivieren…“ unter „Inaktiv“ oder
 auf der Seite der Person): Die Person kommt zu „Ehemalige“, ohne
 je aktiviert zu werden.

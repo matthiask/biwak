@@ -12,6 +12,7 @@ from biwak_cli.core import (
     echo_linked,
     json_option,
     link,
+    name,
     request,
     table,
     terminate,
@@ -21,7 +22,7 @@ from biwak_cli.core import (
 
 def token_line(token):
     used = token["last_used_on"] or "never used"
-    by = f" by {token['created_by']['name']}" if token.get("created_by") else ""
+    by = f" by {name(token['created_by'])}" if token.get("created_by") else ""
     return (
         f"{token['title']} ({token['id']}, {token['access']}, made"
         f" {when(token['created_at'], date=True)}{by}, last used: {used})"
@@ -173,7 +174,7 @@ def integration_tokens(ctx, integration, as_json):
             token["title"],
             token["access"],
             when(token["created_at"], date=True),
-            token["created_by"]["name"] if token.get("created_by") else "",
+            name(token["created_by"]) if token.get("created_by") else "",
             token["last_used_on"] or "never",
         )
     console.print(t)

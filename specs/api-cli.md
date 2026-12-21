@@ -249,7 +249,12 @@ decided 2026-11-22 (`cli-style.md`):
   `biwak checkins`, `biwak links`, `biwak members`, `biwak projects`,
   `biwak people`, `biwak teams`, `biwak bookmarks`, `biwak invitations`,
   `biwak checklists` (an item's boxes, `editor.md`), `biwak comments`
-  (an item's; editing and deleting one's own, `core.md`),
+  (an item's; editing and deleting one's own, `core.md`; `comments
+  create --item ITEM TEXT [--attach FILE]` on any item that has
+  comments, through `GET items/{id}/` for its project and visibility,
+  decided 2026-12-21 by the user, verification round 38: only `todos
+  comment` commented, on to-dos alone, and the from-mail skill proposed
+  it for messages),
   `biwak public-links`, `biwak forwarded`, `biwak orgs`, `biwak devices`
   (push notifications', `web-push.md`).
 - **The group alone lists** (`invoke_without_command`, as `gov

@@ -1571,6 +1571,7 @@ class CLIClientWarningsTest(CLITest):
         """The warnings of commands clients may use too"""
         commands = [
             ("todos", "comment", self.todo.pk, "Which one?"),
+            ("comments", "create", "--item", self.todo.pk, "And this?"),
             ("checkins", "answer", self.question.pk, "Fine"),
             ("messages", "create", self.project.pk, "News", "Hi", "--visible"),
             ("subscriptions", "add", self.todo.pk, "--people", self.bob.pk),
@@ -1588,6 +1589,7 @@ class CLIClientWarningsTest(CLITest):
         self.assertEqual(
             self.warnings(self.ada),
             [
+                "Clients can see this comment.",
                 "Clients can see this comment.",
                 "Clients can see this answer.",
                 "Clients can see this message.",

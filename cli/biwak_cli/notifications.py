@@ -11,6 +11,7 @@ from biwak_cli.core import (
     echo_json,
     json_option,
     link,
+    name,
     need,
     paginate,
     request,
@@ -32,8 +33,8 @@ def show_subscribers(data):
         added_by = row["added_by"]
         t.add_row(
             str(row["person"]["id"]),
-            row["person"]["name"],
-            added_by["name"] if added_by else "",
+            name(row["person"]),
+            name(added_by) if added_by else "",
         )
     console.print(t)
 
