@@ -6,7 +6,8 @@
   {% for comment in comments %}
     <div class="wb-peek-comment">
       <div class="small text-body-secondary">
-        <strong>{% short_name comment.author %}</strong> · {{ comment.created_at|moment }}{% edited comment %}
+        <strong>{% short_name comment.author inactive=True %}</strong> ·
+        {{ comment.created_at|moment }}{% edited comment %}
       </div>
       {% if comment.deleted_at %}
         <p class="wb-comment-deleted">{% translate "Deleted comment" %}</p>

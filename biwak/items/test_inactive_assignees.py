@@ -201,6 +201,25 @@ class InactiveAssigneesTest(TestCase):
         self.assertEqual(list(copy.todo.assignees.all()), [self.gil])
         self.assertFalse(Subscription.objects.filter(item=copy, user=self.gil).exists())
 
+    def test_where_they_acted(self):
+        """ "(inactive)" after the names of people who left where they
+        acted too: the to-do peek's comments, the project page's docs and
+        files, a doc's versions (decided 2026-12-21 by the user,
+        verification round 38)"""
+        hal = person("Hal")
+        self.website.memberships.create(user=hal)
+        ops.add_comment(self.todo, author=hal, content="Zebra")
+        doc = ops.create_doc(project=self.website, title="Notes", creator=hal)
+        activation.deactivate([hal], actor=self.root)
+        self.client.force_login(self.ada)
+        for url in [
+            reverse("todo_peek", args=[self.todo.pk]),
+            self.website.get_absolute_url(),
+            reverse("doc_versions", args=[doc.pk]),
+        ]:
+            with self.subTest(url=url):
+                self.assertContains(self.client.get(url), "Hal (inactive)")
+
 
 class MovedIntoALimitedProjectTest(TestCase):
     """Gil, deactivated, assigned in the all-access Website without being a
