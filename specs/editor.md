@@ -106,7 +106,7 @@ Decided 2026-11-21: an open edit form is more important than a tick.
   the API answers with them: changed since, a 409 with "Changed by …"
   (`editing.changed_message()`), as a doc's; without it, saved as before,
   so older CLIs keep working (decided 2026-12-21, verification round 38:
-  the CLI's edit undid a box ticked meanwhile). The CLI sends it with
+  the CLI's edit undid a box ticked meanwhile). The CLI (0.105.0) sends it with
   `--version` (`biwak comments update`, `biwak checkins answer`), the
   `version` of the `--json` it read or got back. To-dos', messages' and
   files' API saves aren't checked.
