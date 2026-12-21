@@ -41,7 +41,9 @@ top-level `created_at` for `--until`, not its event's (decided
 `POST /api/v1/lantern/unread/` with `item_id` marks an item's entry
 unread as the menu does (`lantern.unread()`, never mailed), `biwak
 lantern --mark-unread ITEM` (decided 2026-11-28 by the user,
-verification round 2).
+verification round 2). `--mentions` with `--read ITEM` or
+`--mark-unread ITEM` is refused, as `--until` without `--all` (decided
+2026-12-21, verification round 38: it was ignored).
 
 - **The menu** (`base.html`, fetched from `/lantern/menu/` when opened;
   `frontend/lantern.js` fetches the count on every page and when told):

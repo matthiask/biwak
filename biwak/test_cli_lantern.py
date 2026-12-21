@@ -90,3 +90,8 @@ class LanternCLITest(test_cli.CLITest):
         )
         result = self.biwak("lantern", "--read", self.todo.pk, "--until", until)
         self.assertEqual(result.exit_code, 1)
+        # Refused, not ignored (decided 2026-12-21, verification round 38)
+        for option in ["--read", "--mark-unread"]:
+            result = self.biwak("lantern", option, self.todo.pk, "--mentions")
+            self.assertEqual(result.exit_code, 1)
+            self.assertIn("--mentions goes with --all", result.output)

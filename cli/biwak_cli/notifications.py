@@ -364,6 +364,8 @@ def lantern(unread, mentions, read_item, read_all, until, unread_item, limit, as
         terminate("One of --read, --all and --mark-unread.")
     if until is not None and not read_all:
         terminate("--until goes with --all.")
+    if mentions and (read_item is not None or unread_item is not None):
+        terminate("--mentions goes with --all or listing, not one ITEM.")
     if unread_item is not None:
         data = request("POST", "lantern/unread/", json={"item_id": unread_item})
         if as_json:
