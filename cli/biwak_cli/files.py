@@ -457,8 +457,10 @@ def files_trash(item_ids, project, as_json):
     help="Save as; the file's name by default.",
 )
 @click.option("--version", type=int, help="An older version's ID (staff).")
-def file_download(file_id, output, version):
-    """Download FILE, the current version unless --version says otherwise"""
+@click.option("--force", is_flag=True, help="Overwrite a file of the same name.")
+def file_download(file_id, output, version, force):
+    """Download FILE, the current version unless --version says otherwise;
+    a file of the same name is kept unless --force"""
     data = request("GET", f"files/{file_id}/")
     chosen = (
         next((v for v in data["versions"] if v["id"] == version), None)
@@ -468,6 +470,8 @@ def file_download(file_id, output, version):
     if chosen is None:
         terminate(f"File #{file_id} has no version #{version} for you.")
     target = output or chosen["name"]
+    if not force and os.path.lexists(target):
+        terminate(f"{target} already exists: --force overwrites it.")
     path = (
         f"files/{file_id}/download/"
         if chosen["is_current"]

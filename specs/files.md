@@ -831,7 +831,10 @@ the user, verification round 20: the reference was code, the file
 deleted the next day),
 `biwak messages --project ID [--order latest|newest]`, `biwak messages show|create`,
 `biwak files --project ID [--folder FOLDER]` (with "Order:"), `biwak folders
-create|update|move|order`, `biwak files upload|replace|download`, `biwak docs
+create|update|move|order`, `biwak files upload|replace|download`
+(`download` keeps a file of the same name, the file's or `--output`'s,
+unless `--force`; decided 2026-12-21, verification round 38: it was
+overwritten silently), `biwak docs
 show|create|update` (`update` in `$EDITOR`), `biwak docs versions DOC`
 and `biwak docs restore-version DOC VERSION` (staff; decided 2026-11-29 by
 the user, verification round 6, `api-cli.md`; nested in `docs`, the user,
