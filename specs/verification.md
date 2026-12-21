@@ -6937,3 +6937,19 @@ items/{id}/` (`item_for()`, `api-cli.md`), the from-mail skill and the
 help's CLI chapter; CLI 0.104.0, `MINIMUM` unchanged. Asked by the user
 the same day: blank lines above `biwak todos`' headings and between
 `biwak items history`'s changes.
+
+**Risks addressed (2026-12-21, asked by the user; `fix56-locks`,
+`fix56-cli`):** round 38's message and file edits checked under the
+lock (`refuse_unseen()`, for everybody, as `_replace_upload()`), round
+36's live upload into a doc trashed meanwhile refused (`Gone`); a
+forwarded mail's subject was already cut to 500 when parsed (tests
+added, `forwarding.md`); `null` in `PUT me/notifications/` a 400 as in
+the other updates; `base_version` on comment edits and answers (409,
+`version` in their outputs, the CLI's `--version`, `editor.md`: to-dos',
+messages' and files' API saves still have none); `biwak files download`
+keeps an existing file unless `--force`; `biwak lantern` refuses
+`--mentions` with one ITEM; CLI 0.105.0, `MINIMUM` unchanged. Still
+open, accepted as harmless: the purge's count, a to-do trashed before
+its list purged on its own 30 days, a repeat completed in an archived
+list keeping its rule, "Logged actions" counting the whole table, no
+test of the audit name per entry point, `known_to()` across projects.
