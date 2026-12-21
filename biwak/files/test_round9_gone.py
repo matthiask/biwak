@@ -138,3 +138,54 @@ class TellAPIMeanwhileTest(TellFixture, TestCase):
         self.assertLessEqual(
             Event.objects.filter(item=self.doc, action=Action.SHARED).count(), 1
         )
+
+
+class TrashedMeanwhileVersionsTest(TestCase):
+    """Restoring a version and "Save as a version" of a doc trashed after
+    the request read it (found 2026-12-21, verification round 38: saved in
+    the trash, an ``edited`` event on the trashed doc): ``Gone``, 410"""
+
+    def setUp(self):
+        self.ada = person("Ada")
+        self.project = project(members=[self.ada])
+        self.doc = ops.create_doc(
+            project=self.project, title="Plan", content="One", creator=self.ada
+        )
+        operations.update_doc(self.doc, actor=self.ada, content="Two", new_version=True)
+        self.old = self.doc.doc.versions.last()
+        self.client.force_login(self.ada)
+
+    def trash(self):
+        ops.trash(Item.objects.get(pk=self.doc.pk), actor=self.ada)
+
+    def edits(self):
+        return Event.objects.filter(item=self.doc, action=Action.EDITED).count()
+
+    def assertUnchanged(self, before):
+        self.assertEqual(Item.objects.get(pk=self.doc.pk).doc.versions.count(), 2)
+        self.assertEqual(self.edits(), before)
+
+    def test_restoring_on_the_page(self):
+        before = self.edits()
+        with meanwhile(operations, "restore_doc_version", self.trash):
+            response = self.client.post(
+                f"/docs/{self.doc.pk}/versions/{self.old.pk}/restore/"
+            )
+        self.assertEqual(response.status_code, 410, response.content)
+        self.assertUnchanged(before)
+
+    def test_restoring_through_the_api(self):
+        _token, secret = APIToken.create_for(user=self.ada, title="T", access="write")
+        before = self.edits()
+        with meanwhile(operations, "restore_doc_version", self.trash):
+            response = self.client.post(
+                f"/api/v1/docs/{self.doc.pk}/versions/{self.old.pk}/restore/",
+                headers={"authorization": f"Bearer {secret}"},
+            )
+        self.assertEqual(response.status_code, 410, response.content)
+        self.assertUnchanged(before)
+
+    def test_saving_a_version_on_the_page(self):
+        with meanwhile(operations, "save_version", self.trash):
+            response = self.client.post(f"/docs/{self.doc.pk}/edit/")
+        self.assertEqual(response.status_code, 410, response.content)
