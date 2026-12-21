@@ -94,12 +94,14 @@ class FilterForm(Form):
             # Members of the active projects, and those assigned to open
             # to-dos the person sees elsewhere: people who left, whose own
             # projects are archived, stay in copied lists and templates
-            # until they're handed over (verification round 37)
+            # until they're handed over (verification round 37); those the
+            # page lists across projects (``due.across_projects()``: not
+            # templates, archived projects or lists, verification round 38)
             assigned = Assignment.objects.filter(
                 user=OuterRef("pk"),
                 todo__completed_at__isnull=True,
-                todo__item__in=Item.objects.visible_to(user).exclude(
-                    status=Status.TRASHED
+                todo__item__in=due.across_projects(
+                    Item.objects.visible_to(user).exclude(status=Status.TRASHED)
                 ),
             )
             people = User.objects.filter(

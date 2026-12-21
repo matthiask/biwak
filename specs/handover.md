@@ -45,10 +45,13 @@ impossible to find afterwards.
   the active ones under "Inactive", so their open to-dos can be listed
   and handed over (`/todos/?assignee=ID`, `biwak todos --assignee ID`): an `<optgroup>`, inactive
   members of the projects the person can open, and across projects
-  also anybody assigned to open to-dos the person sees (not trashed),
-  such as somebody who left, still assigned in a copied list or a
-  template after their own projects were archived (found 2026-12-20
-  by the user, verification round 37). "Nobody active" stays: to-dos
+  also anybody assigned to open to-dos the page lists (not trashed, not
+  in templates, archived projects or archived lists), such as somebody
+  who left, still assigned in a copied list after their own projects
+  were archived (found 2026-12-20 by the user, verification round 37;
+  the page's scope found 2026-12-21, verification round 38: offered for
+  good, listing nothing). Templates and archived projects offer theirs
+  on the project's to-dos page. "Nobody active" stays: to-dos
   whose assignees are all inactive (or none) count as unowned.
 - Inactive people get no mails and no lantern entries.
 

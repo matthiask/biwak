@@ -102,6 +102,16 @@ def badge_state(todo, today=None):
     return group if group in (OVERDUE, TODAY) else ""
 
 
+def across_projects(items):
+    """The to-dos the to-dos page lists across projects: not in archived
+    lists, archived projects or templates (``todos()``)"""
+    return items.filter(
+        parent__status=Status.ACTIVE,
+        project__archived_at__isnull=True,
+        project__is_template=False,
+    )
+
+
 def todos(
     user,
     *,
@@ -158,7 +168,7 @@ def todos(
     if project is not None:
         qs = qs.filter(project=project)
     else:
-        qs = qs.filter(project__archived_at__isnull=True, project__is_template=False)
+        qs = across_projects(qs)
     if assigned_by == "me":
         # One assignment both to the assignee and by the person
         if assignee == "nobody":
