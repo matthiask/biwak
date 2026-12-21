@@ -291,10 +291,10 @@ class FilesCLITest(test_cli.CLITest):
         newer = self.directory / "plan2.txt"
         newer.write_bytes(b"Two")
         self.assertIn("2 versions", self.biwak("files", "replace", fid, newer).output)
-        self.biwak("files", "download", fid, "-o", target)
+        self.biwak("files", "download", fid, "-o", target, "--force")
         self.assertEqual(target.read_bytes(), b"Two")
         old = uploaded["versions"][0]["id"]
-        self.biwak("files", "download", fid, "--version", old, "-o", target)
+        self.biwak("files", "download", fid, "--version", old, "-o", target, "--force")
         self.assertEqual(target.read_bytes(), b"One")
         result = self.biwak("files", "download", fid, "--version", 999999)
         self.assertEqual(result.exit_code, 1)
@@ -310,6 +310,30 @@ class FilesCLITest(test_cli.CLITest):
         self.addCleanup(os.chdir, previous)
         self.biwak("files", "download", item.pk)
         self.assertEqual((self.directory / "named.txt").read_bytes(), b"Named")
+
+    def test_download_doesnt_overwrite(self):
+        """A file of the same name is kept unless ``--force`` (decided
+        2026-12-21, verification round 38: it was overwritten silently),
+        the file's name as ``--output``'s"""
+        item = ops.create_upload(
+            project=self.project,
+            file=test_cli.SimpleUploadedFile("named.txt", b"Named"),
+            creator=self.ada,
+        )
+        previous = Path.cwd()
+        os.chdir(self.directory)
+        self.addCleanup(os.chdir, previous)
+        mine = self.directory / "named.txt"
+        mine.write_bytes(b"Mine")
+        for args in [(), ("-o", mine)]:
+            result = self.biwak("files", "download", item.pk, *args)
+            self.assertEqual(result.exit_code, 1, result.output)
+            self.assertIn("already exists", result.output)
+            self.assertIn("--force", result.output)
+            self.assertEqual(mine.read_bytes(), b"Mine")
+        result = self.biwak("files", "download", item.pk, "--force")
+        self.assertEqual(result.exit_code, 0, result.output)
+        self.assertEqual(mine.read_bytes(), b"Named")
 
     def test_moving(self):
         folder = ops.create_folder(

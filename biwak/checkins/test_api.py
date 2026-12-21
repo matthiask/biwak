@@ -10,10 +10,11 @@ from biwak.activity.models import Mention
 from biwak.checkins import operations as ops
 from biwak.checkins.models import Mode, Occurrence, Question, QuestionMail
 from biwak.checkins.support import CheckinTestCase, on_the_checkins_day
-from biwak.items import operations as item_ops
+from biwak.items import editing, operations as item_ops
 from biwak.items.models import Item
 from biwak.organizations import activation
 from biwak.reactions import operations as reactions_ops
+from biwak.richtext import checklists
 from biwak.test_utils import person, project
 
 
@@ -553,6 +554,45 @@ class AnswersAPITest(APITestCase):
         ).json()
         self.assertEqual(again["id"], data["id"])
         self.assertEqual(Item.objects.filter(kind="answer").count(), 1)
+
+    def test_a_tick_meanwhile_isnt_undone(self):
+        """``base_version``, the answer's ``version`` as read: ticked since,
+        answering again is a 409 like a doc's edit, as the page's form
+        refuses it; without it, saved as before (decided 2026-12-21,
+        verification round 38)"""
+        for question, author, ticker in [
+            (self.item, self.ada, self.bob),
+            (self.shared, self.cleo, self.ada),
+        ]:
+            path = f"checkins/{question.pk}/answer/"
+            data = self.post(author, path, {"content": "- [ ] Tent"}).json()
+            listed = self.get(author, f"checkins/{question.pk}/occurrences/").json()
+            version = listed["results"][0]["answers"][0]["version"]
+            self.assertEqual(version, data["version"])
+            answer = Item.objects.get(pk=data["id"])
+            item_ops.tick(
+                answer,
+                actor=ticker,
+                index=0,
+                version=checklists.text_hash("- [ ] Tent"),
+            )
+            response = self.post(
+                author, path, {"content": "- [ ] Tent, big", "base_version": version}
+            )
+            self.assertEqual(response.status_code, 409, response.content)
+            self.assertIn("Changed by", response.json()["detail"])
+            answer.answer.refresh_from_db()
+            self.assertEqual(answer.answer.content, "- [x] Tent")
+            # The version as it is now, or none
+            version = editing.version(answer)
+            response = self.post(
+                author, path, {"content": "- [x] Tent, big", "base_version": version}
+            )
+            self.assertEqual(response.status_code, 200, response.content)
+            response = self.post(author, path, {"content": "- [ ] Tent"})
+            self.assertEqual(response.status_code, 200, response.content)
+            answer.answer.refresh_from_db()
+            self.assertEqual(answer.answer.content, "- [ ] Tent")
 
     def test_answer_an_older_occurrence_and_mentions(self):
         self.run_at("2027-03-29 09:00")

@@ -50,7 +50,7 @@ from biwak.api_conventions import (
     refuse_client_switch,
     someone_out,
 )
-from biwak.items import due, operations as ops, stale
+from biwak.items import due, editing, operations as ops, stale
 from biwak.items.filters import NO_GROUP, in_group
 from biwak.items.models import (
     STALE_AFTER,
@@ -1450,6 +1450,10 @@ class CommentOut(Schema):
     deleted_at: dt.datetime | None = Field(description="When it was deleted.")
     visible_to_clients: bool
     reactions: list[ReactionOut]
+    version: str = Field(
+        description="The text's version, to send back as ``base_version``"
+        " when editing it: changed since (a box ticked), the edit is a 409."
+    )
 
 
 @router.get("items/{item_id}/comments/", response=page_of(CommentOut))
@@ -1482,11 +1486,21 @@ def comment_out(comment, item, user):
         "deleted_at": comment.deleted_at,
         "visible_to_clients": item.is_client_visible,
         "reactions": reactions_out(item, comment, user),
+        "version": editing.comment_version(comment),
     }
 
 
 class CommentIn(Schema):
     content: Text
+
+
+class CommentPatch(CommentIn):
+    base_version: str | None = Field(
+        None,
+        description="The comment's ``version`` you edited: changed since (a"
+        " box ticked, or edited elsewhere), the edit is refused (409);"
+        " without it, saved over whatever it is now.",
+    )
 
 
 @router.post("items/{item_id}/comments/", response={201: CommentOut})
@@ -1519,20 +1533,34 @@ def changeable_comment(request, comment_id):
 
 
 @router.patch("comments/{comment_id}/", response=CommentOut)
-def comment_update(request, comment_id: int, data: CommentIn):
+def comment_update(request, comment_id: int, data: CommentPatch):
     """Edits one's own comment, no time limit; it shows "edited". No
     event: only people it newly mentions are told, a mention removed
-    before its mail sends none (decided 2026-12-02)."""
+    before its mail sends none (decided 2026-12-02). A text changed since
+    ``base_version`` is a 409, as the page's form refuses it (decided
+    2026-12-21, verification round 38)."""
     comment = changeable_comment(request, comment_id)
     if not data.content.strip():
         bad_request(_("The comment is empty."))
-    comment = ops.edit_comment(
-        comment,
-        actor=request.user,
-        content=resolve_mentions(
-            comment.item, data.content, author=request.user, previous=comment.content
-        ),
-    )
+    try:
+        comment = ops.edit_comment(
+            comment,
+            actor=request.user,
+            content=resolve_mentions(
+                comment.item,
+                data.content,
+                author=request.user,
+                previous=comment.content,
+            ),
+            base=data.base_version,
+        )
+    except editing.StaleEdit as exc:
+        raise HttpError(
+            409,
+            editing.changed_message(
+                request.user, comment.item.project, exc.who, exc.when
+            ),
+        ) from exc
     return comment_out(comment, comment.item, request.user)
 
 
@@ -1617,7 +1645,6 @@ def item_tick(request, item_id: int, data: TickIn):
     sees them). A text changed since ``version``, an open edit form or a
     read-only doc is a 409; no such box a 400."""
     from biwak.files.operations import DocReadOnly
-    from biwak.items import editing
 
     item = item_for(request, item_id)
     comment = _comment(item, data.comment_id)
