@@ -91,6 +91,18 @@ forever.
   public links (their events say who shared and stopped, decided
   2026-11-24: one place is enough), and events, notifications and
   subscriptions, which are a log themselves or change too often.
+  Also without the trigger (named 2026-12-21, verification round 38;
+  no new triggers): doc versions and their co-authors
+  (`items_docversion*`, a history themselves, the doc is audited),
+  mentions (`activity_mention`, kept from the audited texts), stale
+  warnings, held check-in summaries and who has an edit form open
+  (`items_editing`), all passing; the importer's mapping
+  (`importer_importedobject`); sessions (`django_session`,
+  `usersessions_usersession`, the sessions' admin); the admin's own
+  `django_admin_log`; outgoing and incoming mails, which have their
+  places below; and Django's and allauth's tables nobody changes
+  (permissions, groups, content types, migrations, social apps, mail
+  confirmations).
 - **Reading it:** the admin's "Logged actions" (filter by table and
   action); for one item its "History" (the "More" menu, staff only),
   which condenses it with text diffs (`feed.md`). Mentions in titles
