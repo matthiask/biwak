@@ -9,8 +9,8 @@ or [django-dbtasks](https://github.com/imsweb/django-dbtasks)
 are using async and should move to tasks anyway"; Threadmill suggested
 by the user, a database queue as the alternative).
 
-**Status:** spec written (2026-11-29), not built; the questions below
-come first.
+**Status:** spec written (2026-11-29), its questions decided
+(2026-12-21), not built.
 
 ## Why
 
@@ -120,23 +120,19 @@ user: see the questions.
   the argocd repository) stay cron, unless the backend runs periodic
   tasks (django-dbtasks): then they become periodic tasks in the code.
 
-## Questions (for the user)
+## Decided (2026-12-21 by the user)
 
-1. **The backend:** a database queue to start (django-dbtasks for its
-   periodic tasks if its license fits, else django-tasks-db), or
-   Threadmill with a Redis of its own (persistent, no eviction)?
-2. **A task's time limit for PDFs:** 60 seconds like the night now, or
-   another?
-3. **Waiting previews on the page:** the icon until a reload, or the
-   page asking again (htmx polling for a few seconds), or a live update
-   through the existing websocket (`biwak/live/`)?
-4. **With Threadmill, the queue stats endpoint** (`threadmill.urls`, for
-   KEDA): mounted at all, and only reachable inside the cluster (not
-   through the ingress)?
-5. **Order of the later candidates:** mails and pushes next, or the
-   import first?
-6. **Development:** `fl dev` starting a worker, or tasks running
-   immediately unless a backend is configured (proposed above)?
+1. **The backend:** a database queue: django-dbtasks if its license
+   fits (checked before building) and its handling of a dying worker
+   holds up, for the periodic tasks; else django-tasks-db.
+2. **A task's time limit for PDFs:** 60 seconds, like the night now.
+3. **Waiting previews on the page:** a live update through the existing
+   websocket (`biwak/live/`); the icon until then.
+4. **Threadmill's queue stats:** not needed with a database queue.
+5. **Order of the later candidates:** mails and pushes next, after the
+   previews.
+6. **Development:** tasks run immediately unless a backend is
+   configured; `fl dev` starts no worker.
 
 ## Done when
 
