@@ -22,7 +22,12 @@ through every entry point (`AGENTS.md`).
     what not everybody should see (HR, finances, some client projects).
   - Admins see the list of all projects, limited ones included, and can
     add themselves, recorded as an event in the project; they don't see a
-    limited project's content without joining. Memberships are read-only
+    limited project's content without joining in the app. The Django
+    admin is the exception: "Logged actions"' row data, "Outgoing mails"
+    and "Reply tokens" show limited projects' content to admins who
+    aren't members (decided 2026-12-21 by the user, verification round
+    38, accepted as round 1 decided: admins get what they need to protect
+    the data; `auditing.md`). Memberships are read-only
     in the Django admin, so joining always goes through the app and its
     event (after the visibility review). Joining, on the page and through
     the API, takes the projects one can open plus the limited ones the list

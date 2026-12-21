@@ -1,4 +1,5 @@
 import datetime as dt
+import re
 from unittest import mock
 
 from django.db import connection
@@ -208,6 +209,21 @@ class QuestionsAPITest(APITestCase):
                 self.ada, f"checkins/{self.item.pk}/", {"time_of_day": time}
             )
             self.assertEqual(response.json()["time_of_day"], stored)
+
+    def test_the_schema_documents_times_without_an_offset(self):
+        """Found 2026-12-21 (verification round 38): documented as
+        ``format: time``, which RFC 3339 reads with an offset"""
+        from biwak.api import api
+
+        schema = api.get_openapi_schema()["components"]["schemas"]
+        time = schema["QuestionIn"]["properties"]["time_of_day"]
+        self.assertNotIn("format", time)
+        self.assertEqual(time["type"], "string")
+        pattern = re.compile(time["pattern"])
+        for good in ["07:30", "07:30:15", "23:59"]:
+            self.assertTrue(pattern.search(good), good)
+        for bad in ["09:00+05:00", "09:00Z", "9:00", "24:00", "07:30:15.5"]:
+            self.assertFalse(pattern.search(bad), bad)
 
     def test_update(self):
         response = self.patch(

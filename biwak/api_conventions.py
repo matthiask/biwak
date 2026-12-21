@@ -40,7 +40,7 @@ from django.db.models import Q
 from django.utils.translation import gettext
 from ninja import Field, Schema
 from ninja.errors import HttpError
-from pydantic import BeforeValidator, StringConstraints
+from pydantic import BeforeValidator, StringConstraints, WithJsonSchema
 from pydantic_core import PydanticCustomError
 
 from biwak.templatetags.biwak import render_markdown
@@ -96,8 +96,17 @@ def _time_string(value):
 TIME = re.compile(r"\d{2}:\d{2}(:\d{2})?")
 # Every time of day the API takes (a check-in's, the working times;
 # specs/api-cli.md), in the installation's time zone; a wrong one is
-# ninja's 422 like every other wrong type
-Time = Annotated[dt.time, BeforeValidator(_time_string)]
+# ninja's 422 like every other wrong type. Documented with a pattern, not
+# ``format: time``, which RFC 3339 reads with an offset (found 2026-12-21,
+# verification round 38)
+Time = Annotated[
+    dt.time,
+    BeforeValidator(_time_string),
+    WithJsonSchema({
+        "type": "string",
+        "pattern": r"^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$",
+    }),
+]
 
 
 class Refused(HttpError):

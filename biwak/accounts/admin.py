@@ -128,9 +128,11 @@ class UserAdmin(admin.ReadWriteModelAdmin):
         (None, {"fields": ["email", "full_name", "short_name", "language"]}),
         (None, {"fields": ["is_client", "organization"]}),
         (None, {"fields": ["is_active", "is_admin"]}),
-        # Set by Resend's webhooks (specs/mail-sending.md), cleared here
+        # Set by Resend's webhooks (specs/mail-sending.md), cleared by the
+        # action only (decided 2026-12-21, verification round 38)
         (None, {"fields": ["mail_undeliverable_at"]}),
     ]
+    readonly_fields = ["mail_undeliverable_at"]
     actions = ["clear_undeliverable"]
 
     def has_delete_permission(self, request, obj=None):
