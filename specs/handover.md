@@ -48,7 +48,9 @@ impossible to find afterwards.
   but stay in the to-do's assignees until someone takes them out; also
   on the next to-do of a repeating one and on copies of lists and
   templates, where they'd see it, without being subscribed (decided
-  2026-11-28, verification round 1).
+  2026-11-28, verification round 1). A Basecamp import doesn't assign
+  them again either, and who took over stays (decided 2026-12-22 by the
+  user, verification round 39, `import-basecamp.md`).
 - **The to-dos page's "Assigned to"** offers inactive people too, after
   the active ones under "Inactive", so their open to-dos can be listed
   and handed over (`/todos/?assignee=ID`, `biwak todos --assignee ID`): an `<optgroup>`, inactive

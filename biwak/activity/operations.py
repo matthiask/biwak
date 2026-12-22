@@ -318,8 +318,12 @@ def subscribe(user, item, *, added_by=None, explicit=True, even_inactive=False):
     getting sight back, specs/checkins.md; the to-dos assigned to them when
     activated, specs/activation.md). Integrations never: they poll what
     they made and are never told (decided 2026-12-17 by the user, issue
-    #15); returns None."""
+    #15); returns None. Nor does an import subscribe people deactivated in
+    Biwak (decided 2026-12-22 by the user, verification round 39,
+    specs/import-basecamp.md); who is subscribed stays so."""
     if user.is_integration:
+        return None
+    if is_importing() and user.deactivated_here:
         return None
     if not user.is_active and not is_importing() and not even_inactive:
         raise ValueError("Inactive people can't be subscribed.")
