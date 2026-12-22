@@ -13,7 +13,7 @@ from biwak.activity.models import Action, Event
 from biwak.checkins import operations as checkin_ops
 from biwak.checkins.models import Occurrence
 from biwak.files import operations as file_ops
-from biwak.items import operations as ops
+from biwak.items import editing, operations as ops
 from biwak.items.models import Item
 from biwak.items.test_checked_under_locks import APIMixin, meanwhile
 from biwak.richtext import checklists
@@ -128,3 +128,38 @@ class TickAnswerGoneTest(Fixture, TestCase):
             with self.subTest(base=base), self.assertRaises(ops.Gone):
                 checkin_ops.update_answer(stale, "x", actor=self.cleo, base=base)
         self.assertUnchanged()
+
+
+class ConflictsTellNothingTest(Fixture, TestCase):
+    """A client heard of an internal edit: who and when"""
+
+    def test_changed_meanwhile(self):
+        for item, switch in self.switches:
+            with self.subTest(kind=item.kind):
+                stale = fresh(item)
+                self.hide(switch)
+                with self.assertRaises(ops.Gone):
+                    ops.tick(stale, actor=self.cleo, index=0, version="old")
+
+    def test_being_edited(self):
+        for item, switch in self.switches:
+            with self.subTest(kind=item.kind):
+                stale = fresh(item)
+                self.hide(switch)
+                editing.start(item, self.ada)
+                with self.assertRaises(ops.Gone):
+                    ops.tick(stale, actor=self.cleo, index=0, version=VERSION)
+
+    def test_answered_elsewhere(self):
+        """The form opened without an answer"""
+        with (
+            meanwhile(checkin_ops, "_lock_question", lambda: self.hide(self.question)),
+            self.assertRaises(checkin_ops.NotAllowed),
+        ):
+            checkin_ops.answer(
+                fresh(self.question),
+                user=self.cleo,
+                content="x",
+                occurrence=self.occurrence,
+                base=checkin_ops.NO_ANSWER,
+            )

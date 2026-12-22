@@ -1222,7 +1222,9 @@ def tick(item, *, actor, index, version, comment=None, checked=None):
     comment's, ``PermissionDenied`` unless they may change that text,
     ``checklists.NoCheckbox`` if there's no such box, ``Gone`` when the
     person can't see it (or change a doc) anymore, checked under the
-    locks (verification round 9, 2026-11-29). Returns the new text."""
+    locks (verification round 9, 2026-11-29), before the conflicts, which
+    say who is editing or changed it and when (found 2026-12-22,
+    verification round 39). Returns the new text."""
     lock_projects_of(item)
     from biwak.checkins import operations as checkin_ops
     from biwak.files import operations as file_ops
@@ -1268,6 +1270,8 @@ def tick(item, *, actor, index, version, comment=None, checked=None):
         )
         read_by_acting(actor, item)
         return text
+    # Docs refuse in ``tick_doc()``, which lets people tick their drafts
+    refuse_unseen(item, actor)
     if users := editing.holders(item):
         raise editing.BeingEdited(users)
     text = text_of(item)

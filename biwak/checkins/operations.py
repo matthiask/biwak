@@ -928,11 +928,13 @@ def answer(
     # (the trash lives on the item, no constraint can say it)
     Occurrence.objects.select_for_update().get(pk=occurrence.pk)
     existing, trashed = _locked_answers(item, user, occurrence, answer)
+    # Before the conflict, which says who changed the answer and when
+    # (verification round 39, 2026-12-22)
+    _check_access_locked(item, user)
     if base == NO_ANSWER:
         if existing is not None:
             raise editing.StaleEdit(*editing.last_change(existing.item))
         base = None
-    _check_access_locked(item, user)
     if trashed is not None:
         if not show_to_clients and visibility.shown_by_restoring(trashed):
             raise RestoringShows(trashed)

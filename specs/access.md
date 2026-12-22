@@ -387,7 +387,11 @@ on the hot path.
   edit committed). A check-in answer's too, edited or a box of it ticked,
   when it or its question was trashed or hidden (`update_answer()`; found
   2026-12-22, verification round 39: the tick went through, with an
-  `edited` event). A comment locks
+  `edited` event). Refused before any conflict: who has the form open
+  and who changed the text when are for those who still see it (`tick()`
+  for every kind, `answer()`; found 2026-12-22, verification round 39: a
+  client heard "Changed by Ada a moment ago." of an internal edit). A
+  comment locks
   its item's root and reads the item again: trashed meanwhile, or out
   of the author's sight, it's refused (`ops.Gone`, nobody subscribed;
   pages keep the text, mail replies are answered "no access", the API

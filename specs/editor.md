@@ -53,7 +53,8 @@ toolbar on every Markdown field; pasting rich text keeps the structure.
   item with the comment, is refused (`ops.Gone`: the page reloads with
   the message, the API answers 410; found 2026-11-29, verification
   round 9: the tick was dropped by the merge while the page was told it
-  was saved).
+  was saved). So for every kind, before the refusals below, which name
+  people (found 2026-12-22, verification round 39).
 
 - **The look** (decided 2026-11-29 by the user): the boxes are the
   form's checkboxes (`.form-check-input`'s size, border, accent color
