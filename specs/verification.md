@@ -8,7 +8,7 @@ decided 2026-11-28 by the user).
 **Status:** spec written (2026-11-28); rounds 1, 2 and 3 run on
 2026-11-28; round 2's questions were answered and built the same day,
 round 3's too; rounds 4 and 5 and a second check of the risks run,
-decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run, decided and built on 2026-12-03, its risks checked, decided and built the same day; round 15 run, decided and built on 2026-12-04; rounds 16 and 17 and their risks run, decided and built the same day; round 18 run, decided and built on 2026-12-05; round 19 run, decided and built on 2026-12-07; round 20 run, decided and built on 2026-12-08; round 21 run, decided and built on 2026-12-08; round 22 run, decided and built on 2026-12-09; round 23 run, decided and built on 2026-12-09, its risks checked the same day, decided and built on 2026-12-10; round 24 run, decided and built on 2026-12-10; round 25 run, decided and built on 2026-12-11; round 26 run, decided and built on 2026-12-11; round 27 run, decided and built on 2026-12-13; round 28 run, decided and built on 2026-12-13; round 29 run, decided and built on 2026-12-13; round 30 run, decided and built on 2026-12-14; round 31 run, decided and built on 2026-12-14; round 32 run, decided and built on 2026-12-14; round 33 run, decided and built on 2026-12-16; round 34 run, decided and built on 2026-12-17 (its notification items held for the review); round 35 (integrations) run, decided and built on 2026-12-17; round 36 run, decided and built on 2026-12-18; round 37 run, decided and built on 2026-12-20; round 38 run, decided and built on 2026-12-21. What's open now is under "Open now";
+decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run, decided and built on 2026-12-03, its risks checked, decided and built the same day; round 15 run, decided and built on 2026-12-04; rounds 16 and 17 and their risks run, decided and built the same day; round 18 run, decided and built on 2026-12-05; round 19 run, decided and built on 2026-12-07; round 20 run, decided and built on 2026-12-08; round 21 run, decided and built on 2026-12-08; round 22 run, decided and built on 2026-12-09; round 23 run, decided and built on 2026-12-09, its risks checked the same day, decided and built on 2026-12-10; round 24 run, decided and built on 2026-12-10; round 25 run, decided and built on 2026-12-11; round 26 run, decided and built on 2026-12-11; round 27 run, decided and built on 2026-12-13; round 28 run, decided and built on 2026-12-13; round 29 run, decided and built on 2026-12-13; round 30 run, decided and built on 2026-12-14; round 31 run, decided and built on 2026-12-14; round 32 run, decided and built on 2026-12-14; round 33 run, decided and built on 2026-12-16; round 34 run, decided and built on 2026-12-17 (its notification items held for the review); round 35 (integrations) run, decided and built on 2026-12-17; round 36 run, decided and built on 2026-12-18; round 37 run, decided and built on 2026-12-20; round 38 run, decided and built on 2026-12-21; round 39 run on 2026-12-22. What's open now is under "Open now";
 the rounds below are the history (each open list says where it was
 settled).
 
@@ -6953,3 +6953,102 @@ open, accepted as harmless: the purge's count, a to-do trashed before
 its list purged on its own 30 days, a repeat completed in an archived
 list keeping its rule, "Logged actions" counting the whole table, no
 test of the audit name per entry point, `known_to()` across projects.
+
+### Round 39 (2026-12-22): visibility, round 38's fixes, the import, the pages listing items
+
+Four agents, read-only in the `biwak-verify-*` worktrees at `a7302dc8`
+(`main`, not deployed yet): visibility through every entry point; round
+38's fixes over time; the Basecamp import (its first area of its own
+since round 15); search, Home, the to-dos page, the palette, bookmarks
+and the trash (new). Every bug shown with a throwaway test by the agents
+and shown again in this session, questions 1 to 5 too. Held: `GET
+items/{id}/` and `comments create --item`, comment edits and answers
+with `base_version` checking access before the conflict, integrations'
+reach, attachments, moves, live updates, the calendar feed; round 38's
+refusals for docs, messages and files, the CLI's 0.104.0 and 0.105.0
+changes; an import telling and mailing nobody, its exemption from every
+refusal under the locks, integrations in imported projects, who and when
+events name; the palette's other actions against the buttons, the to-dos
+page across projects, the trash, every text searchable.
+
+**To fix**
+
+1. Ticking a box of a check-in answer hidden or trashed meanwhile goes
+   through, with an `edited` event: a client changes what they don't see
+   anymore (`items/operations.py`, `tick()`; `checkins/operations.py`,
+   `update_answer()` without `refuse_unseen()`): `Gone`, 410.
+2. `tick()` raises its conflicts (409, "Changed by Ada a moment ago.",
+   and who is editing) before checking that the person still sees the
+   item: a client learns of an internal edit, who and when, not what.
+   `refuse_unseen()` after locking, for every kind, as for comments.
+3. Staff editing a to-do, a folder or a check-in question trashed
+   meanwhile: saved in the trash, an `edited` event (`_locked_todo()`
+   refuses clients only; `update_folder()`, `update_question()` not at
+   all); round 38 fixed messages and files. The to-do through its page,
+   the other two through their operations.
+4. Renaming a check-in question makes every open edit of an answer stale
+   ("You changed this a moment ago", 409 in the API): `editing.version()`
+   and `answer_version()` hash the title, which is the question's. The
+   text alone, so it's also the version ticking uses.
+5. A project's to-dos page offers people in "Assigned to" whose only
+   to-dos are in archived lists, which it doesn't list
+   (`items/by_due.py`; round 38's fix 1 per project).
+6. Home's bookmarks leave out an archived list but show the to-dos in it
+   (`projects/home.py`, `bookmarked_items()`).
+7. The palette offers "Edit" (**e**) on a read-only doc, where the page
+   has "Watch live" (`palette/actions.py`).
+8. Import: a completion without its person in Basecamp isn't noted as
+   the import's (`importer.py`, `_from_basecamp()` for the archived ones
+   only; `import-basecamp.md` says it is). Unknown whether Basecamp ever
+   leaves the person out.
+
+**Questions**
+
+1. Import: a message, doc, file or forward staff made internal in Biwak
+   is visible to clients again after any change in Basecamp (a new
+   comment), with the internal comments written meanwhile. The rule was
+   decided on 2026-11-29 ("the importer should follow Basecamp", against
+   following only a changed switch); the internal comments weren't
+   mentioned then. Keep it, the report naming what clients see again and
+   how many of Biwak's comments with it? Recommended: yes.
+2. Import: a to-do staff moved from a visible into an internal list goes
+   back, visible, after any change in Basecamp ("Moves are followed").
+   Only when its place in Basecamp changed since the last run?
+   Recommended: yes.
+3. Import: a to-do handed over in Biwak from somebody deactivated here
+   goes back to them after any change in Basecamp, the new assignee
+   taken off. Leave out people deactivated in Biwak when assigning and
+   subscribing, keep who took over, say it in the report? Recommended:
+   yes.
+4. Search and public links: `updated_at` moves with a title, a doc's
+   text or a file's new version, not with a message's text, a to-do's
+   notes or a file's description, so those stay down in search and show
+   the old date, on public pages too. Every edit of the item's own title
+   or text moves it, comments and other fields don't, said in
+   `search.md` and `public-links.md`? Recommended: yes.
+5. A client trashing their own to-do hidden meanwhile goes through, the
+   one change `access.md`'s "Decided under the locks" doesn't name:
+   `Gone` too? Recommended: yes.
+6. Repeating to-dos: the next one takes over the subscribers, not the
+   bookmarks, which stay on the completed one. Carried over?
+   Recommended: yes.
+7. CLI: `biwak todos`, `bookmarks` and `trash` print titles with the
+   mentions' syntax (`[@Bob](person:12)`), only `biwak search` as shown:
+   `shown_title` in `ItemOut`, printed everywhere? Recommended: yes.
+8. API: `base_version` for an answer that isn't there anymore (trashed,
+   an older occurrence's) creates a new one, as the page does: accepted,
+   said in the field's description? Recommended: yes.
+
+**Risks** (not shown): the live editor's upload refused with 410 shows
+its generic error (the answer is HTML, the script reads JSON); pinning
+and unpinning a message trashed meanwhile; staff or an integration
+removed from a limited project meanwhile still editing a to-do (fix 3
+would cover it); the 409's "Changed by" naming an edit made while the
+item was internal, without a race; `comments create --item` warning by
+what it read before posting; the palette's actions after a live update
+("Complete" on a completed to-do, harmless); the search page's project
+filter offering archived projects, which find nothing without "Include
+archived"; import: subscribers replaced after a stopped first run,
+subscribing people deactivated in Biwak (question 3), a second account
+for somebody back with a new ID after their address changed here,
+mention syntax typed in Basecamp becoming a mention.
