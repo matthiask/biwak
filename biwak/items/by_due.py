@@ -83,9 +83,13 @@ class FilterForm(Form):
             # The people assigned to its to-dos, like a list's filter, also
             # in an archived project or a template, which list their
             # to-dos here but have no members (templates) or aren't
-            # active (decided 2026-11-28 by the user, verification round 3)
+            # active (decided 2026-11-28 by the user, verification round 3);
+            # not those of its archived lists, which the page leaves out
+            # (verification round 39)
             assigned = Assignment.objects.filter(
-                user=OuterRef("pk"), todo__item__project=project
+                user=OuterRef("pk"),
+                todo__item__project=project,
+                todo__item__parent__status=Status.ACTIVE,
             ).exclude(todo__item__status=Status.TRASHED)
             people = known_to(User.objects.filter(Exists(assigned)), project, user)
         else:

@@ -460,8 +460,9 @@ see, `/projects/<pk>/todos/` per project; "To-dos" in the top bar.
   project, assigned to (across projects the empty choice is "Me", since
   everybody's open to-dos get huge, and "Anybody" is
   `assignee=anybody`; in a project the default is anybody's, and its
-  people are those assigned to its to-dos (trashed ones left out), like a
-  list's filter, also in an archived project or a template, which have
+  people are those assigned to its to-dos (trashed ones left out, and
+  those in archived lists, which the page doesn't list, found 2026-12-22,
+  verification round 39), like a list's filter, also in an archived project or a template, which have
   no members or aren't active (decided 2026-11-28 by the user,
   verification round 3; across projects the members of the active
   projects and those assigned to open to-dos the page lists, not in
