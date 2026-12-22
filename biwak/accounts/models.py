@@ -568,6 +568,16 @@ class User(AbstractBaseUser):
         return False
 
     @property
+    def deactivated_here(self):
+        """Deactivated in Biwak (specs/activation.md): not waiting to be
+        activated, nor marked as left by the importer"""
+        return (
+            not self.is_active
+            and self.left_at is not None
+            and not self.left_in_basecamp
+        )
+
+    @property
     def is_external(self):
         """Staff who aren't in the own organization: of
         another one (external agencies) or of none (individuals, e.g.

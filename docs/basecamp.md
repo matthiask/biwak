@@ -94,7 +94,8 @@ and public links all work much as you know them.
   to-dos; two folders you nested the other way round than Basecamp go
   the way Basecamp has them); a to-do or card you moved yourself stays
   where you put it, unless Basecamp moved it too, or it's internal in
-  Basecamp and would be shown to clients; what you changed in Biwak on something unchanged
+  Basecamp and would be shown to clients; a to-do you handed over from
+  somebody deactivated here stays with who took over; what you changed in Biwak on something unchanged
   in Basecamp stays, and so do a project's name, description and access
   where Basecamp didn't change that one, and whether clients see a
   list, folder or check-in, unless Basecamp switched that one (a

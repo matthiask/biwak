@@ -35,7 +35,7 @@ from biwak.accounts import operations as account_ops
 from biwak.accounts.languages import language_for
 from biwak.accounts.models import User
 from biwak.activity import mentions
-from biwak.activity.models import Action, Event, Subscription
+from biwak.activity.models import Action, Event, Subscription, Unsubscription
 from biwak.activity.notify import people_who_see
 from biwak.activity.operations import importing, not_importing, subscribe
 from biwak.bookmarks import operations as bookmark_ops
@@ -252,6 +252,12 @@ class Report:
         # Basecamp's switch: clients see them again (dry: would), with the
         # number of comments written in Biwak (``Importer._shown_again()``)
         self.shown_again = []
+        # The to-dos somebody deactivated in Biwak isn't assigned to though
+        # Basecamp has them, with who took over and stays; and how many
+        # items they aren't subscribed to, by person (a dry run doesn't ask
+        # Basecamp for the subscribers)
+        self.deactivated = []
+        self.not_subscribed = Counter()
         # Files over the upload limit: not imported, listed with where they
         # would have gone and their link in Basecamp
         self.too_large = []
@@ -317,6 +323,14 @@ class Report:
                 if self.dry_run
                 else "Made internal in Biwak, visible to clients again:",
                 self.shown_again,
+            ),
+            (
+                "Deactivated in Biwak, not assigned or subscribed:",
+                self.deactivated
+                + [
+                    f"{name}: not subscribed to {_amount(count, 'item', 'items')}"
+                    for name, count in sorted(self.not_subscribed.items())
+                ],
             ),
             (
                 f"Too large to import (at most {limit} MB), put them elsewhere:",
@@ -3630,7 +3644,10 @@ class Importer(Resolver):
         recording was read completely once. Later runs (not ``new``) only
         add them: nobody is removed, and who unsubscribed in Biwak isn't
         subscribed again (decided 2026-11-28 by the user,
-        verification round 2: Biwak's subscriptions were replaced)."""
+        verification round 2: Biwak's subscriptions were replaced). People
+        deactivated in Biwak stay subscribed but aren't anew
+        (``subscribe()``), counted in the report (decided 2026-12-22 by the
+        user, verification round 39)."""
         if self.dry or not rec.get("subscription_url"):
             return
         try:
@@ -3644,6 +3661,18 @@ class Importer(Resolver):
                 Subscription.objects.filter(item=item).exclude(user__in=users).delete()
             for user in users:
                 subscribe(user, item, added_by=self.actor, explicit=new)
+            self._not_subscribed(item, [u for u in users if u.deactivated_here])
+
+    def _not_subscribed(self, item, people):
+        """Counts those of the people deactivated in Biwak who would be
+        subscribed otherwise: not who is, or unsubscribed"""
+        for user in people:
+            if not (
+                Subscription.objects.filter(item=item, user=user).exists()
+                or Unsubscription.objects.filter(item=item, user=user).exists()
+            ):
+                name = f"{user.get_full_name()} <{user.email}>"
+                self.report.not_subscribed[name] += 1
 
     def _who_sees(self, item):
         """Who sees the item, inactive people too (most imported people
@@ -3653,21 +3682,52 @@ class Importer(Resolver):
         item = Item.objects.get(pk=item.pk)
         return people_who_see(item.project, item.is_client_visible, active=False)
 
-    def _sync_assignees(self, item, people, actor, *, new=False):
-        """``new``: a to-do just created has nobody assigned"""
-        wanted = [u for u in (self._user(p) for p in people) if u]
-        current = set() if new else set(item.todo.assignees.all())
-        for user in wanted:
-            if user in current:
-                continue
+    def _assignees(self, bc_type, rec, item, *, new=False):
+        """(Whom to assign, whom to take off) for Basecamp's assignees.
+        ``new``: a to-do just created (or, dry, to create) has nobody
+        assigned. People deactivated in Biwak aren't assigned (who is stays
+        so); taken off here, their to-do was handed over: who was assigned
+        in Biwak (``assigned_by``, which the import leaves empty) stays,
+        though Basecamp doesn't have them. Reported (decided 2026-12-22 by
+        the user, verification round 39: the to-do went back to who left)."""
+        people = (self._user(person) for person in rec.get("assignees", []))
+        wanted = list(dict.fromkeys(user for user in people if user))
+        current = (
+            {}
+            if new
+            else {
+                assignment.user: assignment.assigned_by_id
+                for assignment in item.todo.assignment_set.select_related("user")
+            }
+        )
+        missing = [user for user in wanted if user not in current]
+        removed = [user for user in current if user not in wanted]
+        gone = [user for user in missing if user.deactivated_here]
+        if not gone:
+            return missing, removed
+        kept = [user for user in removed if current[user] is not None]
+        entry = (
+            f"{self._project_name}: {TITLED[bc_type]} {rec['id']}"
+            f" ({title_of(rec)!r}): not assigned {', '.join(map(str, gone))}"
+        )
+        if kept:
+            entry += f", kept {', '.join(map(str, kept))}"
+        self.report.deactivated.append(entry)
+        return (
+            [user for user in missing if user not in gone],
+            [user for user in removed if user not in kept],
+        )
+
+    def _sync_assignees(self, bc_type, rec, item, actor, *, new=False):
+        missing, removed = self._assignees(bc_type, rec, item, new=new)
+        for user in missing:
             try:
                 # Basecamp doesn't say who assigned
                 ops.assign(item, [user], actor=actor, assigned_by={})
             except ValueError as exc:
                 self.problem(f"Not assigned: {exc}")
-        removed = current - set(wanted)
         if removed:
-            ops.unassign(item, list(removed), actor=actor)
+            ops.unassign(item, removed, actor=actor)
 
     # To-do lists --------------------------------------------------------------------
 
@@ -4140,7 +4200,7 @@ class Importer(Resolver):
                     self._place_todo(
                         bc_type, rec, todo, item, group, place, twinned=twinned
                     )
-            self._todo_state(todo, rec, new=bool(created))
+            self._todo_state(bc_type, todo, rec, new=bool(created))
         elif todo is not None and (
             not self.dry
             or twinned
@@ -4157,6 +4217,9 @@ class Importer(Resolver):
                     container=self._twin_key(),
                     group=group,
                 )
+        if self.dry and (bc_type, rec["id"]) not in self._skipped | self._gone:
+            # Only reported
+            self._assignees(bc_type, rec, todo, new=todo is None)
         self._follow(bc_type, rec, todo)
 
     def _todo_twin(self, bc_type, rec, group, creator, project, place):
@@ -4265,7 +4328,7 @@ class Importer(Resolver):
         finally:
             self._reading_in, self._reading_visible = saved
 
-    def _todo_state(self, todo, rec, *, new):
+    def _todo_state(self, bc_type, todo, rec, *, new):
         """A to-do's assignees, completion and times, in one transaction
         under its lock (``_locked()``). Basecamp doesn't say when somebody
         was assigned: a ``new`` to-do's assignees at its creation, before
@@ -4275,12 +4338,10 @@ class Importer(Resolver):
         with self._locked(todo):
             if new:
                 with importing(at=parse_time(rec["created_at"])):
-                    self._sync_assignees(
-                        todo, rec.get("assignees", []), todo.creator, new=True
-                    )
+                    self._sync_assignees(bc_type, rec, todo, todo.creator, new=True)
             else:
                 with self._changing(rec, todo, [Action.ASSIGNED, Action.UNASSIGNED]):
-                    self._sync_assignees(todo, rec.get("assignees", []), None)
+                    self._sync_assignees(bc_type, rec, todo, None)
             self._completion(todo, rec, new=new)
             self._stamp(todo, rec)
 

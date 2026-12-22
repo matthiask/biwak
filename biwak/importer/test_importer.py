@@ -42,6 +42,7 @@ from biwak.items.models import (
     Todo,
     TodoList,
 )
+from biwak.organizations import activation
 from biwak.organizations.models import Organization
 from biwak.projects import locks, operations as project_ops
 from biwak.projects.models import Membership, Project
@@ -1300,6 +1301,158 @@ class SubscribersLaterTest(ImportCase):
         self.run_import()
         self.assertTrue(Comment.objects.filter(item=item, content="Again").exists())
         self.assertFalse(Subscription.objects.filter(item=item, user=bob).exists())
+
+
+class DeactivatedInBiwakTest(ImportCase):
+    """People deactivated in Biwak aren't assigned or subscribed by a run,
+    and who took over their to-do stays assigned (decided 2026-12-22 by the
+    user, verification round 39: a to-do handed over went back to them, the
+    new assignee taken off, at any change in Basecamp)"""
+
+    LATER = "2026-03-01T08:00:00.000Z"
+    HEADING = "Deactivated in Biwak, not assigned or subscribed:"
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.import_once()
+        cls.bob = User.objects.get(email=support.BOB["email_address"])
+        cls.cleo = User.objects.get(email=support.CLEO["email_address"])
+        cls.dan = person("Dan")
+        project_ops.add_member(Project.objects.get(), cls.dan, actor=cls.ada)
+
+    def deactivate(self):
+        activation.deactivate([self.bob], actor=self.ada)
+        self.bob.refresh_from_db()
+
+    def hand_over(self):
+        """ "Buy giraffe food" from Bob (and Cleo) to Dan (and Cleo)"""
+        self.deactivate()
+        food = self.item("Buy giraffe food")
+        ops.unassign(food, [self.bob], actor=self.ada)
+        ops.assign(food, [self.dan], actor=self.ada)
+        return food
+
+    def change(self, *people):
+        self.client_.data["/todolists/301/todos.json"][0] |= {
+            "updated_at": self.LATER,
+            "assignees": list(people),
+        }
+
+    def assertAssigned(self, item, *people):
+        self.assertEqual(set(Todo.objects.get(item=item).assignees.all()), set(people))
+
+    def test_handed_over(self):
+        food = self.hand_over()
+        self.change(support.BOB, support.CLEO)
+        dry = self.run_import(dry_run=True)
+        self.assertAssigned(food, self.dan, self.cleo)
+        report = self.run_import()
+        self.assertAssigned(food, self.dan, self.cleo)
+        entry = (
+            "Camp kitchen: to-do 3011 ('Buy giraffe food'): not assigned"
+            f" {self.bob}, kept {self.dan}"
+        )
+        for made in (dry, report):
+            with self.subTest(dry=made.dry_run):
+                self.assertEqual(made.deactivated, [entry])
+                self.assertIn(f"{self.HEADING}\n  {entry}", made.as_text())
+        self.assertFalse(
+            Event.objects.filter(
+                item=food,
+                action__in=[Action.ASSIGNED, Action.UNASSIGNED],
+                data__imported="basecamp",
+            ).exists()
+        )
+
+    def test_basecamps_other_changes_of_its_people(self):
+        """Who was assigned in Basecamp and isn't anymore goes, who is new
+        there comes; Dan stays while it's Bob's there"""
+        food = self.hand_over()
+        self.change(support.BOB, support.ADA)
+        self.run_import()
+        self.assertAssigned(food, self.dan, self.ada)
+
+    def test_handed_over_in_basecamp_too(self):
+        food = self.hand_over()
+        self.change(support.ADA)
+        report = self.run_import()
+        self.assertAssigned(food, self.ada)
+        self.assertEqual(report.deactivated, [])
+
+    def test_still_assigned(self):
+        """Not handed over: deactivated people stay assigned, and Basecamp
+        wins over who was added in Biwak, as before"""
+        food = self.item("Buy giraffe food")
+        ops.assign(food, [self.dan], actor=self.ada)
+        self.deactivate()
+        self.change(support.BOB, support.CLEO)
+        report = self.run_import()
+        self.assertAssigned(food, self.bob, self.cleo)
+        self.assertEqual(report.deactivated, [])
+
+    def test_left_in_basecamp_or_waiting(self):
+        """Today's rules: Basecamp wins"""
+        food = self.item("Buy giraffe food")
+        ops.unassign(food, [self.bob, self.cleo], actor=self.ada)
+        ops.assign(food, [self.dan], actor=self.ada)
+        User.objects.filter(pk=self.bob.pk).update(
+            is_active=False, left_at=dt.date(2026, 2, 1), left_in_basecamp=True
+        )
+        self.client_.data["/people.json"].remove(support.BOB)
+        self.change(support.BOB, support.CLEO)
+        report = self.run_import()
+        self.assertAssigned(food, self.bob, self.cleo)
+        self.assertEqual(report.deactivated, [])
+
+    def test_new_in_basecamp(self):
+        self.deactivate()
+        todos = self.client_.data["/todolists/301/todos.json"]
+        todos.append(
+            todos[0]
+            | {
+                "id": 3099,
+                "title": "Wash the pots",
+                "creator": support.BOB,
+                "assignees": [support.BOB, support.CLEO],
+                "comments_count": 1,
+            }
+        )
+        data = self.client_.data
+        data["/recordings/3099/comments.json"] = [
+            data["/recordings/3011/comments.json"][0] | {"id": 8099}
+        ]
+        data["/recordings/3099/subscription.json"] = {
+            "subscribers": [support.ADA, support.BOB]
+        }
+        dry = self.run_import(dry_run=True)
+        report = self.run_import()
+        pots = self.item("Wash the pots")
+        self.assertAssigned(pots, self.cleo)
+        self.assertEqual(pots.creator, self.bob)
+        # Neither as its creator, assignee, commenter nor subscriber
+        self.assertFalse(Subscription.objects.filter(item=pots, user=self.bob).exists())
+        self.assertTrue(Subscription.objects.filter(item=pots, user=self.ada).exists())
+        entry = f"Camp kitchen: to-do 3099 ('Wash the pots'): not assigned {self.bob}"
+        self.assertEqual(dry.deactivated, [entry])
+        self.assertEqual(report.deactivated, [entry])
+        self.assertIn(
+            f"{self.HEADING}\n  {entry}\n"
+            f"  {self.bob} <bob@example.org>: not subscribed to 1 item",
+            report.as_text(),
+        )
+
+    def test_subscribed(self):
+        """Those subscribed stay so; who isn't anymore isn't again"""
+        self.deactivate()
+        camp, food = self.item("We have a camp"), self.item("Buy giraffe food")
+        Subscription.objects.filter(item=camp, user=self.bob).delete()
+        report = self.run_import(full=True)
+        self.assertFalse(Subscription.objects.filter(item=camp, user=self.bob).exists())
+        self.assertTrue(Subscription.objects.filter(item=food, user=self.bob).exists())
+        self.assertEqual(
+            dict(report.not_subscribed), {f"{self.bob} <bob@example.org>": 1}
+        )
 
 
 class CheckinsChangedTest(ImportCase):
