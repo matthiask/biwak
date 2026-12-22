@@ -610,6 +610,19 @@ class AnswersAPITest(APITestCase):
         )
         self.assertEqual(response.status_code, 200, response.content)
 
+    def test_a_version_without_an_answer_to_edit(self):
+        """Trashed since it was read: answered anew, as on the page (decided
+        2026-12-22 by the user, verification round 39)"""
+        path = f"checkins/{self.shared.pk}/answer/"
+        first = self.post(self.cleo, path, {"content": "Tent"}).json()
+        item_ops.trash(Item.objects.get(pk=first["id"]), actor=self.cleo)
+        response = self.post(
+            self.cleo, path, {"content": "Stove", "base_version": first["version"]}
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertNotEqual(response.json()["id"], first["id"])
+        self.assertEqual(response.json()["content"], "Stove")
+
     def test_answer_an_older_occurrence_and_mentions(self):
         self.run_at("2027-03-29 09:00")
         data = self.post(

@@ -157,6 +157,10 @@ and answering, `mails.py`).
   `version`, which `base_version` sends back (changed since, a box
   ticked, a 409; without it, as before; the CLI's `checkins answer
   --version`; decided 2026-12-21, verification round 38, `editor.md`).
+  A `base_version` without an answer of the person's to edit (trashed
+  since, or an older occurrence's) makes a new one (staff's in the
+  trash comes back, as always when answering again), as the page does
+  (decided 2026-12-22 by the user, verification round 39).
   A person's answers page pages by
   date, so a date's two answers show together. Restoring it by answering
   asks like the trash page when it shows clients something new
