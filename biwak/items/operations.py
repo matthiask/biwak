@@ -2092,6 +2092,10 @@ def _create_next(item, todo, *, actor):
     for subscription in item.subscriptions.select_related("user"):
         if subscription.user_id in seeing:
             subscribe(subscription.user, following, added_by=subscription.added_by)
+    # Their bookmarks move along as they are, their time too: a bookmark
+    # keeps what's to do at hand, not what's done (decided 2026-12-22 by the
+    # user, verification round 39)
+    item.bookmarks.filter(user__in=seeing).update(item=following)
     # Watching the list, as for a new to-do (decided 2026-11-28)
     subscribe_watchers(todolist, [following])
     record(

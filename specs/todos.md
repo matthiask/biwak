@@ -344,7 +344,11 @@ groupings and "assigned by" 2026-11-21; filters on a list 2026-11-24).
   and group, at the end, with the same title, notes, assignees and
   subscribers (only those who see it: decided 2026-11-29 by the user,
   verification round 5, a client subscribed to a to-do moved into an
-  internal list was subscribed to its next one); its checklist unticked (decided 2026-11-28 by the user,
+  internal list was subscribed to its next one); the bookmarks of those
+  who see it move to it, keeping their place in "newest first", and stay
+  there when the completed one is reopened, as the rule does (decided
+  2026-12-22 by the user, verification round 39: they stayed on the
+  completed one; without a next one they still do); its checklist unticked (decided 2026-11-28 by the user,
   verification round 2: `checklists.untick()`, the stored counts
   follow); the list's watchers are subscribed as to any new to-do
   (decided 2026-11-28, verification round 1, `notifications.md`); its
