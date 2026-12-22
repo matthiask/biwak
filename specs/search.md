@@ -16,7 +16,14 @@ would need the label per mention).
   language (English and German texts), no stemming.
 - **Newest first** by `updated_at`, not by relevance; 50 results per
   page, excerpts of 200 characters, like the feed (confirmed
-  2026-11-21).
+  2026-11-21). It moves with every edit of the item's own title or text
+  (a to-do's notes, ticking a box in them too, a message's text, a
+  file's description or new version, a list's description), and when it's
+  restored from the trash; not with comments, dates, categories,
+  assignees and other fields (decided 2026-12-22 by the user,
+  verification round 39: only titles, docs' texts and new versions moved
+  it). A question's new title is the question's, not its answers'. An
+  import sets Basecamp's times.
 - **All words anywhere in an item:** the title, its text and its
   comments together.
 - **"Only mine":** items you created and to-dos assigned to you
@@ -107,12 +114,12 @@ In `biwak/search/`.
   the API). Reached through the palette (`keyboard.md`).
 - **API and CLI:** `GET /api/v1/search/?q=` with the same filters
   (`excerpt`, `excerpt_html`, `title_html`, `in_comment`,
-  `project_name` and `shown_title` on top of `ItemOut`); `biwak search
+  `project_name` on top of `ItemOut`); `biwak search
   TERMS… [--project] [--kind] [--mine] [--archived] [--limit]`, marking
   `[clients]`. `shown_title` is the title as plain text with its
   mentions as the reader reads them (`@` and the current name, or the
   label), which the CLI prints; `title` stays as stored, with the
   syntax (decided 2026-12-13 by the user, verification round 27; CLI
-  0.102.4).
+  0.102.4; every item's since 2026-12-22, `api-cli.md`).
 - The palette's jumps (`keyboard.md`) are separate: archived projects
   last and marked, archived lists listed like active ones.

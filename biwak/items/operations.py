@@ -1211,6 +1211,14 @@ def text_of(item):
     return getattr(getattr(item, name), field)
 
 
+def text_changed(item):
+    """Its own text is another now, so it's changed: search and the public
+    pages go by ``updated_at``, which comments, dates and the other fields
+    leave alone (decided 2026-12-22 by the user, verification round 39)"""
+    item.updated_at = timezone.now()
+    item.save(update_fields=["updated_at"])
+
+
 @transaction.atomic
 def tick(item, *, actor, index, version, comment=None, checked=None):
     """Toggles checkbox ``index`` of the item's text (or of ``comment``, one
@@ -1769,6 +1777,7 @@ def update_todo(
     if notes is not _UNCHANGED and notes != todo.notes:
         todo.notes = attachments.link(item, notes, actor=actor, before=notes_was)
         fields.append("notes")
+        text_changed(item)
     fields += _set_dates(todo, due_on, starts_on, shifted=shifted)
     given = {
         "recurrence": recurrence,
@@ -2094,6 +2103,10 @@ def _create_next(item, todo, *, actor):
     for subscription in item.subscriptions.select_related("user"):
         if subscription.user_id in seeing:
             subscribe(subscription.user, following, added_by=subscription.added_by)
+    # Their bookmarks move along as they are, their time too: a bookmark
+    # keeps what's to do at hand, not what's done (decided 2026-12-22 by the
+    # user, verification round 39)
+    item.bookmarks.filter(user__in=seeing).update(item=following)
     # Watching the list, as for a new to-do (decided 2026-11-28)
     subscribe_watchers(todolist, [following])
     record(
@@ -3030,6 +3043,7 @@ def update_list(
         todolist.save(update_fields=fields)
     if "description" in fields:
         mark_unused(item, description_was)
+        text_changed(item)
     if edited or fields:
         event = record(
             actor=actor, action=Action.EDITED, project=item.project, item=item

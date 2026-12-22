@@ -344,7 +344,11 @@ groupings and "assigned by" 2026-11-21; filters on a list 2026-11-24).
   and group, at the end, with the same title, notes, assignees and
   subscribers (only those who see it: decided 2026-11-29 by the user,
   verification round 5, a client subscribed to a to-do moved into an
-  internal list was subscribed to its next one); its checklist unticked (decided 2026-11-28 by the user,
+  internal list was subscribed to its next one); the bookmarks of those
+  who see it move to it, keeping their place in "newest first", and stay
+  there when the completed one is reopened, as the rule does (decided
+  2026-12-22 by the user, verification round 39: they stayed on the
+  completed one; without a next one they still do); its checklist unticked (decided 2026-11-28 by the user,
   verification round 2: `checklists.untick()`, the stored counts
   follow); the list's watchers are subscribed as to any new to-do
   (decided 2026-11-28, verification round 1, `notifications.md`); its
@@ -460,8 +464,9 @@ see, `/projects/<pk>/todos/` per project; "To-dos" in the top bar.
   project, assigned to (across projects the empty choice is "Me", since
   everybody's open to-dos get huge, and "Anybody" is
   `assignee=anybody`; in a project the default is anybody's, and its
-  people are those assigned to its to-dos (trashed ones left out), like a
-  list's filter, also in an archived project or a template, which have
+  people are those assigned to its to-dos (trashed ones left out, and
+  those in archived lists, which the page doesn't list, found 2026-12-22,
+  verification round 39), like a list's filter, also in an archived project or a template, which have
   no members or aren't active (decided 2026-11-28 by the user,
   verification round 3; across projects the members of the active
   projects and those assigned to open to-dos the page lists, not in

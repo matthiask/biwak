@@ -100,7 +100,10 @@ there (asked 2026-11-22), so nothing stays shared unnoticed.
   sent on.
 - **Little context:** the title, the text (Markdown rendered, ticking
   off), its attachments, the file itself for files, the author's name
-  and the date of the last change (`updated_at`, decided 2026-11-22). No
+  and the date of the last change (`updated_at`, decided 2026-11-22: of
+  its own title or text, or the file, not a comment, a date or another
+  field, decided 2026-12-22 by the user, verification round 39,
+  `search.md`). No
   comments, no project name, no other people, no navigation, no links
   into the app; links to other items in the text stay as they are (they
   need an account).

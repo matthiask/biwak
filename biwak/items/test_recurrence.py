@@ -10,6 +10,8 @@ from biwak import schedules
 from biwak.accounts.models import APIToken, NotificationLevel
 from biwak.activity.models import Action, Event, Mention, Subscription
 from biwak.activity.operations import importing, set_level_override, subscribe
+from biwak.bookmarks.models import Bookmark
+from biwak.bookmarks.operations import add_bookmark
 from biwak.items import operations as ops
 from biwak.items.models import Item, Todo
 from biwak.organizations import activation
@@ -365,6 +367,47 @@ class OperationsTest(RecurrenceTestCase):
         self.assertFalse(new.is_client_visible)
         self.assertTrue(Subscription.objects.filter(item=new, user=self.ada).exists())
         self.assertFalse(Subscription.objects.filter(item=new, user=self.cleo).exists())
+
+    def test_bookmarks_move_to_the_next_one(self):
+        """As they were, so their place in "newest first" stays; reopening
+        the completed one leaves them, as the rule (decided 2026-12-22 by
+        the user, verification round 39)"""
+        item = self.todo("FREQ=WEEKLY")
+        for user in [self.ada, self.cleo]:
+            add_bookmark(user, item=item)
+        before = set(Bookmark.objects.values_list("pk", "user", "created_at"))
+        ops.complete(item, actor=self.bob)
+        new = self.following(item)
+        self.assertEqual(
+            set(
+                Bookmark.objects.filter(item=new).values_list(
+                    "pk", "user", "created_at"
+                )
+            ),
+            before,
+        )
+        ops.reopen(item, actor=self.bob)
+        ops.complete(item, actor=self.bob)
+        self.assertEqual(Bookmark.objects.filter(item=new).count(), 2)
+        self.assertFalse(Bookmark.objects.filter(item=item).exists())
+
+    def test_bookmarks_of_who_doesnt_see_the_next_one_stay(self):
+        item = self.todo("FREQ=WEEKLY")
+        for user in [self.ada, self.cleo]:
+            add_bookmark(user, item=item)
+        ops.move_todos([item], todolist=self.internal, actor=self.ada)
+        ops.complete(item, actor=self.ada)
+        new = self.following(item)
+        self.assertEqual(Bookmark.objects.get(item=new).user, self.ada)
+        self.assertEqual(Bookmark.objects.get(item=item).user, self.cleo)
+
+    def test_bookmarks_stay_when_the_series_ends(self):
+        item = self.todo("FREQ=WEEKLY")
+        ops.update_todo(item, actor=self.ada, recurrence_count=0)
+        add_bookmark(self.ada, item=item)
+        ops.complete(item, actor=self.ada)
+        self.assertIsNone(self.following(item))
+        self.assertTrue(Bookmark.objects.filter(item=item).exists())
 
     def test_assignees_removed_from_the_project_arent_brought_back(self):
         """Assigning makes members; the next to-do doesn't make somebody

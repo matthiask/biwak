@@ -135,6 +135,7 @@ def update_message(
         message.save(update_fields=fields)
     if "content" in fields:
         ops.mark_unused(item, content_was)
+        ops.text_changed(item)
     if edited or fields:
         # What changed, for the timeline (specs/timeline.md)
         event = record(
@@ -1068,6 +1069,7 @@ def update_upload(item, *, actor, title=_UNCHANGED, description=_UNCHANGED, base
         )
         upload.save(update_fields=["description"])
         ops.mark_unused(item, description_was)
+        ops.text_changed(item)
         edited.append("description")
     if edited:
         # What changed, for the timeline (specs/timeline.md)

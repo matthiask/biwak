@@ -34,6 +34,7 @@ from biwak.api_conventions import (
     person_out,
     refusal,
     refuse_client_switch,
+    shown_title,
 )
 from biwak.checkins import mails, operations as ops
 from biwak.checkins.models import (
@@ -545,6 +546,7 @@ def mail_update(request, question_id: int, data: MailIn):
 class DueOut(Schema):
     question_id: int
     title: str
+    shown_title: str
     project_id: int
     project_name: str
     occurrence_id: int
@@ -563,6 +565,7 @@ def due(request, project_id: int | None = None):
         {
             "question_id": occurrence.question.item_id,
             "title": occurrence.question.item.title,
+            "shown_title": shown_title(occurrence.question.item),
             "project_id": occurrence.question.item.project_id,
             "project_name": occurrence.question.item.project.name,
             "occurrence_id": occurrence.pk,

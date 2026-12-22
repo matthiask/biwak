@@ -633,6 +633,15 @@ class BookmarksTest(HomeTestCase):
         project_ops.archive_project(self.project, actor=self.ada)
         self.assertEqual(self.page(self.bob).context["bookmarks"], [])
 
+    def test_archived_lists_and_their_todos_are_left_out(self):
+        """The to-dos like their list (verification round 39)"""
+        for item in [self.shared, self.todo("Pack")]:
+            bookmark_ops.add_bookmark(self.bob, item=item)
+        ops.archive(self.shared, actor=self.ada)
+        self.assertEqual(self.page(self.bob).context["bookmarks"], [])
+        ops.unarchive(self.shared, actor=self.ada)
+        self.assertEqual(len(self.page(self.bob).context["bookmarks"]), 2)
+
     def test_a_client_sees_their_visible_ones(self):
         item = self.todo("Pack")
         bookmark_ops.add_bookmark(self.cleo, item=item)

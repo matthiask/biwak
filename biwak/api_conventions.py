@@ -295,6 +295,11 @@ class ItemOut(Schema):
     id: int
     kind: str
     title: str
+    shown_title: str = Field(
+        description="The title as you read it: plain text, its mentions as @"
+        " and the current name of people you may know, “Untitled” for a doc"
+        " without one. title is stored, with their syntax."
+    )
     url: str
     project_id: int
     parent_id: int | None
@@ -305,11 +310,21 @@ class ItemOut(Schema):
     updated_at: dt.datetime
 
 
+def shown_title(item, title=None):
+    """``Item.shown_title`` for the API's answers (or a ``title`` read with
+    the item's people), without queries for each item of a list
+    (``mentions.plain()``, ``keep``)"""
+    from biwak.activity import mentions
+
+    return mentions.title(item.title if title is None else title, item, keep=True)
+
+
 def item_out(item):
     return {
         "id": item.pk,
         "kind": item.kind,
         "title": item.title,
+        "shown_title": shown_title(item),
         "url": absolute(item.get_absolute_url()),
         "project_id": item.project_id,
         "parent_id": item.parent_id,

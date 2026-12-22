@@ -12,6 +12,7 @@ from biwak_cli.core import (
     link,
     paginate,
     table,
+    title_of,
     when,
 )
 
@@ -55,7 +56,7 @@ def feed(project, person, team, kind, action, since, limit, as_json):
             actor(event),
             event["action"].replace("_", " "),
             link(
-                item.get("title")
+                title_of(item)
                 or event["data"].get("title")
                 or event["data"].get("name")
                 or "",
@@ -108,8 +109,7 @@ def search(terms, project, kind, mine, archived, limit, as_json):
         t.add_row(
             str(result["id"]),
             result["kind"],
-            # As the pages show it (stored from servers without it)
-            link(result.get("shown_title", result["title"]), result.get("url")),
+            link(title_of(result), result.get("url")),
             result["project_name"] + (" (archived)" if result["archived"] else ""),
             found,
             clients(result),

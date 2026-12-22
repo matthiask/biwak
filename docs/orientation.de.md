@@ -23,7 +23,8 @@ Der Name („Biwak“) links führt zum Start. Dort steht, was dich braucht:
 - neue Aktivität in deinen Projekten mit Lesezeichen und überall, wo du
   erwähnt oder zugewiesen wurdest;
 - deine Projekte mit Lesezeichen, jedes mit deinen offenen und
-  überfälligen To-dos, und deine Einträge mit Lesezeichen;
+  überfälligen To-dos, und deine neusten Einträge mit Lesezeichen (ohne
+  die in archivierten Listen und Projekten);
 - ganz unten Links zu dem, was du brauchen könntest: dein Kalenderlink,
   die Benachrichtigungseinstellungen, die Tastenkürzel und diese Hilfe.
 
@@ -250,7 +251,8 @@ Das Suchfeld in der Leiste öffnet die Befehlspalette
 Projekt, einer Liste, Mitteilung, einem Dokument, einer Datei, einem
 Check-in oder einer Person zu springen oder eine Aktion der Seite
 auszuführen. „Nach „…“ suchen“ am Ende öffnet die Suchseite, die Wörter
-in Titeln und Texten, Kommentaren und Antworten findet. Eine Erwähnung
+in Titeln und Texten, Kommentaren und Antworten findet, zuletzt Geändertes zuerst (ein neuer
+Titel oder Text zählt, ein Kommentar oder Datum nicht). Eine Erwähnung
 findest du unter dem Namen, den du darin siehst: „@Robert“ mit
 „Robert“, auch nach einer Umbenennung. Filter:
 Projekt, Art, „Nur meine“ und „Archivierte einschliessen“. Du findest

@@ -226,8 +226,9 @@ derselben Liste und Gruppe, mit demselben Titel, denselben Notizen,
 Zugewiesenen und Abonnent:innen, fällig am nächsten Datum der Regel nach
 heute (oder nach der Fälligkeit, wenn du es früh erledigst). Seine
 Checkliste beginnt wieder mit lauter leeren Kästchen, und das neue
-verlinkt zurück („Vorheriges: …“). Kommentare bleiben beim erledigten
-To-do. Das nächste in den Papierkorb zu legen, beendet die Serie.
+verlinkt zurück („Vorheriges: …“). Lesezeichen wechseln zum neuen.
+Kommentare bleiben beim erledigten To-do. Das nächste in den Papierkorb
+zu legen, beendet die Serie.
 
 ## Die To-do-Seite
 

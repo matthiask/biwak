@@ -362,6 +362,18 @@ class PageTest(ByDueTestCase):
         # Bob is a member, but has no to-dos here
         self.assertEqual(people, [str(self.ada.pk)])
 
+    def test_assigned_to_in_a_project_leaves_out_archived_lists(self):
+        """The page doesn't list their to-dos (verification round 39)"""
+        old = ops.create_list(project=self.project, title="Old", creator=self.ada)
+        self.todo("Mine", assignees=[self.ada])
+        self.todo("Old", todolist=old, assignees=[self.bob])
+        ops.archive(old, actor=self.ada)
+        self.client.force_login(self.ada)
+        response = self.client.get(f"/projects/{self.project.pk}/todos/")
+        choices = dict(response.context["form"].fields["assignee"].choices)
+        self.assertIn(str(self.ada.pk), choices)
+        self.assertNotIn(str(self.bob.pk), choices)
+
     def test_completing_from_the_list(self):
         item = self.todo("Do it", "2026-11-18")
         self.client.force_login(self.ada)

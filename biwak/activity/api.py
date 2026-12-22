@@ -26,6 +26,7 @@ from biwak.api_conventions import (
     page_of,
     paginated,
     person_out,
+    shown_title,
 )
 from biwak.items.api import item_for
 from biwak.items.models import Item, Kind
@@ -41,6 +42,7 @@ class EventItemOut(Schema):
     id: int
     kind: str
     title: str
+    shown_title: str
     url: str
     visible_to_clients: bool
 
@@ -178,6 +180,7 @@ def event_out(event, user):
             "id": item.pk,
             "kind": item.kind,
             "title": item.title,
+            "shown_title": shown_title(item),
             "url": absolute(item.get_absolute_url()),
             "visible_to_clients": item.is_client_visible,
         },

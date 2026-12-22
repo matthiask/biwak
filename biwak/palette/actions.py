@@ -224,6 +224,32 @@ def in_project(user, project, folder=None):
     return actions
 
 
+def _editing(user, item):
+    """ "Edit" for who may change the item, or a doc's "Watch live", as the
+    page's button (verification round 39)"""
+    if item.kind == Kind.TODO:
+        edit_url = reverse("todo_edit", args=[item.pk])
+        return [click(_("Edit"), EDIT_OPEN, edit_url, "e")]
+    if item.kind == Kind.QUESTION and not user.is_client:
+        edit_url = reverse("question_edit", args=[item.pk])
+        return [link(_("Edit"), edit_url, "e")]
+    if item.kind not in EDIT_URLS:
+        return []
+    edit_url = reverse(EDIT_URLS[item.kind], args=[item.pk])
+    may = ops.can_change(user, item)
+    if item.kind == Kind.DOC and (item.doc.read_only or not may):
+        # Without "e", which edits
+        return [link(_("Watch live"), edit_url)]
+    if not may:
+        return []
+    if item.kind in {Kind.MESSAGE, Kind.FILE}:
+        return [click(_("Edit"), EDIT_OPEN, edit_url, "e")]
+    if item.kind == Kind.LIST:
+        # Like the "More" menu (specs/ui.md, "Menus")
+        return [modal(_("Edit list…"), edit_url, "e")]
+    return [link(_("Edit"), edit_url, "e")]
+
+
 def on_item(request, item, context):
     """What an item's page offers; ``context`` is the page's"""
     user = request.user
@@ -282,20 +308,7 @@ def on_item(request, item, context):
                     reverse("comment_edit", args=[latest.pk]),
                 )
             )
-    if item.kind == Kind.TODO:
-        edit_url = reverse("todo_edit", args=[item.pk])
-        actions.append(click(_("Edit"), EDIT_OPEN, edit_url, "e"))
-    elif item.kind in EDIT_URLS and ops.can_change(user, item):
-        edit_url = reverse(EDIT_URLS[item.kind], args=[item.pk])
-        if item.kind in {Kind.MESSAGE, Kind.FILE}:
-            actions.append(click(_("Edit"), EDIT_OPEN, edit_url, "e"))
-        elif item.kind == Kind.LIST:
-            # Like the "More" menu (specs/ui.md, "Menus")
-            actions.append(modal(_("Edit list…"), edit_url, "e"))
-        else:
-            actions.append(link(_("Edit"), edit_url, "e"))
-    elif item.kind == Kind.QUESTION and not user.is_client:
-        actions.append(link(_("Edit"), reverse("question_edit", args=[item.pk]), "e"))
+    actions += _editing(user, item)
     bookmarked = is_bookmarked(user, item=item)
     actions.append(
         post(

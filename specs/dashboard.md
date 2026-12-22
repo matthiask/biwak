@@ -101,7 +101,10 @@ above it, the later days keep theirs.
    keep them here."; nobody in a project: "You're not in a project
    yet." with "New project" for those who may. Clients get Home too,
    also with a single project.
-6. **Bookmarks:** up to 5 bookmarked items, newest first.
+6. **Bookmarks:** up to 5 bookmarked items, newest first; not archived
+   lists nor the to-dos in them (found 2026-12-22, verification round
+   39), nor what's in archived projects and templates. The bookmarks page
+   has them all.
 7. **Useful links**, one quiet line at the page's foot below both columns
    (decided 2026-12-13 by the user, UI review: variant B, not a box of its
    own), each only for who can use it: to-dos I assigned (staff, only

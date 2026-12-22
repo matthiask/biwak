@@ -39,6 +39,7 @@ from biwak.api_conventions import (
     person_out,
     refusal,
     refuse_client_switch,
+    shown_title,
     someone_out,
 )
 from biwak.files import attachments, operations, queries
@@ -520,6 +521,7 @@ def entry_out(item):
 class CrumbOut(Schema):
     id: int
     title: str
+    shown_title: str
 
 
 Ordering = Literal["alphabetical", "reverse", "newest", "oldest"]
@@ -542,7 +544,7 @@ def folder_out(request, project, folder):
     return {
         "folder": item_out(folder) if folder else None,
         "breadcrumbs": [
-            {"id": c.pk, "title": c.title}
+            {"id": c.pk, "title": c.title, "shown_title": shown_title(c)}
             for c in breadcrumbs(folder) + ([folder] if folder else [])
         ],
         "ordering": ordering_of(project, folder),
@@ -1019,6 +1021,7 @@ def doc_update(request, doc_id: int, data: DocPatch):
 class DocVersionOut(Schema):
     id: int
     title: str
+    shown_title: str
     created_by: PersonOut
     created_at: dt.datetime
     is_current: bool
@@ -1035,10 +1038,11 @@ def _staff_only(request):
     api_staff_only(request, _("Only staff see the versions."))
 
 
-def version_out(version, *, is_current):
+def version_out(version, item, *, is_current):
     return {
         "id": version.pk,
         "title": version.title,
+        "shown_title": shown_title(item, version.title),
         "created_by": person_out(version.created_by),
         "created_at": version.created_at,
         "is_current": is_current,
@@ -1051,7 +1055,7 @@ def doc_versions(request, doc_id: int):
     item = item_for(request, doc_id, Kind.DOC)
     _staff_only(request)
     versions = list(item.doc.versions.select_related("created_by"))
-    return [version_out(v, is_current=v.pk == versions[0].pk) for v in versions]
+    return [version_out(v, item, is_current=v.pk == versions[0].pk) for v in versions]
 
 
 @router.get("docs/{doc_id}/versions/{version_id}/", response=DocVersionDetailOut)
@@ -1062,7 +1066,7 @@ def doc_version(request, doc_id: int, version_id: int):
         item.doc.versions.select_related("created_by"), pk=version_id
     )
     _before, is_latest = queries.neighbours(item.doc.versions, version)
-    return version_out(version, is_current=is_latest) | {
+    return version_out(version, item, is_current=is_latest) | {
         "content": version.content,
         "content_html": html(version.content, item),
     }

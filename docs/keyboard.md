@@ -23,7 +23,7 @@ inside pages, like GitHub's.
   "Search", "Help", "Keyboard shortcuts", "Switch the theme"; in a project "New message",
   "New doc" and so on; on a to-do "Complete", "Comment", "Edit my latest
   comment…" (once you wrote one), "Edit", "Bookmark", "Subscribe", "Copy
-  the link".
+  the link"; on a doc you can't edit "Watch live" instead of "Edit".
 
 Inside a text field <kbd>Ctrl</kbd>+<kbd>K</kbd> makes a
 link instead. Press <kbd>Esc</kbd> first or click outside the field to

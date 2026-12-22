@@ -83,7 +83,9 @@ never with Ctrl, Alt or Meta (except Ctrl+K). The one list is
   focused tile of a folder (`frontend/files.js`, `files.md`); Shift with
   the arrow keys selects on.
 - **c** comment, **e** edit, **b** bookmark, **s** subscribe or
-  unsubscribe.
+  unsubscribe. A read-only doc, or one the person can't change, has
+  "Watch live" like its page's button instead of "Edit", without a
+  shortcut (found 2026-12-22, verification round 39).
 - **g** then **h** (Home), **p** (projects), **f** (feed), **t**
   (to-dos), **b** (bookmarks); "g" waits one second.
 - **?** the shortcuts dialog, **Escape** closes dialogs and menus and
