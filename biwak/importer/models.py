@@ -41,9 +41,10 @@ class ImportedObject(models.Model):
     # was undone in Biwak stays undone and a run stopped in between goes
     # on: ``members`` (Basecamp's people made members, ``members_complete``
     # once all of the first import were) and ``bookmarks``
-    # ("PERSON:RECORDING" of the importing person's). A to-do's or card's:
-    # where Basecamp had it at the last run, ``place`` (the ID of its list,
-    # group or column) and ``visible`` (``Importer._follows_place()``)
+    # ("PERSON:RECORDING" of the importing person's). A to-do's, card's,
+    # doc's, file's or folder's: where Basecamp had it at the last run,
+    # ``place`` (the ID of its list, group, column or folder, 0 for the top
+    # level of Docs & Files) and ``visible`` (``Importer._follows_place()``)
     done = models.JSONField(default=dict, blank=True)
 
     target = GenericForeignKey("content_type", "object_id")

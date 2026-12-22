@@ -100,17 +100,19 @@ sie kennst.
   in Basecamp seither geändert hat, auch Verschobenes (eine Gruppe mit
   ihren To-dos in eine andere Liste; zwei Ordner, die du umgekehrt
   ineinander verschoben hast als Basecamp, kommen so, wie sie in
-  Basecamp sind); ein To-do oder eine Karte, die du selbst verschoben
-  hast, bleibt, wo du sie hingetan hast, ausser Basecamp hat sie auch
-  verschoben, oder sie ist in Basecamp intern und Kund:innen würden sie
-  sehen; ein To-do, das du von einer hier deaktivierten Person übergeben
+  Basecamp sind); was du selbst verschoben hast (To-dos, Karten,
+  Dokumente, Dateien, Ordner), bleibt, wo du es hingetan hast, ausser
+  Basecamp hat es auch verschoben, oder es ist in Basecamp intern und
+  Kund:innen würden es sehen; ein To-do, das du von einer hier deaktivierten Person übergeben
   hast, bleibt bei der neuen Person; was du in Biwak an etwas geändert
   hast, das in Basecamp gleich geblieben ist, bleibt, ebenso Name,
   Beschreibung und Zugang eines Projekts, wo Basecamp genau das nicht
   geändert hat, und ob Kund:innen eine Liste, einen Ordner oder ein
   Check-in sehen, ausser Basecamp hat genau das umgeschaltet (eine
   Mitteilung, ein Dokument oder eine Datei, die sich in Basecamp
-  geändert hat, bekommt den Schalter aus Basecamp; der Bericht des
+  geändert hat, bekommt den Schalter aus Basecamp, aber nicht ein Dokument
+  oder eine Datei, die du aus dem Ordner nach zuoberst oder in einen
+  Ordner verschoben hast; der Bericht des
   Imports nennt, was du intern gemacht hast und Kund:innen wieder
   sehen). Was in Basecamp in
   den Papierkorb kam, kommt auch hier in den Papierkorb (bei einer
