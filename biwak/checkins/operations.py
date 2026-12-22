@@ -391,9 +391,12 @@ def _title_mentions(item, was, *, actor, event):
 
 @transaction.atomic
 def pause(item, *, actor, now=None):
-    """A paused question isn't asked"""
+    """A paused question isn't asked. ``Gone`` when ``actor`` doesn't see it
+    under the lock, also when resuming (decided 2026-12-22 by the user,
+    verification round 39)."""
     lock_projects_of(item)
     question = Question.objects.select_for_update().get(item=item)
+    items_ops.refuse_unseen(item, actor)
     if question.paused_at is not None:
         return
     question.paused_at = now or timezone.now()
@@ -410,6 +413,7 @@ def resume(item, *, actor, now=None):
     asked"""
     lock_projects_of(item)
     question = Question.objects.select_for_update().get(item=item)
+    items_ops.refuse_unseen(item, actor)
     if question.paused_at is None:
         return
     now = now or timezone.now()

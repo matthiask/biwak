@@ -1950,8 +1950,12 @@ def mark_obsolete(item, *, actor, warned=()):
     ``Todo`` row alone, its event's key share waited for the to-do's item,
     which a move or a merge held waiting for the ``Todo`` row).
     ``warned``: the IDs of the people the stale to-do's warning went to,
-    told as its subscribers are (``stale.warned()``)."""
-    todo = _locked_todo(item, actor)
+    told as its subscribers are (``stale.warned()``). ``Gone`` when
+    ``actor`` doesn't see it under the lock, staff too, unlike completing
+    (decided 2026-12-22 by the user, verification round 39)."""
+    todo = _locked_todo(item)
+    if actor is not None:
+        refuse_unseen(item, actor)
     if todo.is_completed:
         return
     todo.completed_at = timezone.now()
@@ -2172,8 +2176,10 @@ def reopen(item, *, actor):
     from the project, clients after it went internal; decided 2026-12-02
     by the user), as hiding and moving do for open to-dos. True when it
     went to the end (the row's script moves it there too, decided
-    2026-12-13 by the user, verification round 28)."""
-    todo = _locked_todo(item, actor)
+    2026-12-13 by the user, verification round 28). ``Gone`` as for
+    ``mark_obsolete()``."""
+    todo = _locked_todo(item)
+    refuse_unseen(item, actor)
     if not todo.is_completed:
         return False
     siblings = _todos_in(item.parent_id, todo.group_id)
