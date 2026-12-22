@@ -53,7 +53,8 @@ toolbar on every Markdown field; pasting rich text keeps the structure.
   item with the comment, is refused (`ops.Gone`: the page reloads with
   the message, the API answers 410; found 2026-11-29, verification
   round 9: the tick was dropped by the merge while the page was told it
-  was saved).
+  was saved). So for every kind, before the refusals below, which name
+  people (found 2026-12-22, verification round 39).
 
 - **The look** (decided 2026-11-29 by the user): the boxes are the
   form's checkboxes (`.form-check-input`'s size, border, accent color
@@ -91,7 +92,10 @@ Decided 2026-11-21: an open edit form is more important than a tick.
 - **Names follow the visibility rules** (`editing.name_for()`,
   `people_known_to()`): otherwise "Someone".
 - **Stale saves:** the forms of to-dos, messages, files and answers
-  carry `base` (`editing.version()`, a hash of title and text); somebody
+  carry `base` (`editing.version()`, a hash of title and text; an
+  answer's of its text alone, the version ticking uses: its title is the
+  question's, and renaming that made every open edit of an answer stale,
+  found 2026-12-22, verification round 39); somebody
   else's save meanwhile raises `StaleEdit` and the form says who
   ("…so your changes weren't saved. Copy your text, then reload the
   page."). Lists' forms too, with their title and description (found

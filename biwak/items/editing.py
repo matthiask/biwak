@@ -86,6 +86,10 @@ def _title_and_text(item):
         # ``base`` too (verification round 14)
         item = Item.objects.select_related("todolist").get(pk=item.pk)
         return f"{item.title}\n{item.todolist.description}"
+    if item.kind == Kind.ANSWER:
+        # Its title is the question's: renaming that made every open edit
+        # of an answer stale (found 2026-12-22, verification round 39)
+        return Item.objects.select_related("answer").get(pk=item.pk).answer.content
     item = Item.objects.select_related(
         *([ops.TEXT_FIELDS[item.kind][0]] if item.kind in ops.TEXT_FIELDS else [])
     ).get(pk=item.pk)
@@ -94,14 +98,15 @@ def _title_and_text(item):
 
 def version(item):
     """What an edit form carries from when it opened: the hash of the
-    title and text as they are now"""
+    title and text as they are now (a check-in answer's: its text alone,
+    also the version ticking uses)"""
     return checklists.text_hash(_title_and_text(item))
 
 
 def answer_version(answer):
     """``version()`` of a check-in answer read with its item (the API's
     ``version``), without reading it again"""
-    return checklists.text_hash(f"{answer.item.title}\n{answer.content}")
+    return checklists.text_hash(answer.content)
 
 
 def check_base(item, base, *, actor):

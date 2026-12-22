@@ -330,6 +330,8 @@ class AnswerOut(ItemOut):
     version: str = Field(
         description="The answer's version, to send back as ``base_version``"
         " when answering again: changed since (a box ticked), it's a 409."
+        " The hash of its text alone, so also the ``version`` of ticking its"
+        " boxes."
     )
 
 
@@ -453,7 +455,9 @@ class AnswerIn(Schema):
         default=None,
         description="The ``version`` of the answer you change, as you read"
         " it: changed since (a box ticked, or edited elsewhere), refused"
-        " (409); without it, saved over whatever it is now.",
+        " (409); without it, saved over whatever it is now. Without an answer"
+        " of yours to edit (trashed since, or it was to another occurrence)"
+        " a new one is made (staff's own in the trash comes back).",
     )
 
 

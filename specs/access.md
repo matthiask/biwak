@@ -384,7 +384,25 @@ on the hot path.
   it under the lock, trashed or hidden meanwhile (`update_message()`,
   `update_upload()`: `refuse_unseen()`, `ops.Gone`, the refused page, a
   410 in the API; found 2026-12-21, verification round 38: the page's
-  edit committed). A comment locks
+  edit committed). A check-in answer's too, edited or a box of it ticked,
+  when it or its question was trashed or hidden (`update_answer()`; found
+  2026-12-22, verification round 39: the tick went through, with an
+  `edited` event). Refused before any conflict: who has the form open
+  and who changed the text when are for those who still see it (`tick()`
+  for every kind, `answer()`; found 2026-12-22, verification round 39: a
+  client heard "Changed by Ada a moment ago." of an internal edit).
+  Staff's edits of a to-do (its form, the API, "Due date…" and
+  "Assign…"), a folder or a check-in question are refused the same way
+  (`update_todo()`, `assign_todos()`, `update_folder()`,
+  `update_question()`; found 2026-12-22, verification round 39: saved in
+  the trash, with an `edited` event); completing one trashed meanwhile
+  stays as decided (`todos.md`, "Ending"). So are pinning and unpinning
+  a message (`pin_message()`, `unpin_message()`; found 2026-12-22,
+  verification round 39: an event on the trashed message). A client
+  trashing what they created is refused when it was hidden from them
+  meanwhile (`trash()`, `ops.Gone`; decided 2026-12-22 by the user,
+  verification round 39); in the trash already, nothing happens. A
+  comment locks
   its item's root and reads the item again: trashed meanwhile, or out
   of the author's sight, it's refused (`ops.Gone`, nobody subscribed;
   pages keep the text, mail replies are answered "no access", the API

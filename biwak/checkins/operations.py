@@ -318,11 +318,14 @@ def update_question(
     """Changes what's given. A new
     schedule counts from now: today's time of day only if it's still ahead,
     and a date already asked isn't asked again. A new ``starts_on`` at most
-    a year ago (``check_starts_on()``)."""
+    a year ago (``check_starts_on()``). ``Gone`` when ``actor`` doesn't see
+    it under the lock, trashed meanwhile (found 2026-12-22, verification
+    round 39)."""
     lock_projects_of(item)
     question = (
         Question.objects.select_for_update().select_related("item").get(item=item)
     )
+    items_ops.refuse_unseen(item, actor)
     # As it is now, locked (moved meanwhile: set_people() checks there)
     item = question.item
     if starts_on is not _UNCHANGED:
@@ -928,11 +931,13 @@ def answer(
     # (the trash lives on the item, no constraint can say it)
     Occurrence.objects.select_for_update().get(pk=occurrence.pk)
     existing, trashed = _locked_answers(item, user, occurrence, answer)
+    # Before the conflict, which says who changed the answer and when
+    # (verification round 39, 2026-12-22)
+    _check_access_locked(item, user)
     if base == NO_ANSWER:
         if existing is not None:
             raise editing.StaleEdit(*editing.last_change(existing.item))
         base = None
-    _check_access_locked(item, user)
     if trashed is not None:
         if not show_to_clients and visibility.shown_by_restoring(trashed):
             raise RestoringShows(trashed)
@@ -1126,10 +1131,14 @@ def create_answer(question_item, user, content, occurrence):
 
 @transaction.atomic
 def update_answer(answer, content, *, actor, base=None):
-    """``base``: see ``items.operations.update_todo()``"""
+    """``base``: see ``items.operations.update_todo()``. ``Gone`` when
+    ``actor`` doesn't see it under the lock (it or its question trashed or
+    hidden meanwhile; found 2026-12-22, verification round 39: a box ticked
+    there was saved)."""
     lock_projects_of(answer.item_id)
     item = answer.item
     answer = Answer.objects.select_for_update().select_related("item").get(pk=answer.pk)
+    items_ops.refuse_unseen(item, actor)
     editing.check_base(item, base, actor=actor)
     editing.stop(item, actor)
     if content == answer.content:

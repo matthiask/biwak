@@ -1222,7 +1222,9 @@ def tick(item, *, actor, index, version, comment=None, checked=None):
     comment's, ``PermissionDenied`` unless they may change that text,
     ``checklists.NoCheckbox`` if there's no such box, ``Gone`` when the
     person can't see it (or change a doc) anymore, checked under the
-    locks (verification round 9, 2026-11-29). Returns the new text."""
+    locks (verification round 9, 2026-11-29), before the conflicts, which
+    say who is editing or changed it and when (found 2026-12-22,
+    verification round 39). Returns the new text."""
     lock_projects_of(item)
     from biwak.checkins import operations as checkin_ops
     from biwak.files import operations as file_ops
@@ -1268,6 +1270,8 @@ def tick(item, *, actor, index, version, comment=None, checked=None):
         )
         read_by_acting(actor, item)
         return text
+    # Docs refuse in ``tick_doc()``, which lets people tick their drafts
+    refuse_unseen(item, actor)
     if users := editing.holders(item):
         raise editing.BeingEdited(users)
     text = text_of(item)
@@ -1503,7 +1507,8 @@ def assign_todos(items, users, *, actor, replace=False):
     to-do, all of them first, then one ``assign()`` each, so an event each,
     which merge in the feed; a new assignee is told
     once for all of them (their events share a ``batch``). All or nothing:
-    ``AssignRefused`` when somebody can't be assigned to one of them.
+    ``AssignRefused`` when somebody can't be assigned to one of them,
+    ``Gone`` when the actor doesn't see one anymore (as ``update_todo()``).
     Returns ``{item: [newly assigned]}``."""
     items = list(items)
     users = list(users)
@@ -1516,6 +1521,7 @@ def assign_todos(items, users, *, actor, replace=False):
         # Its project too: its list moved to another one meanwhile, judged
         # against the old one (found 2026-11-29, verification round 8)
         item.refresh_from_db(fields=["is_client_visible", "project"])
+        refuse_unseen(item, actor)
         key = (item.project_id, item.is_client_visible)
         if key not in allowed:
             allowed[key] = set(
@@ -1738,9 +1744,14 @@ def update_todo(
     of one "Due date…" share it on their events, told once
     (specs/handover.md). ``shifted``: the dates and "repeats until" move
     by the same days, so the end isn't checked (decided 2026-11-29 by the
-    user, verification round 5: one postponed past it was refused)."""
+    user, verification round 5: one postponed past it was refused).
+    ``Gone`` when ``actor`` doesn't see it under the lock, staff too
+    (found 2026-12-22, verification round 39: saved in the trash)."""
     # Its list's lock first, as ``assign()`` takes it (verification round 7)
-    _locked_todo(item, actor)
+    _locked_todo(item)
+    # Here, not in ``_locked_todo()``: staff complete a to-do trashed
+    # meanwhile (decided 2026-11-29, verification round 7, specs/todos.md)
+    refuse_unseen(item, actor)
     editing.check_base(item, base, actor=actor)
     editing.stop(item, actor)
     todo = Todo.objects.get(item=item)
@@ -2743,13 +2754,16 @@ def trash(item, *, actor, followers=True):
     Decides on the row locked and read again, its parent's first, as
     ``restore()`` does (verification round 8, 2026-11-29: two trashings
     at once recorded two events): in the trash already, nothing
-    happens."""
+    happens. ``Gone`` for a client who doesn't see it anymore, hidden
+    meanwhile (decided 2026-12-22 by the user, verification round 39)."""
     _lock_parent(item)
     _refresh_locked(
         item, ["status", "trashed_at", "parent", "project", "is_client_visible"]
     )
     if item.status == Status.TRASHED:
         return
+    if actor is not None and actor.is_client:
+        refuse_unseen(item, actor)
     _trash(item, actor=actor, at=timezone.now())
     for follower in _followers(item) if followers else ():
         if follower.status != Status.TRASHED:

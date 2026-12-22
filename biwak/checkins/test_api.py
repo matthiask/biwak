@@ -594,6 +594,35 @@ class AnswersAPITest(APITestCase):
             answer.answer.refresh_from_db()
             self.assertEqual(answer.answer.content, "- [ ] Tent")
 
+    def test_renaming_the_question_leaves_the_version(self):
+        """The answer's title is the question's: renaming it made every open
+        edit of an answer stale (found 2026-12-22, verification round 39).
+        The version is the one ticking uses."""
+        path = f"checkins/{self.item.pk}/answer/"
+        data = self.post(self.ada, path, {"content": "- [ ] Tent"}).json()
+        answer = Item.objects.get(pk=data["id"])
+        self.assertEqual(data["version"], checklists.text_hash("- [ ] Tent"))
+        self.assertEqual(data["version"], editing.version(answer))
+        ops.update_question(self.item, actor=self.bob, title="Renamed?")
+        self.assertEqual(data["version"], editing.version(answer))
+        response = self.post(
+            self.ada, path, {"content": "Stove", "base_version": data["version"]}
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+
+    def test_a_version_without_an_answer_to_edit(self):
+        """Trashed since it was read: answered anew, as on the page (decided
+        2026-12-22 by the user, verification round 39)"""
+        path = f"checkins/{self.shared.pk}/answer/"
+        first = self.post(self.cleo, path, {"content": "Tent"}).json()
+        item_ops.trash(Item.objects.get(pk=first["id"]), actor=self.cleo)
+        response = self.post(
+            self.cleo, path, {"content": "Stove", "base_version": first["version"]}
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertNotEqual(response.json()["id"], first["id"])
+        self.assertEqual(response.json()["content"], "Stove")
+
     def test_answer_an_older_occurrence_and_mentions(self):
         self.run_at("2027-03-29 09:00")
         data = self.post(
