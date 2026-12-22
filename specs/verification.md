@@ -8,7 +8,7 @@ decided 2026-11-28 by the user).
 **Status:** spec written (2026-11-28); rounds 1, 2 and 3 run on
 2026-11-28; round 2's questions were answered and built the same day,
 round 3's too; rounds 4 and 5 and a second check of the risks run,
-decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run, decided and built on 2026-12-03, its risks checked, decided and built the same day; round 15 run, decided and built on 2026-12-04; rounds 16 and 17 and their risks run, decided and built the same day; round 18 run, decided and built on 2026-12-05; round 19 run, decided and built on 2026-12-07; round 20 run, decided and built on 2026-12-08; round 21 run, decided and built on 2026-12-08; round 22 run, decided and built on 2026-12-09; round 23 run, decided and built on 2026-12-09, its risks checked the same day, decided and built on 2026-12-10; round 24 run, decided and built on 2026-12-10; round 25 run, decided and built on 2026-12-11; round 26 run, decided and built on 2026-12-11; round 27 run, decided and built on 2026-12-13; round 28 run, decided and built on 2026-12-13; round 29 run, decided and built on 2026-12-13; round 30 run, decided and built on 2026-12-14; round 31 run, decided and built on 2026-12-14; round 32 run, decided and built on 2026-12-14; round 33 run, decided and built on 2026-12-16; round 34 run, decided and built on 2026-12-17 (its notification items held for the review); round 35 (integrations) run, decided and built on 2026-12-17; round 36 run, decided and built on 2026-12-18; round 37 run, decided and built on 2026-12-20; round 38 run, decided and built on 2026-12-21; round 39 run and decided on 2026-12-22. What's open now is under "Open now";
+decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run, decided and built on 2026-12-03, its risks checked, decided and built the same day; round 15 run, decided and built on 2026-12-04; rounds 16 and 17 and their risks run, decided and built the same day; round 18 run, decided and built on 2026-12-05; round 19 run, decided and built on 2026-12-07; round 20 run, decided and built on 2026-12-08; round 21 run, decided and built on 2026-12-08; round 22 run, decided and built on 2026-12-09; round 23 run, decided and built on 2026-12-09, its risks checked the same day, decided and built on 2026-12-10; round 24 run, decided and built on 2026-12-10; round 25 run, decided and built on 2026-12-11; round 26 run, decided and built on 2026-12-11; round 27 run, decided and built on 2026-12-13; round 28 run, decided and built on 2026-12-13; round 29 run, decided and built on 2026-12-13; round 30 run, decided and built on 2026-12-14; round 31 run, decided and built on 2026-12-14; round 32 run, decided and built on 2026-12-14; round 33 run, decided and built on 2026-12-16; round 34 run, decided and built on 2026-12-17 (its notification items held for the review); round 35 (integrations) run, decided and built on 2026-12-17; round 36 run, decided and built on 2026-12-18; round 37 run, decided and built on 2026-12-20; round 38 run, decided and built on 2026-12-21; round 39 run, decided and built on 2026-12-22. What's open now is under "Open now";
 the rounds below are the history (each open list says where it was
 settled).
 
@@ -7062,3 +7062,37 @@ every edit of an item's own title or text moves `updated_at`, comments
 and other fields don't; 5 `Gone` too; 6 bookmarks carried over; 7
 `shown_title` in `ItemOut`, printed everywhere; 8 accepted, said in the
 field's description.
+
+**Built (2026-12-22, `fix57-locks`):** to fix 1 to 4, decisions 5 and 8
+(`access.md`, `checkins.md`); also pinning and unpinning a message
+(`Gone`), "Assign…" on several to-dos, and `answer()` checking access
+before its "answered elsewhere" conflict. Completing, reopening and
+marking obsolete a to-do trashed meanwhile still go through for staff
+(decided for completing on 2026-11-29, round 7). An answer's form open
+during the deploy is refused as stale once.
+
+**Built (2026-12-22, `fix57-lists`):** to fix 5 to 7 ("Watch live" in the
+palette without a shortcut, also for who can't change the doc, as the
+page's button); decision 4 (`text_changed()`, `search.md`,
+`public-links.md`, also a list's description); decision 6: moved, with
+their dates, for who sees the next to-do, not back when the completed one
+is reopened (`todos.md`); decision 7, also for the titles outside
+`ItemOut` the CLI prints (`api-cli.md`), CLI 0.106.0, `MINIMUM`
+unchanged.
+
+**Built (2026-12-22, `fix57-import`):** to fix 8, decisions 1 to 3
+(`import-basecamp.md`). Chosen while building: what's internal in Basecamp
+never stays in a place clients see, wherever staff put it; to-dos from
+before their place was noted follow Basecamp only when their last move
+wasn't made in Biwak (a move in Basecamp of one last moved in Biwak is
+missed once).
+
+**Open after building:**
+
+- Import: docs, files and folders have decision 2's problem: a doc staff
+  moved from a visible into an internal folder goes back, visible, after
+  any change in Basecamp, not named in the report (shown with a
+  throwaway test). The same rule for them?
+- The same gap as to fix 3, read only: pausing and resuming a check-in
+  question, a folder's order, "Keep open", and reopening or marking
+  obsolete a to-do, trashed meanwhile.
