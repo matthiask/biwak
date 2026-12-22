@@ -22,7 +22,8 @@ The brand ("Biwak") on the left leads to Home. It shows what needs you:
 - recent updates in your bookmarked projects and wherever you were
   mentioned or assigned;
 - your bookmarked projects, each with your open and overdue to-dos, and
-  your bookmarked items;
+  your newest bookmarked items (not those in archived lists and
+  projects);
 - at the foot, links to things you may need: your calendar link, the
   notification settings, the keyboard shortcuts and this help.
 

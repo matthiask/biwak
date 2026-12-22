@@ -23,7 +23,8 @@ Der Name („Biwak“) links führt zum Start. Dort steht, was dich braucht:
 - neue Aktivität in deinen Projekten mit Lesezeichen und überall, wo du
   erwähnt oder zugewiesen wurdest;
 - deine Projekte mit Lesezeichen, jedes mit deinen offenen und
-  überfälligen To-dos, und deine Einträge mit Lesezeichen;
+  überfälligen To-dos, und deine neusten Einträge mit Lesezeichen (ohne
+  die in archivierten Listen und Projekten);
 - ganz unten Links zu dem, was du brauchen könntest: dein Kalenderlink,
   die Benachrichtigungseinstellungen, die Tastenkürzel und diese Hilfe.
 

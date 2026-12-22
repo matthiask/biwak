@@ -114,7 +114,8 @@ def project_cards(user):
 
 def bookmarked_items(user):
     """The newest bookmarks of items, not of projects, outside archived
-    projects"""
+    projects and lists (the to-dos of an archived list are active
+    themselves: verification round 39)"""
     return list(
         Bookmark.objects
         .visible_to(user)
@@ -124,6 +125,7 @@ def bookmarked_items(user):
             item__project__archived_at__isnull=True,
             item__project__is_template=False,
         )
+        .exclude(item__parent__status=Status.ARCHIVED)
         .select_related("item", "item__project", "item__answer")[:BOOKMARKS]
     )
 
