@@ -7112,5 +7112,17 @@ folder staff had moved into a visible one was created visible, and a
 subfolder made visible (or a folder moved into a visible one) showed its
 unchanged internal children; both go into the twin now.
 
-**Risk:** `LiveConsumerTest.test_made_a_client_without_a_message` fails on
-the user's machine, also before these changes, not in CI: not looked into.
+**Solved:** `LiveConsumerTest.test_made_a_client_without_a_message` and other
+tests of `biwak/live/` and `biwak/collab/` failed on the user's machine when
+it's loaded, also before these changes, not in CI. Not a bug in Biwak: the
+Podman machine (2 CPUs, a load of 15, several projects' databases) takes
+0.3 to 1.4 seconds for a new PostgreSQL connection, the tests wait 0.1 to 1
+second. Five seconds for connecting alone didn't help (tried 2026-12-22):
+an `rspack build` of an image, running since 2026-12-19, took 1.7 of the 2
+CPUs, and PostgreSQL's image is x86, emulated on the Mac's ARM processor.
+With the build stopped and Podman restarted (the same day) a connection
+takes 0.1 seconds and 77 of the 79 tests passed; the other two (a row left
+by a stopped run, and `test_follows_its_item_into_another_project`, whose
+half second of waiting was too short once) passed three times of three
+after that. If they fail again: look for what loads the Podman machine,
+then try an ARM image of PostgreSQL.
