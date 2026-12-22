@@ -13,7 +13,7 @@ from biwak.activity.models import Action, Event
 from biwak.checkins import operations as checkin_ops
 from biwak.checkins.models import Occurrence
 from biwak.files import operations as file_ops
-from biwak.items import editing, operations as ops
+from biwak.items import editing, operations as ops, stale as stale_todos
 from biwak.items.models import Item
 from biwak.items.test_checked_under_locks import APIMixin, meanwhile
 from biwak.richtext import checklists
@@ -272,3 +272,73 @@ class ClientTrashHiddenMeanwhileTest(Fixture, TestCase):
         self.assertEqual(
             Event.objects.filter(item=self.todo, action=Action.TRASHED).count(), 1
         )
+
+
+class OtherActionsTrashedMeanwhileTest(Fixture, TestCase):
+    """What else staff do to something trashed meanwhile is refused, not
+    done in the trash with an event (decided 2026-12-22 by the user,
+    verification round 39); completing a to-do isn't (specs/todos.md,
+    "Ending")"""
+
+    def refused(self, item, act, *, actions):
+        stale = fresh(item)
+        ops.trash(fresh(item), actor=self.ada)
+        with self.assertRaises(ops.Gone):
+            act(stale)
+        self.assertFalse(Event.objects.filter(item=item, action__in=actions).exists())
+
+    def test_pausing_a_question(self):
+        self.refused(
+            self.question,
+            lambda item: checkin_ops.pause(item, actor=self.ada),
+            actions=[Action.PAUSED],
+        )
+
+    def test_resuming_a_question(self):
+        checkin_ops.pause(fresh(self.question), actor=self.ada)
+        self.refused(
+            self.question,
+            lambda item: checkin_ops.resume(item, actor=self.ada),
+            actions=[Action.RESUMED],
+        )
+
+    def test_a_folders_order(self):
+        folder = ops.create_folder(
+            project=self.project, title="Plans", creator=self.ada
+        )
+        self.refused(
+            folder,
+            lambda item: file_ops.set_ordering(item, "newest", actor=self.ada),
+            actions=[],
+        )
+        self.assertNotEqual(fresh(folder).folder.ordering, "newest")
+
+    def test_keeping_a_to_do_open(self):
+        self.refused(
+            self.todo,
+            lambda item: stale_todos.keep(item, actor=self.ada),
+            actions=[Action.KEPT],
+        )
+
+    def test_marking_a_to_do_obsolete(self):
+        self.refused(
+            self.todo,
+            lambda item: ops.mark_obsolete(item, actor=self.ada),
+            actions=[Action.MARKED_OBSOLETE],
+        )
+
+    def test_reopening_a_to_do(self):
+        ops.complete(fresh(self.todo), actor=self.ada)
+        self.refused(
+            self.todo,
+            lambda item: ops.reopen(item, actor=self.ada),
+            actions=[Action.REOPENED],
+        )
+
+    def test_reopening_through_the_api(self):
+        ops.complete(fresh(self.todo), actor=self.ada)
+        with meanwhile(
+            ops, "reopen", lambda: ops.trash(fresh(self.todo), actor=self.ada)
+        ):
+            response = self.api("post", f"todos/{self.todo.pk}/reopen/", None, self.ada)
+        self.assertEqual(response.status_code, 410)

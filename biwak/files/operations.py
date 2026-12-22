@@ -975,7 +975,9 @@ def trash_items(items, *, actor):
 def set_ordering(target, ordering, *, actor):
     """The order of a folder's contents (``target`` its item) or of the
     project's top level (``target`` the project), for everybody; staff
-    only. Just a setting: no event (specs/files.md, "Folders")."""
+    only. Just a setting: no event (specs/files.md, "Folders").
+    ``ops.Gone`` as for ``update_folder()`` (decided 2026-12-22 by the user,
+    verification round 39)."""
     if actor.is_client:
         raise PermissionDenied
     ordering = FilesOrdering(ordering)
@@ -983,6 +985,7 @@ def set_ordering(target, ordering, *, actor):
         locks.lock_projects(target)
     else:
         lock_projects_of(target)
+        ops.refuse_unseen(target, actor)
     if isinstance(target, Project):
         Project.objects.filter(pk=target.pk).update(files_ordering=ordering)
         target.files_ordering = ordering

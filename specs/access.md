@@ -398,7 +398,11 @@ on the hot path.
   the trash, with an `edited` event); completing one trashed meanwhile
   stays as decided (`todos.md`, "Ending"). So are pinning and unpinning
   a message (`pin_message()`, `unpin_message()`; found 2026-12-22,
-  verification round 39: an event on the trashed message). A client
+  verification round 39: an event on the trashed message), reopening a
+  to-do, marking it obsolete and "Keep open" (`reopen()`,
+  `mark_obsolete()`, `stale.keep()`), pausing and resuming a check-in
+  question and a folder's order (decided 2026-12-22 by the user,
+  verification round 39). A client
   trashing what they created is refused when it was hidden from them
   meanwhile (`trash()`, `ops.Gone`; decided 2026-12-22 by the user,
   verification round 39); in the trash already, nothing happens. A

@@ -487,11 +487,13 @@ def keep(item, *, actor):
     """ "Keep open": an internal event telling nobody, which starts the
     clock again; the warning goes. Its project's lock first
     (``_locked_todo()``). Staff only, like the warning (decided 2026-12-04
-    by the user)."""
+    by the user). ``ops.Gone`` when trashed meanwhile (decided 2026-12-22 by
+    the user, verification round 39)."""
     from biwak.items import operations as ops
 
     refuse_clients(actor)
     ops._locked_todo(item)
+    ops.refuse_unseen(item, actor)
     Todo.objects.filter(item=item).update(stale_warned_at=None)
     record(
         actor=actor, action=Action.KEPT, project=item.project, item=item, internal=True
