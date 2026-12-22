@@ -1020,6 +1020,99 @@ class UndoingBiwakTest(ImportCase):
         )
 
 
+class ShownAgainTest(ImportCase):
+    """Messages, docs and files staff made internal in Biwak get
+    Basecamp's switch at any change there: the report names what clients
+    see again, with how many comments written in Biwak (decided 2026-12-22
+    by the user, verification round 39)"""
+
+    LATER = "2026-03-01T08:00:00.000Z"
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        for rec in (
+            cls.client_.data["/vaults/400/uploads.json"][0],
+            cls.client_.data["/vaults/400/documents.json"][0],
+        ):
+            rec["visible_to_clients"] = True
+        cls.import_once()
+
+    def change(self, listing, index):
+        self.client_.data[listing][index]["updated_at"] = self.LATER
+
+    def assertReported(self, *entries):
+        """The dry run says the same, writing nothing"""
+        dry = self.run_import(dry_run=True)
+        self.assertEqual(dry.shown_again, list(entries))
+        report = self.run_import()
+        self.assertEqual(report.shown_again, list(entries))
+        return dry.as_text(), report.as_text()
+
+    def test_a_message_with_its_comments(self):
+        item = self.item("We have a camp")
+        ops.set_visibility(item, visible=False, actor=self.ada)
+        for text in ("They pay too little", "Agreed"):
+            ops.add_comment(item, author=self.ada, content=text)
+        deleted = ops.add_comment(item, author=self.ada, content="Oops")
+        ops.delete_comment(deleted, actor=self.ada)
+        self.change("/message_boards/200/messages.json", 1)
+        entry = (
+            "Camp kitchen: message 2001 ('We have a camp'), with 2 comments"
+            " written in Biwak"
+        )
+        dry, text = self.assertReported(entry)
+        self.assertIn(
+            f"Made internal in Biwak, to show to clients again:\n  {entry}", dry
+        )
+        self.assertIn(
+            f"Made internal in Biwak, visible to clients again:\n  {entry}", text
+        )
+        item.refresh_from_db()
+        self.assertTrue(item.is_client_visible)
+        # Once: the next run has nothing to undo
+        self.assertEqual(self.run_import(full=True).shown_again, [])
+
+    def test_docs_and_files(self):
+        for title in ("Shopping list", "plan.png"):
+            ops.set_visibility(self.item(title), visible=False, actor=self.ada)
+        ops.add_comment(self.item("plan.png"), author=self.ada, content="Too big")
+        self.change("/vaults/400/documents.json", 0)
+        self.change("/vaults/400/uploads.json", 0)
+        self.assertReported(
+            "Camp kitchen: doc 4001 ('Shopping list')",
+            "Camp kitchen: file 4003 ('plan.png'), with 1 comment written in Biwak",
+        )
+
+    def test_a_doc_moved_into_a_visible_folder_in_basecamp(self):
+        """Its switch goes with the move, clients see it all the same"""
+        ops.set_visibility(self.item("Shopping list"), visible=False, actor=self.ada)
+        data = self.client_.data
+        self.change("/vaults/400/documents.json", 0)
+        data["/vaults/410/documents.json"].append(
+            data["/vaults/400/documents.json"].pop(0)
+        )
+        self.assertReported("Camp kitchen: doc 4001 ('Shopping list')")
+        self.assertTrue(self.item("Shopping list").is_client_visible)
+
+    def test_not_what_basecamp_shows(self):
+        """Internal from Basecamp, shown there now: nothing of Biwak's is
+        undone; nor what's unchanged there, or internal there too"""
+        data = self.client_.data
+        data["/message_boards/200/messages.json"][0] |= {
+            "visible_to_clients": True,
+            "updated_at": self.LATER,
+        }
+        for title in ("Shopping list", "plan.png"):
+            ops.set_visibility(self.item(title), visible=False, actor=self.ada)
+        self.change("/vaults/400/documents.json", 0)
+        data["/vaults/400/documents.json"][0]["visible_to_clients"] = False
+        self.assertReported()
+        self.assertTrue(self.item("Prices").is_client_visible)
+        self.assertFalse(self.item("Shopping list").is_client_visible)
+        self.assertFalse(self.item("plan.png").is_client_visible)
+
+
 class CompletionWithoutPersonTest(ImportCase):
     """A completion Basecamp names nobody for is noted as the import's, at
     its time (verification round 39: it said nobody completed it)"""

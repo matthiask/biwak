@@ -106,7 +106,9 @@ sie kennst.
   geändert hat, und ob Kund:innen eine Liste, einen Ordner oder ein
   Check-in sehen, ausser Basecamp hat genau das umgeschaltet (eine
   Mitteilung, ein Dokument oder eine Datei, die sich in Basecamp
-  geändert hat, bekommt den Schalter aus Basecamp). Was in Basecamp in
+  geändert hat, bekommt den Schalter aus Basecamp; der Bericht des
+  Imports nennt, was du intern gemacht hast und Kund:innen wieder
+  sehen). Was in Basecamp in
   den Papierkorb kam, kommt auch hier in den Papierkorb (bei einer
   Gruppe oder einer Spalte eines Kartenboards ihre To-dos, nicht die, die
   du hineinverschoben hast: Gruppen haben keinen Papierkorb, der Bericht
