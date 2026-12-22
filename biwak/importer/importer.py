@@ -17,7 +17,9 @@ import json
 import re
 import time
 from collections import Counter, UserDict, defaultdict
+from collections.abc import Callable
 from contextlib import ExitStack, contextmanager, suppress
+from dataclasses import dataclass
 from functools import partial
 from zoneinfo import ZoneInfo
 
@@ -572,6 +574,44 @@ class _Cache(UserDict):
         for key, value in other.items():
             self[key] = value
         return self
+
+
+# Where Basecamp has a top-level doc, file or folder (``_place_noted()``),
+# in whichever Docs & Files of the project: several are merged here
+TOP = 0
+
+
+@dataclass(frozen=True)
+class _Folder:
+    """Where the docs, files and folders being imported are in Basecamp:
+    ``place`` its folder's ID (``TOP``: the top level), ``item`` that folder
+    in Biwak and ``visible`` whether clients see it there after this run;
+    ``internal`` makes the "(internal)" twin of its top-level folder
+    (``_internal_folder()``); ``container`` is the (type, ID) of what this
+    run may make visible with what's inside: that top-level folder, or the
+    subfolder made visible on its own (``_made_visible``)"""
+
+    place: int = TOP
+    item: Item | None = None
+    visible: bool = False
+    internal: Callable | None = None
+    container: tuple | None = None
+
+    @property
+    def nested(self):
+        return self.place != TOP
+
+    @property
+    def original(self):
+        """The (type, ID) of the top-level folder whose twin ``internal`` is"""
+        return ("Vault", self.internal.container["id"]) if self.nested else None
+
+    def holds(self, item, parent):
+        """Whether the item is where Basecamp has it: in ``parent``, this
+        folder or its twin (None: not in Biwak yet), or at the top"""
+        if parent is None:
+            return not self.nested and item.parent_id is None
+        return item.parent_id == parent.pk
 
 
 class _MergedMeanwhile(Exception):
@@ -2733,9 +2773,7 @@ class Importer(Resolver):
                 case "message_board":
                     self._message_board(tool["id"], project)
                 case "vault":
-                    self._vault(
-                        tool["id"], project, None, parent_visible=False, nested=False
-                    )
+                    self._vault(tool["id"], project, _Folder())
                 case "questionnaire":
                     self._questionnaire(tool["id"], project)
                 case "inbox":
@@ -2826,24 +2864,31 @@ class Importer(Resolver):
         get.container = container
         return get
 
-    def _place(self, rec, label, parent, parent_visible, nested, internal, bc_type):
-        """Where a folder, doc or file goes: (parent, visible, whether
-        that's the twin). Internal ones inside a visible folder go to its
-        internal folder, in the project where they are (``_where()``);
-        one which stays where it is (``_needs_twin()``) is ``(None,
-        visible, None)`` without its twin: no twin is made for it.
-        ``visible`` is what one staying where it is has in Biwak, which its
-        children inherit: what is internal in Basecamp and goes into a
-        folder staff moved into a visible one goes into the twin (decided
-        2026-11-29 by the user, verification round 8: it was visible to
-        clients there)."""
-        if not nested:
-            return parent, bool(rec.get("visible_to_clients")), False
-        if self._inherits(rec, parent_visible, label):
-            return parent, parent_visible, False
-        container = ("Vault", internal.container["id"])
-        needed, found = self._needs_twin(bc_type, rec, container)
-        twin = internal(self._where(found, parent), make=needed)
+    def _place(self, rec, label, folder, bc_type):
+        """Where Basecamp has a folder, doc or file (``folder``) in Biwak:
+        (parent, visible, whether that's the twin). Internal ones inside a
+        visible folder go to its internal folder, in the project where they
+        are (``_where()``); one which stays where it is (``_needs_twin()``,
+        ``_follows_place()``) is ``(None, visible, None)`` without its twin:
+        no twin is made for it. ``visible`` is what one staying where it is
+        has in Biwak, which its children inherit: what is internal in
+        Basecamp and goes into a folder staff moved into a visible one goes
+        into the twin (decided 2026-11-29 by the user, verification round 8:
+        it was visible to clients there)."""
+        if not folder.nested:
+            return None, bool(rec.get("visible_to_clients")), False
+        if self._inherits(rec, folder.visible, label):
+            return folder.item, folder.visible, False
+        internal = folder.internal
+        needed, found = self._needs_twin(bc_type, rec, folder.container)
+        if (
+            needed
+            and isinstance(found, Item)
+            and not self._follows_folder(bc_type, rec, found, folder, twinned=True)
+        ):
+            # Internal where staff put it
+            needed = False
+        twin = internal(self._where(found, folder.item), make=needed)
         if needed and self._not_in(found, twin):
             self._moved(label, rec, internal.container, "folder")
         visible = False
@@ -2975,21 +3020,25 @@ class Importer(Resolver):
         if noted != mapped.done:
             self._save_mapping(bc_type, rec["id"], done)
 
-    def _container_visible(self, bc_type, rec, item, visible):
+    def _container_visible(self, bc_type, rec, item, visible, *, switch=True):
         """A list's, card table's or top-level folder's visibility after
         this run (``_visibility()``); notes one Basecamp's change makes
         visible to clients (``_made_visible``), before
-        ``_top_visibility()``, so a dry run knows it too. Remembered on the
+        ``_top_visibility()``, so a dry run knows it too; a folder also by
+        moving it, a subfolder too (without ``switch``: as visible as
+        where it goes; found 2026-12-22 in verification round 39: what's
+        internal and unchanged in it became visible with it). Remembered on the
         mapping until its children are done (``_children_done()``): a run
         stopped among them goes on with them (found 2026-11-29 in
         verification round 5: its unchanged internal children stayed
         visible to clients for good)."""
-        visible = self._visibility(bc_type, rec, item, visible)
+        if switch:
+            visible = self._visibility(bc_type, rec, item, visible)
         key = (bc_type, rec["id"])
         if item is None or key in self._created or not visible:
             return visible
         remembered = self._noted(bc_type, rec).get("made_visible")
-        if remembered or (item.has_switch and not item.visible_to_clients):
+        if remembered or not item.is_client_visible:
             self._made_visible.add(key)
             self._note(bc_type, rec, made_visible=True)
         return visible
@@ -3479,22 +3528,33 @@ class Importer(Resolver):
             # nothing
             self._visible_seen[bc_type, rec["id"]] = basecamp
 
-    def _shown_again(self, bc_type, item, visible, rec):
+    def _shown_again(self, bc_type, item, visible, rec, *, moves=False):
         """Reports a message, doc or file staff made internal in Biwak which
         Basecamp's switch (``visible``) shows to clients again, always
         followed where it changed there, and how many comments written in
         Biwak they see with it (decided 2026-12-22 by the user, verification
         round 39: the report didn't say it). Before the run changes it, so a
         dry run says the same. Not one internal from Basecamp until now: its
-        last switch isn't Biwak's."""
+        last switch isn't Biwak's. One staff moved counts too: internal
+        where they put it, or at the top level since (a move out of a folder
+        turns the switch off), when the run moves it to where clients see it
+        (``moves``) or turns its switch on."""
         key = (bc_type, rec["id"])
         if (
             item is None
             or not visible
             or key in self._created | self._skipped
-            or not item.has_switch
-            or item.visible_to_clients
-            or not self._biwaks_last(item, Action.VISIBILITY_CHANGED)
+            or not (item.has_switch or moves)
+            or item.is_client_visible
+        ):
+            return
+        switched = item.has_switch and self._biwaks_last(
+            item, Action.VISIBILITY_CHANGED
+        )
+        if not switched and (
+            item.kind == Kind.MESSAGE
+            or not self._noted(bc_type, rec).get("visible", True)
+            or not self._biwaks_last(item, Action.MOVED)
         ):
             return
         entry = (
@@ -4204,7 +4264,9 @@ class Importer(Resolver):
         elif todo is not None and (
             not self.dry
             or twinned
-            or self._follows_place(bc_type, rec, todo, place, twinned=False)
+            or self._follows_place(
+                bc_type, rec, todo, place, twinned=False, container=self._twin_key()
+            )
         ):
             with self._reading(todolist, parent_visible):
                 self._untouched(
@@ -4233,7 +4295,9 @@ class Importer(Resolver):
         if (
             needed
             and isinstance(found, Item)
-            and not self._follows_place(bc_type, rec, found, place, twinned=True)
+            and not self._follows_place(
+                bc_type, rec, found, place, twinned=True, container=self._twin_key()
+            )
         ):
             # Internal where staff put it
             needed, project = False, found.project
@@ -4260,7 +4324,9 @@ class Importer(Resolver):
         """Moves a changed to-do to ``item`` and ``group``, where Basecamp has
         it, unless staff's place stays (``_follows_place()``), and notes
         Basecamp's"""
-        if self._follows_place(bc_type, rec, todo, place, twinned=twinned):
+        if self._follows_place(
+            bc_type, rec, todo, place, twinned=twinned, container=self._twin_key()
+        ):
             if item is None:
                 # Shown to clients since it was found internal where staff
                 # put it: again, into the twin
@@ -4270,49 +4336,181 @@ class Importer(Resolver):
 
     @staticmethod
     def _place_noted(rec, place):
-        """What the mapping of a to-do or card notes of where Basecamp has
-        it (``ImportedObject.done``), for ``_follows_place()``"""
+        """What the mapping of a to-do, card, doc, file or folder notes of
+        where Basecamp has it (``ImportedObject.done``), for
+        ``_follows_place()``"""
         return {"place": place, "visible": bool(rec.get("visible_to_clients"))}
 
-    def _follows_place(self, bc_type, rec, todo, place, *, twinned):
-        """Whether a changed to-do or card goes where Basecamp has it: only
-        when its list, group or column (``place``, its Basecamp ID) isn't
-        the one noted at the last run, else the place staff gave it in Biwak
-        stays (decided 2026-12-22 by the user, verification round 39: one
-        moved into an internal list went back, visible to clients, at any
-        change). Whatever is noted, what's internal in Basecamp never stays
-        visible to clients. One the import put into the "(internal)" twin,
-        as it was internal, leaves it once it needn't be there (made visible
-        in Basecamp, its list internal in Biwak now); not one in another
-        list. Rows from before it was noted: when its last move wasn't made
-        in Biwak, so a difference is Basecamp's."""
-        todo.refresh_from_db()
+    def _follows_place(
+        self, bc_type, rec, item, place, *, twinned, container, original=None
+    ):
+        """Whether what changed goes where Basecamp has it: only when its
+        list, group, column or folder (``place``, its Basecamp ID, or
+        ``TOP``) isn't the one noted at the last run, else the place staff
+        gave it in Biwak stays (decided 2026-12-22 by the user, verification
+        round 39: a to-do moved into an internal list went back, visible to
+        clients, at any change; then for docs, files and folders too).
+        Whatever is noted, what's internal in Basecamp never stays visible to
+        clients. One the import put into the "(internal)" twin, as it was
+        internal, leaves it once it needn't be there (made visible in
+        Basecamp, its list or folder internal in Biwak now); not one in
+        another list or folder. Rows from before it was noted: when its last
+        move wasn't made in Biwak, so a difference is Basecamp's.
+        ``container``: the (type, ID) of the list, card table or folder it's
+        in there (None: the top level), ``original`` of the one whose twin
+        it may be in, when another one (``_Folder``)."""
+        item.refresh_from_db()
         if not rec.get("visible_to_clients") and (
-            todo.is_client_visible
-            # A dry run hasn't switched its list
-            or (
-                self._twin_key() in self._made_visible
-                and self._still_inside(todo, self._twin_key())
-            )
+            item.is_client_visible
+            # A dry run hasn't switched its container
+            or (container in self._made_visible and self._still_inside(item, container))
         ):
             return True
         noted = self._noted(bc_type, rec)
         if "place" not in noted:
-            return not self._biwaks_last(todo, Action.MOVED)
+            return not self._biwaks_last(item, Action.MOVED)
         if noted["place"] != place:
             return True
-        return not twinned and not noted["visible"] and self._in_twin(todo)
+        return (
+            not twinned
+            and container is not None
+            and not noted["visible"]
+            and self._in_twin(item, original or container)
+        )
 
-    def _in_twin(self, todo):
-        """Whether the to-do is in an "(internal)" twin of the list or card
-        table being imported, or in the list that was merged into"""
+    def _in_twin(self, item, original):
+        """Whether the item is in an "(internal)" twin of the list, card
+        table or top-level folder ``original`` (its type and ID), or in the
+        list that was merged into"""
+        bc_type, bc_id = original
+        key = TWINNED[bc_type] + INTERNAL
         return ImportedObject.objects.filter(
-            Q(basecamp_type="Todolist::Internal")
-            | Q(basecamp_type__startswith="Todolist::Internal::"),
-            basecamp_id=self._container["id"],
+            Q(basecamp_type=key) | Q(basecamp_type__startswith=f"{key}::"),
+            basecamp_id=bc_id,
             content_type=ContentType.objects.get_for_model(Item),
-            object_id=todo.parent_id,
+            object_id=item.parent_id,
         ).exists()
+
+    def _follows_folder(self, bc_type, rec, item, folder, *, twinned):
+        """``_follows_place()`` for a doc, file or folder Basecamp has in
+        ``folder``; ``twinned`` as ``_place()`` says it (None: internal and
+        staying where it is)"""
+        return self._follows_place(
+            bc_type,
+            rec,
+            item,
+            folder.place,
+            twinned=twinned is not False,
+            container=folder.container,
+            original=folder.original,
+        )
+
+    def _in_place(self, bc_type, item, parent, rec, project, folder, *, twinned):
+        """Whether a doc, file or folder is where Basecamp has it
+        (``parent``) after this run: new, moved there by it
+        (``_follows_folder()``) or there already. Elsewhere it's where staff
+        put it, with the visibility it has there."""
+        key = (bc_type, rec["id"])
+        if item is None or key in self._created:
+            return True
+        return (
+            key not in self._skipped
+            and item.project_id == project.pk
+            and self._follows_folder(bc_type, rec, item, folder, twinned=twinned)
+        ) or folder.holds(item, parent)
+
+    def _put_leaf(
+        self, bc_type, item, parent, visible, rec, project, folder, *, twinned
+    ):
+        """``_put()`` for a doc or file, reporting one clients see again"""
+        if self._in_place(bc_type, item, parent, rec, project, folder, twinned=twinned):
+            moves = item is not None and not folder.holds(item, parent)
+            self._shown_again(bc_type, item, visible, rec, moves=moves)
+        self._put(bc_type, item, parent, visible, rec, project, folder, twinned=twinned)
+
+    def _put(
+        self,
+        bc_type,
+        item,
+        parent,
+        visible,
+        rec,
+        project,
+        folder,
+        *,
+        twinned,
+        basecamp=None,
+    ):
+        """After ``_upsert()`` of a doc, file or folder: moved to where
+        Basecamp has it (``parent``) or left where staff put it
+        (``_place_item()``), with its original times; one not written on:
+        ``_untouched()``"""
+        if item is None:
+            return
+        if self._touch(bc_type, rec):
+            self._place_item(
+                bc_type,
+                item,
+                parent,
+                visible,
+                rec,
+                project,
+                folder,
+                twinned=twinned,
+                basecamp=basecamp,
+            )
+            self._stamp(item, rec)
+        elif (
+            not self.dry
+            or twinned
+            or self._follows_folder(bc_type, rec, item, folder, twinned=twinned)
+        ):
+            self._untouched(
+                bc_type,
+                item,
+                parent,
+                rec,
+                project,
+                twinned=twinned,
+                container=folder.container,
+                nested=folder.nested,
+            )
+
+    def _place_item(
+        self,
+        bc_type,
+        item,
+        parent,
+        visible,
+        rec,
+        project,
+        folder,
+        *,
+        twinned,
+        basecamp,
+    ):
+        """As ``_place_todo()``. At the top level it gets Basecamp's switch
+        (``_top_visibility()``: a doc's or file's always, decided 2026-11-29
+        by the user) where Basecamp has it there; one staff moved there out
+        of its folder has no switch in Basecamp: theirs stays, except that
+        one Basecamp moved into something internal, which can't follow into
+        another project, is made internal. All in one transaction, with what
+        is noted, so a run stopped after it leaves nothing half done."""
+        if (bc_type, rec["id"]) in self._created:
+            self._top_visibility(bc_type, item, visible, rec, basecamp=basecamp)
+            return
+        with self._locked(item):
+            follows = self._follows_folder(bc_type, rec, item, folder, twinned=twinned)
+            if follows:
+                if twinned is None:
+                    # Shown to clients since it was found internal where
+                    # staff put it
+                    parent = folder.internal(item.project_id)
+                    project, visible = parent.project, False
+                self._move_item(bc_type, item, parent, rec, project)
+            if folder.holds(item, parent) or (follows and not visible):
+                self._top_visibility(bc_type, item, visible, rec, basecamp=basecamp)
+            self._note(bc_type, rec, **self._place_noted(rec, folder.place))
 
     @contextmanager
     def _reading(self, todolist, visible):
@@ -4563,6 +4761,7 @@ class Importer(Resolver):
         while child.parent_id != folder.pk:
             child = Item.objects.get(pk=child.parent_id)
         where = self._read_in.get(child.pk, folder.parent_id)
+        read = self._read_in.get(child.pk, UNKNOWN)
         if where is not None:
             where = (
                 Item.objects
@@ -4584,6 +4783,12 @@ class Importer(Resolver):
             ):
                 ops.set_visibility(child, visible=visible, actor=None)
         self._in_trash(child)
+        if read is UNKNOWN or read != child.parent_id:
+            # Not where Basecamp has it: it goes there at its next change,
+            # as one the import moved last (``_follows_place()``)
+            mapped = self._folder_mapping(child)
+            if mapped is not None:
+                self._save_mapping("Vault", mapped.basecamp_id, {"place": None})
         self.report.unnested.append(
             f'{folder.project.name}: "{child.title}" out of "{folder.title}"'
         )
@@ -4591,15 +4796,22 @@ class Importer(Resolver):
 
     def _basecamp_switch(self, folder):
         """Basecamp's switch of a top-level folder: as this run read it,
-        else as noted on its mapping (``_top_visibility()``), else None"""
+        else as noted on its mapping (``_top_visibility()``), else None; one
+        Basecamp has in a folder has none there"""
         if folder.pk in self._read_visible:
             return self._read_visible[folder.pk]
-        mapped = ImportedObject.objects.filter(
+        mapped = self._folder_mapping(folder)
+        if mapped is None or mapped.done.get("place", TOP) != TOP:
+            return None
+        return mapped.done.get("visible")
+
+    @staticmethod
+    def _folder_mapping(folder):
+        return ImportedObject.objects.filter(
             basecamp_type="Vault",
             content_type=ContentType.objects.get_for_model(Item),
             object_id=folder.pk,
         ).first()
-        return mapped.done.get("visible") if mapped is not None else None
 
     def _internal_where_it_is(self, item, rec):
         """Moved in Basecamp into an internal list or folder while its
@@ -5101,27 +5313,25 @@ class Importer(Resolver):
 
     # Docs & Files -------------------------------------------------------------------------------
 
-    def _vault(
-        self, vault_id, project, parent, *, parent_visible, nested, internal=None
-    ):
-        """The children of a vault: the root vault is the project's root"""
+    def _vault(self, vault_id, project, folder):
+        """The children of a vault: the root vault is the project's root
+        (``_Folder()``)"""
         folders = list(self.client.paginate(f"/vaults/{vault_id}/vaults.json"))
         self._preload("Vault", folders)
         for rec in sorted(folders, key=lambda r: r.get("position", 0)):
-            self._folder(rec, project, parent, parent_visible, nested, internal)
+            self._folder(rec, project, folder)
         documents = list(self.client.paginate(f"/vaults/{vault_id}/documents.json"))
         self._preload("Document", documents)
         for rec in documents:
-            self._document(rec, project, parent, parent_visible, nested, internal)
+            self._document(rec, project, folder)
         uploads = list(self.client.paginate(f"/vaults/{vault_id}/uploads.json"))
         self._preload("Upload", uploads)
         for rec in uploads:
-            self._upload(rec, project, parent, parent_visible, nested, internal)
+            self._upload(rec, project, folder)
 
-    def _folder(self, rec, project, parent, parent_visible, nested, internal):
-        parent, visible, twinned = self._place(
-            rec, "folder", parent, parent_visible, nested, internal, "Vault"
-        )
+    def _folder(self, rec, project, folder):
+        nested = folder.nested
+        parent, visible, twinned = self._place(rec, "folder", folder, "Vault")
         if self._parent_gone(parent, nested, twinned):
             return
         project = self._project_of(parent, project)
@@ -5154,6 +5364,7 @@ class Importer(Resolver):
             update=update,
             follow=True,
             into=parent or project,
+            done=self._place_noted(rec, folder.place),
         )
         if item is not None and twinned is not None:
             # Not one staying where it is (``_place()``): that's not where
@@ -5161,53 +5372,63 @@ class Importer(Resolver):
             self._read_in[item.pk] = parent.pk if parent is not None else None
         if item is not None and not nested:
             self._read_visible[item.pk] = visible
-        basecamp = visible
-        if not nested:
-            visible = self._container_visible("Vault", rec, item, visible)
-            # Its twin by the visibility it has in Biwak, staff's switch too
-            # (found 2026-11-29 in verification round 9: one staff showed
-            # to clients had none, every later run crashed on its internal
-            # children)
-            internal = self._internal_folder(rec, project, creator) if visible else None
-        if item is not None and self._touch("Vault", rec):
-            self._move_item("Vault", item, parent, rec, project)
-            self._top_visibility("Vault", item, visible, rec, basecamp=basecamp)
-            self._stamp(item, rec)
-        elif item is not None:
-            self._untouched(
-                "Vault",
-                item,
-                parent,
-                rec,
-                project,
-                twinned=twinned,
-                container=internal and ("Vault", internal.container["id"]),
-                nested=nested,
+        key = ("Vault", rec["id"])
+        basecamp = None if nested else visible
+        in_place = self._in_place(
+            "Vault", item, parent, rec, project, folder, twinned=twinned
+        )
+        if in_place:
+            visible = self._container_visible(
+                "Vault", rec, item, visible, switch=not nested
             )
-        if ("Vault", rec["id"]) not in self._gone:
-            self._vault(
-                rec["id"],
-                project,
-                item,
-                parent_visible=visible,
-                nested=True,
-                internal=internal,
+        self._put(
+            "Vault",
+            item,
+            parent,
+            visible,
+            rec,
+            project,
+            folder,
+            twinned=twinned,
+            basecamp=basecamp,
+        )
+        if not in_place:
+            # What its children inherit where staff put it
+            visible = item.is_client_visible
+        if key not in self._gone:
+            container = folder.container
+            if not nested or (
+                key in self._made_visible and container not in self._made_visible
+            ):
+                container = key
+            children = _Folder(
+                place=rec["id"],
+                item=item,
+                visible=visible,
+                # Of a folder internal in Basecamp too: clients may see it or
+                # one of its subfolders here (found 2026-11-29 in
+                # verification round 9: one staff showed to clients had none,
+                # every later run crashed on its internal children)
+                internal=(
+                    folder.internal
+                    if nested
+                    else self._internal_folder(rec, project, creator)
+                ),
+                container=container,
             )
-            if not nested:
-                self._children_done("Vault", rec)
+            self._vault(rec["id"], project, children)
+            self._children_done("Vault", rec)
         # Stored as read once its children are (found 2026-11-29 in
         # verification round 5: a run stopped among them skipped it)
         self._follow("Vault", rec, item, comments=False)
 
-    def _document(self, rec, project, parent, parent_visible, nested, internal):
+    def _document(self, rec, project, folder):
         if self._skip(rec, "Document") and not self._in_made_visible(
-            rec, parent_visible, internal and ("Vault", internal.container["id"])
+            rec, folder.visible, folder.container
         ):
             return
-        parent, visible, twinned = self._place(
-            rec, "doc", parent, parent_visible, nested, internal, "Document"
-        )
-        if self._parent_gone(parent, nested, twinned):
+        parent, visible, twinned = self._place(rec, "doc", folder, "Document")
+        if self._parent_gone(parent, folder.nested, twinned):
             return
         project = self._project_of(parent, project)
         creator = self._user(rec.get("creator"))
@@ -5262,40 +5483,25 @@ class Importer(Resolver):
             update=update,
             follow=True,
             into=parent or project,
+            done=self._place_noted(rec, folder.place),
         )
-        self._shown_again("Document", item, visible, rec)
-        if item is not None and self._touch("Document", rec):
-            self._move_item("Document", item, parent, rec, project)
-            # Basecamp's switch, always (decided 2026-11-29 by the user)
-            self._top_visibility("Document", item, visible, rec)
-            self._stamp(item, rec)
-        elif item is not None:
-            self._untouched(
-                "Document",
-                item,
-                parent,
-                rec,
-                project,
-                twinned=twinned,
-                container=internal and ("Vault", internal.container["id"]),
-                nested=nested,
-            )
+        self._put_leaf(
+            "Document", item, parent, visible, rec, project, folder, twinned=twinned
+        )
         self._follow("Document", rec, item)
 
-    def _upload(self, rec, project, parent, parent_visible, nested, internal):
+    def _upload(self, rec, project, folder):
         if self._skip(rec, "Upload") and not self._in_made_visible(
-            rec, parent_visible, internal and ("Vault", internal.container["id"])
+            rec, folder.visible, folder.container
         ):
             return
         name = rec.get("filename") or rec["title"]
-        folder = (rec.get("parent") or {}).get("title")
-        where = " / ".join(filter(None, [self._project_name, folder]))
+        listed_in = (rec.get("parent") or {}).get("title")
+        where = " / ".join(filter(None, [self._project_name, listed_in]))
         if self._too_large(name, rec.get("byte_size") or 0, where, rec.get("app_url")):
             return
-        parent, visible, twinned = self._place(
-            rec, "file", parent, parent_visible, nested, internal, "Upload"
-        )
-        if self._parent_gone(parent, nested, twinned):
+        parent, visible, twinned = self._place(rec, "file", folder, "Upload")
+        if self._parent_gone(parent, folder.nested, twinned):
             return
         project = self._project_of(parent, project)
         creator = self._user(rec.get("creator"))
@@ -5356,26 +5562,13 @@ class Importer(Resolver):
                 follow=True,
                 into=parent or project,
                 prepare=prepare,
+                done=self._place_noted(rec, folder.place),
             )
         except _Skip:
             return
-        self._shown_again("Upload", item, visible, rec)
-        if item is not None and self._touch("Upload", rec):
-            self._move_item("Upload", item, parent, rec, project)
-            # Basecamp's switch, always (decided 2026-11-29 by the user)
-            self._top_visibility("Upload", item, visible, rec)
-            self._stamp(item, rec)
-        elif item is not None:
-            self._untouched(
-                "Upload",
-                item,
-                parent,
-                rec,
-                project,
-                twinned=twinned,
-                container=internal and ("Vault", internal.container["id"]),
-                nested=nested,
-            )
+        self._put_leaf(
+            "Upload", item, parent, visible, rec, project, folder, twinned=twinned
+        )
         self._follow("Upload", rec, item)
 
     # Check-ins ------------------------------------------------------------------------------------

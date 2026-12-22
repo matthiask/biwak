@@ -3187,6 +3187,10 @@ class MovesTest(ImportCase):
         box.refresh_from_db()
         self.assertEqual((box.parent, public.parent), (private, box))
         self.assertEqual(visibility.check(), [])
+        # Not a place staff gave it: at its next change it goes home
+        self.client_.data["/vaults/430/vaults.json"][0]["updated_at"] = self.LATER
+        self.run_import()
+        self.assertEqual(self.item("Box").parent, self.item("Mixed (internal)"))
 
     def box_moved_out(self):
         """Staff moved "Box" out of its twin into the visible "Mixed": it
@@ -3721,6 +3725,389 @@ class PlaceStaysTest(ImportCase):
         self.change("/todolists/3014/todos.json")
         self.run_import()
         self.assertIn_(potatoes, "Kitchen plan", visible=True)
+
+
+class FolderStaysTest(ImportCase):
+    """The same for the folder of docs, files and folders (decided
+    2026-12-22 by the user, verification round 39: a doc staff moved into an
+    internal folder went back, visible to clients, after any change in
+    Basecamp), whose top-level ones have a switch of their own"""
+
+    LATER = "2026-03-01T08:00:00.000Z"
+    LAST = "2026-03-02T08:00:00.000Z"
+    TOP, PUBLIC, SUB, PRIVATE, DEEPER, MIXED = 400, 410, 411, 420, 421, 430
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        data = cls.client_.data
+        public = {"id": 410, "type": "Vault", "title": "Public"}
+        sub = {"id": 411, "type": "Vault", "title": "Sub"}
+        data["/vaults/410/vaults.json"].append(
+            data["/vaults/400/vaults.json"][0]
+            | {"id": 411, "title": "Sub", "parent": public}
+        )
+        doc = data["/vaults/410/documents.json"][0]
+        data["/vaults/411/documents.json"] = [
+            doc | {"id": 4111, "title": "Sub doc", "parent": sub}
+        ]
+        for listing in ("vaults", "uploads"):
+            data[f"/vaults/411/{listing}.json"] = []
+        cls.import_once()
+
+    def listing(self, vault, kind):
+        return self.client_.data[f"/vaults/{vault}/{kind}.json"]
+
+    def change(self, title, vault, kind="documents", **changes):
+        """In Basecamp"""
+        rec = next(r for r in self.listing(vault, kind) if r["title"] == title)
+        rec |= {"updated_at": self.LATER} | changes
+        return rec
+
+    def in_basecamp(self, title, source, target, kind="documents", **changes):
+        rec = self.change(title, source, kind, **changes)
+        self.listing(source, kind).remove(rec)
+        self.listing(target, kind).append(rec)
+
+    def add(self, title, vault, **changes):
+        """A new doc in Basecamp"""
+        self.listing(vault, "documents").append(
+            self.listing(self.MIXED, "documents")[0]
+            | {"id": 4900 + len(title), "title": title}
+            | changes
+        )
+
+    def move(self, title, folder):
+        """In Biwak, by staff"""
+        item = self.item(title)
+        ops.move_item(item, parent=folder and self.item(folder), actor=self.ada)
+        return item
+
+    def show(self, title, *, visible=True):
+        ops.set_visibility(self.item(title), visible=visible, actor=self.ada)
+
+    def forget(self):
+        """As rows from before the place was noted"""
+        for mapped in ImportedObject.objects.filter(
+            basecamp_type__in=["Vault", "Document", "Upload"]
+        ):
+            mapped.done.pop("place", None)
+            mapped.save()
+
+    def run_both(self, **kwargs):
+        """The dry run says what the run does, writing nothing"""
+        before = list(Item.objects.order_by("pk").values())
+        dry = self.run_import(dry_run=True, **kwargs)
+        self.assertEqual(list(Item.objects.order_by("pk").values()), before)
+        report = self.run_import(**kwargs)
+        self.assertEqual(dry.internal, report.internal)
+        self.assertEqual(dry.shown_again, report.shown_again)
+        self.assertEqual(visibility.check(), [])
+        return report
+
+    def assertIn_(self, title, parent, *, visible):
+        item = self.item(title)
+        self.assertEqual(
+            (getattr(item.parent, "title", None), item.is_client_visible),
+            (parent, visible),
+            title,
+        )
+
+    def test_moved_into_an_internal_folder_in_biwak(self):
+        for title in ("Public doc", "map.png", "Sub"):
+            self.move(title, "Private")
+        self.change("Public doc", self.PUBLIC, content="<div>New text</div>")
+        self.change("map.png", self.PUBLIC, "uploads")
+        self.change("Sub", self.PUBLIC, "vaults")
+        self.change("Sub doc", self.SUB)
+        for full in (False, True):
+            report = self.run_both(full=full)
+            self.assertEqual((report.internal, report.shown_again), ([], []))
+            for title in ("Public doc", "map.png", "Sub"):
+                self.assertIn_(title, "Private", visible=False)
+            self.assertIn_("Sub doc", "Sub", visible=False)
+        self.assertIn("New text", self.item("Public doc").doc.content)
+
+    def test_moved_in_both(self):
+        """Basecamp's own move is followed, named in the report where it
+        shows again what staff put away; then Biwak's later one stays"""
+        self.move("Public doc", "Private")
+        self.move("Sub", "Private")
+        self.in_basecamp("Public doc", self.PUBLIC, self.MIXED)
+        self.in_basecamp("Sub", self.PUBLIC, self.MIXED, "vaults")
+        report = self.run_both()
+        self.assertEqual(report.shown_again, ["Camp kitchen: doc 4101 ('Public doc')"])
+        self.assertIn_("Public doc", "Mixed", visible=True)
+        self.assertIn_("Sub", "Mixed", visible=True)
+        self.move("Public doc", "Private")
+        self.move("Sub", "Private")
+        self.run_both(full=True)
+        self.assertIn_("Public doc", "Private", visible=False)
+        self.assertIn_("Sub", "Private", visible=False)
+
+    def test_from_the_top_into_an_internal_folder_in_biwak(self):
+        """No switch there: Basecamp's isn't followed, nothing is shown"""
+        self.move("Camp rules", "Private")
+        self.move("Public", "Private")
+        self.change("Camp rules", self.TOP)
+        self.change("Public", self.TOP, "vaults")
+        self.change("Public doc", self.PUBLIC)
+        self.add("New", self.PUBLIC, visible_to_clients=True)
+        self.add("New secret", self.PUBLIC)
+        report = self.run_both()
+        self.assertEqual((report.internal, report.shown_again), ([], []))
+        self.assertIn_("Camp rules", "Private", visible=False)
+        self.assertIn_("Public", "Private", visible=False)
+        for title in ("Public doc", "New", "New secret"):
+            self.assertIn_(title, "Public", visible=False)
+
+    def test_out_to_the_top_in_biwak(self):
+        """It's internal there, and Basecamp has no switch for it: it stays
+        internal, or as staff switched it"""
+        for title in ("Public doc", "map.png", "Sub"):
+            self.move(title, None)
+        self.change("Public doc", self.PUBLIC)
+        self.change("map.png", self.PUBLIC, "uploads")
+        self.change("Sub", self.PUBLIC, "vaults")
+        self.change("Sub doc", self.SUB)
+        report = self.run_both()
+        self.assertEqual((report.internal, report.shown_again), ([], []))
+        for title in ("Public doc", "map.png", "Sub"):
+            self.assertIn_(title, None, visible=False)
+        self.assertIn_("Sub doc", "Sub", visible=False)
+        for title in ("Public doc", "map.png", "Sub"):
+            self.show(title)
+        self.run_both(full=True)
+        for title in ("Public doc", "map.png", "Sub"):
+            self.assertIn_(title, None, visible=True)
+
+    def test_out_to_the_top_and_shown_in_biwak_internal_in_basecamp(self):
+        for title in ("salaries.png", "Deeper", "Public doc"):
+            self.move(title, None)
+            self.show(title)
+        self.change("salaries.png", self.PRIVATE, "uploads")
+        self.change("Deeper", self.PRIVATE, "vaults")
+        self.change("Public doc", self.PUBLIC, visible_to_clients=False)
+        report = self.run_both()
+        self.assertEqual(
+            report.internal,
+            ["doc 4101 ('Public doc') into folder \"Public (internal)\""],
+        )
+        self.assertIn_("salaries.png", "Private", visible=False)
+        self.assertIn_("Deeper", "Private", visible=False)
+        self.assertIn_("Deep doc", "Deeper", visible=False)
+        self.assertIn_("Public doc", "Public (internal)", visible=False)
+
+    def test_into_a_folder_and_back_to_the_top_in_biwak(self):
+        """Where Basecamp has it: a doc gets Basecamp's switch at any change,
+        which the report names; a folder only where Basecamp changed it"""
+        for title in ("Camp rules", "Public"):
+            self.move(title, "Private")
+            self.move(title, None)
+        self.change("Camp rules", self.TOP)
+        self.change("Public", self.TOP, "vaults")
+        report = self.run_both()
+        self.assertEqual(report.shown_again, ["Camp kitchen: doc 4002 ('Camp rules')"])
+        self.assertIn_("Camp rules", None, visible=True)
+        self.assertIn_("Public", None, visible=False)
+
+    def test_internal_in_basecamp_shown_by_a_move_in_biwak(self):
+        for title in ("salaries.png", "Deeper", "Shopping list"):
+            self.move(title, "Public")
+        self.change("salaries.png", self.PRIVATE, "uploads")
+        self.change("Deeper", self.PRIVATE, "vaults")
+        self.change("Shopping list", self.TOP)
+        self.run_both()
+        self.assertIn_("salaries.png", "Private", visible=False)
+        self.assertIn_("Deeper", "Private", visible=False)
+        self.assertIn_("Deep doc", "Deeper", visible=False)
+        self.assertIn_("Shopping list", None, visible=False)
+
+    def test_an_internal_top_folder_shown_by_a_move_in_biwak(self):
+        self.move("Private", "Public")
+        self.assertIn_("salaries.png", "Private", visible=True)
+        self.change("Private", self.TOP, "vaults")
+        self.run_both()
+        self.assertIn_("Private", None, visible=False)
+        self.assertIn_("salaries.png", "Private", visible=False)
+
+    def test_made_internal_in_basecamp_moved_in_biwak(self):
+        self.move("Public doc", "Mixed")
+        self.move("Camp rules", "Mixed")
+        self.move("Sub", "Mixed")
+        self.change("Public doc", self.PUBLIC, visible_to_clients=False)
+        self.change("Camp rules", self.TOP, visible_to_clients=False)
+        self.change("Sub", self.PUBLIC, "vaults", visible_to_clients=False)
+        report = self.run_both()
+        self.assertEqual(
+            report.internal,
+            [
+                "folder 411 ('Sub') into folder \"Public (internal)\"",
+                "doc 4101 ('Public doc') into folder \"Public (internal)\"",
+            ],
+        )
+        self.assertIn_("Public doc", "Public (internal)", visible=False)
+        self.assertIn_("Sub", "Public (internal)", visible=False)
+        self.assertIn_("Camp rules", None, visible=False)
+
+    def test_internal_moved_into_another_internal_folder_in_biwak(self):
+        """It stays, isn't named, and no twin is made for it"""
+        self.move("Internal in a public folder", "Private")
+        self.item("Mixed (internal)").delete()
+        self.change("Internal in a public folder", self.MIXED)
+        self.assertEqual(self.run_both().internal, [])
+        self.assertIn_("Internal in a public folder", "Private", visible=False)
+        self.assertFalse(Item.objects.filter(title="Mixed (internal)").exists())
+
+    def test_internal_in_an_internal_folder_shown_by_a_move_in_biwak(self):
+        """The folder, unchanged in Basecamp, stays; what's internal and new
+        or changed there goes into the twin"""
+        self.move("Deeper", "Public")
+        self.change("Deep doc", self.DEEPER)
+        self.add("New secret", self.DEEPER)
+        report = self.run_both()
+        self.assertEqual(len(report.internal), 2)
+        self.assertIn_("Deeper", "Public", visible=True)
+        self.assertIn_("Deep doc", "Private (internal)", visible=False)
+        self.assertIn_("New secret", "Private (internal)", visible=False)
+
+    def test_made_visible_in_basecamp(self):
+        """Out of the twin the import put it in, not out of another internal
+        folder staff put it in"""
+        title = "Internal in a public folder"
+        self.change(title, self.MIXED, visible_to_clients=True)
+        self.move("salaries.png", "Mixed (internal)")
+        self.change("salaries.png", self.PRIVATE, "uploads", visible_to_clients=True)
+        self.assertEqual(self.run_both().shown_again, [])
+        self.assertIn_(title, "Mixed", visible=True)
+        self.assertIn_("salaries.png", "Mixed (internal)", visible=False)
+        self.change(title, self.MIXED, visible_to_clients=False, updated_at=self.LAST)
+        self.run_both()
+        self.move(title, "Private")
+        self.change(
+            title,
+            self.MIXED,
+            visible_to_clients=True,
+            updated_at="2026-03-03T08:00:00.000Z",
+        )
+        self.assertEqual(self.run_both().shown_again, [])
+        self.assertIn_(title, "Private", visible=False)
+
+    def test_a_subfolder_made_visible_in_basecamp(self):
+        """Out of the twin; what's internal in it, unchanged, into the twin:
+        it went along, visible to clients"""
+        self.change("Sub", self.PUBLIC, "vaults", visible_to_clients=False)
+        self.add("Secret", self.SUB)
+        self.run_both()
+        self.assertIn_("Sub", "Public (internal)", visible=False)
+        self.assertIn_("Secret", "Sub", visible=False)
+        self.change(
+            "Sub",
+            self.PUBLIC,
+            "vaults",
+            visible_to_clients=True,
+            updated_at=self.LAST,
+        )
+        report = self.run_both()
+        self.assertIn_("Sub", "Public", visible=True)
+        self.assertIn_("Sub doc", "Sub", visible=True)
+        self.assertIn_("Secret", "Public (internal)", visible=False)
+        self.assertEqual(len(report.internal), 1)
+
+    def test_a_folder_put_away_in_biwak_moved_in_basecamp(self):
+        """What's internal and was imported into it meanwhile doesn't become
+        visible with it"""
+        self.move("Sub", "Private")
+        self.add("Secret", self.SUB)
+        self.run_both()
+        self.assertIn_("Secret", "Sub", visible=False)
+        self.in_basecamp("Sub", self.PUBLIC, self.TOP, "vaults")
+        self.run_both()
+        self.assertIn_("Sub", None, visible=True)
+        self.assertIn_("Sub doc", "Sub", visible=True)
+        self.assertIn_("Secret", "Sub (internal)", visible=False)
+
+    def test_moved_in_biwak_before_places_were_noted(self):
+        self.move("Public doc", "Private")
+        self.forget()
+        # Moved in Basecamp too: it can't be told apart, once
+        self.in_basecamp("Public doc", self.PUBLIC, self.MIXED)
+        self.run_both()
+        self.assertIn_("Public doc", "Private", visible=False)
+        self.in_basecamp("Public doc", self.MIXED, self.PUBLIC, updated_at=self.LAST)
+        self.run_both()
+        self.assertIn_("Public doc", "Public", visible=True)
+
+    def test_moved_in_basecamp_only_before_places_were_noted(self):
+        self.forget()
+        self.in_basecamp(
+            "Public doc", self.PUBLIC, self.PRIVATE, visible_to_clients=False
+        )
+        self.run_both()
+        self.assertIn_("Public doc", "Private", visible=False)
+
+    def stopped(self, path):
+        def fail(requested):
+            if requested == path:
+                raise ConnectionError("down")
+
+        self.client_.on_request = fail
+        with self.assertRaises(ConnectionError):
+            self.run_import()
+        self.client_.on_request = None
+
+    def test_a_run_stopped_after_the_move(self):
+        """What Basecamp had is noted with the move: staff's before the next
+        run stays"""
+        self.in_basecamp("Public doc", self.PUBLIC, self.MIXED, comments_count=1)
+        self.in_basecamp("Sub", self.PUBLIC, self.TOP, "vaults")
+        self.client_.data["/recordings/4101/comments.json"] = []
+        self.stopped("/recordings/4101/comments.json")
+        self.assertIn_("Public doc", "Mixed", visible=True)
+        self.move("Public doc", "Private")
+        self.run_both()
+        self.assertIn_("Public doc", "Private", visible=False)
+
+    def test_a_folder_a_stopped_run_moved_to_the_top(self):
+        """With its switch, in one transaction"""
+        self.in_basecamp("Sub", self.PUBLIC, self.TOP, "vaults")
+        self.stopped("/vaults/411/vaults.json")
+        self.assertIn_("Sub", None, visible=True)
+        self.show("Sub", visible=False)
+        self.run_both()
+        self.assertIn_("Sub", None, visible=False)
+
+    def test_nested_in_biwak_only(self):
+        """Not undone without a move in Basecamp"""
+        self.move("Mixed", "Public")
+        self.change("Public", self.TOP, "vaults")
+        self.change("Mixed", self.TOP, "vaults")
+        self.assertEqual(self.run_both().unnested, [])
+        self.assertIn_("Mixed", "Public", visible=True)
+        self.assertIn_("Public", None, visible=True)
+
+    def test_in_a_trashed_folder(self):
+        """Moved there in Biwak, it stays in the trash with it"""
+        self.move("Public doc", "Private")
+        ops.trash(self.item("Private"), actor=self.ada)
+        self.change("Public doc", self.PUBLIC)
+        self.run_both()
+        self.assertIn_("Public doc", "Private", visible=False)
+        self.assertEqual(self.item("Public doc").status, Status.TRASHED)
+
+    def test_at_the_top_of_another_project(self):
+        """Moved there in Biwak out of its folder: it stays internal"""
+        other = project_ops.create_project(name="Zoo", actor=self.ada)
+        doc = self.move("Public doc", None)
+        ops.move_to_project(doc, project=other, actor=self.ada)
+        self.assertIn_("Public doc", None, visible=False)
+        self.change("Public doc", self.PUBLIC)
+        self.assertEqual(self.run_both().shown_again, [])
+        self.assertIn_("Public doc", None, visible=False)
+        # Not either for a move in Basecamp, which isn't made there
+        self.in_basecamp("Public doc", self.PUBLIC, self.MIXED, updated_at=self.LAST)
+        self.assertEqual(self.run_both().shown_again, [])
+        self.assertIn_("Public doc", None, visible=False)
 
 
 class MovedIntoTrashedTest(ImportCase):
