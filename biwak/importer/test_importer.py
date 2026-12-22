@@ -793,6 +793,8 @@ class SecondRunTest(ImportCase):
         self.assertEqual(food.title, "Buy giraffe and zebra food")
         self.assertEqual(food.todo.notes, "New notes")
         self.assertEqual(food.todo.due_on, dt.date(2026, 7, 1))
+        # Changed when Basecamp says, not now (verification round 39)
+        self.assertEqual(food.updated_at, at("2026-03-01T08:00:00+00:00"))
         self.assertEqual(self.names(food.todo.assignees.all()), {"Bob Example"})
         self.assertEqual(Item.objects.filter(kind=Kind.TODO).count(), 8)
         self.assertEqual(Comment.objects.filter(item=food).count(), 3)
