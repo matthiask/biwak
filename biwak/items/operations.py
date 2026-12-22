@@ -2754,13 +2754,16 @@ def trash(item, *, actor, followers=True):
     Decides on the row locked and read again, its parent's first, as
     ``restore()`` does (verification round 8, 2026-11-29: two trashings
     at once recorded two events): in the trash already, nothing
-    happens."""
+    happens. ``Gone`` for a client who doesn't see it anymore, hidden
+    meanwhile (decided 2026-12-22 by the user, verification round 39)."""
     _lock_parent(item)
     _refresh_locked(
         item, ["status", "trashed_at", "parent", "project", "is_client_visible"]
     )
     if item.status == Status.TRASHED:
         return
+    if actor is not None and actor.is_client:
+        refuse_unseen(item, actor)
     _trash(item, actor=actor, at=timezone.now())
     for follower in _followers(item) if followers else ():
         if follower.status != Status.TRASHED:

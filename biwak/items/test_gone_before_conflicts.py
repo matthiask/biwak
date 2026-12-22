@@ -240,3 +240,35 @@ class PinTrashedMeanwhileTest(Fixture, TestCase):
                 ops.restore(fresh(self.message), actor=self.ada)
                 # Pinned for the second round
                 file_ops.pin_message(fresh(self.message), actor=self.ada)
+
+
+class ClientTrashHiddenMeanwhileTest(Fixture, TestCase):
+    """Decided 2026-12-22 by the user, verification round 39"""
+
+    def test_on_the_page(self):
+        self.client.force_login(self.cleo)
+        with meanwhile(ops, "trash", lambda: self.hide(self.list)):
+            response = self.client.post(f"/items/{self.todo.pk}/trash/")
+        self.assertEqual(response.status_code, 410, response.content)
+        self.assertEqual(fresh(self.todo).status, "active")
+
+    def test_through_the_api(self):
+        with meanwhile(ops, "trash", lambda: self.hide(self.message)):
+            response = self.api("delete", f"items/{self.message.pk}/", {}, self.cleo)
+        self.assertEqual(response.status_code, 410, response.content)
+        self.assertEqual(fresh(self.message).status, "active")
+
+    def test_staff_go_ahead(self):
+        stale = fresh(self.todo)
+        self.hide(self.list)
+        ops.trash(stale, actor=self.ada)
+        self.assertEqual(fresh(self.todo).status, "trashed")
+
+    def test_trashed_already(self):
+        """Nothing happens, as before"""
+        stale = fresh(self.todo)
+        ops.trash(fresh(self.todo), actor=self.ada)
+        ops.trash(stale, actor=self.cleo)
+        self.assertEqual(
+            Event.objects.filter(item=self.todo, action=Action.TRASHED).count(), 1
+        )
