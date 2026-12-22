@@ -1050,7 +1050,7 @@ class InvitationsVisibleTest(TestCase):
         )
 
     def test_withdraw_deactivates_in_projects_the_actor_cant_open(self):
-        secret = project("Secret", all_access=False, members=[self.dora])
+        secret = project("Secret", all_access=False, members=[self.ada, self.dora])
         todolist = ops.create_list(
             project=secret, title="Launch", creator=self.ada, visible=True
         )

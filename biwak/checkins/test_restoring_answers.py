@@ -161,7 +161,7 @@ class ClientsAnswerAnewTest(CheckinTestCase):
         self.old = ops.answer(self.item, user=self.cleo, content="Fine")
         items_ops.set_visibility(self.item, visible=False, actor=self.ada)
         items_ops.add_comment(self.old, author=self.bob, content="Internal remark")
-        items_ops.trash(self.old, actor=self.cleo)
+        items_ops.trash(self.old, actor=self.ada)
         items_ops.set_visibility(self.item, visible=True, actor=self.ada)
         self.url = f"/questions/{self.item.pk}/answer/"
 
@@ -255,7 +255,7 @@ class ClientsAnswerAnewByMailTest(ReceiveMixin, CheckinTestCase):
         old = ops.answer(visible, user=self.cleo, content="Fine")
         items_ops.set_visibility(visible, visible=False, actor=self.ada)
         items_ops.add_comment(old, author=self.bob, content="Internal remark")
-        items_ops.trash(old, actor=self.cleo)
+        items_ops.trash(old, actor=self.ada)
         items_ops.set_visibility(visible, visible=True, actor=self.ada)
         self.sent()
         message = self.receive(
