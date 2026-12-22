@@ -25,7 +25,9 @@ oder <kbd>/</kbd> öffnet sie. Der Suchknopf in der Leiste tut dasselbe.
   wechseln“; in einem Projekt „Neue Mitteilung“, „Neues Dokument“ und so
   weiter; bei einem To-do „Erledigen“, „Kommentieren“, „Meinen letzten
   Kommentar bearbeiten…“ (wenn du einen geschrieben hast), „Bearbeiten“,
-  „Als Lesezeichen speichern“, „Abonnieren“, „Link kopieren“.
+  „Als Lesezeichen speichern“, „Abonnieren“, „Link kopieren“;
+  bei einem Dokument, das du nicht bearbeiten kannst, „Live mitverfolgen“
+  statt „Bearbeiten“.
 
 In einem Textfeld macht <kbd>Ctrl</kbd>+<kbd>K</kbd> stattdessen einen
 Link. Drücke zuerst <kbd>Esc</kbd> oder klicke ausserhalb des Felds, um

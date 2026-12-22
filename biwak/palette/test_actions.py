@@ -12,6 +12,7 @@ from biwak.activity.operations import subscribe
 from biwak.bookmarks import operations as bookmark_ops
 from biwak.checkins import operations as checkin_ops
 from biwak.checkins.support import MONDAY_9, at
+from biwak.files import operations as file_ops
 from biwak.items import operations as ops
 from biwak.test_utils import external, person, project
 
@@ -310,6 +311,21 @@ class ItemActionsTest(ActionsBase):
         self.assertEqual(action["url"], f"/lists/{self.list.pk}/copy/")
         self.assertNotIn("Copy…", self.actions(self.cleo, self.list.get_absolute_url()))
         self.assertNotIn("Copy…", self.actions(self.ada, self.todo.get_absolute_url()))
+
+    def test_a_doc_one_cant_change_is_watched(self):
+        """The page's button (verification round 39)"""
+        url = self.doc.get_absolute_url()
+        actions = self.actions(self.ada, url)
+        self.assertIn("Edit", actions)
+        self.assertNotIn("Watch live", actions)
+        # Not the client's own
+        self.assertIn("Watch live", self.actions(self.cleo, url))
+        file_ops.set_read_only(self.doc, read_only=True, actor=self.ada)
+        for user in [self.ada, self.cleo]:
+            actions = self.actions(user, url)
+            self.assertNotIn("Edit", actions)
+            self.assertEqual(actions["Watch live"]["type"], "link")
+            self.assertEqual(actions["Watch live"]["url"], f"/docs/{self.doc.pk}/edit/")
 
     def test_a_list_as_a_client(self):
         actions = self.actions(self.cleo, self.list.get_absolute_url())
