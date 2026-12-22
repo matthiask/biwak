@@ -1020,6 +1020,44 @@ class UndoingBiwakTest(ImportCase):
         )
 
 
+class CompletionWithoutPersonTest(ImportCase):
+    """A completion Basecamp names nobody for is noted as the import's, at
+    its time (verification round 39: it said nobody completed it)"""
+
+    WHEN = "2026-01-08T16:30:00.000Z"
+
+    def assertImports(self, title):
+        event = Event.objects.get(item=self.item(title), action=Action.COMPLETED)
+        self.assertEqual(
+            (event.actor, event.created_at, event.data.get("imported")),
+            (None, at(self.WHEN), "basecamp"),
+        )
+
+    def test_at_the_first_import(self):
+        done = self.client_.data["/todolists/301/todos.json?completed=true"][0]
+        done["completion"] = {"created_at": self.WHEN, "creator": None}
+        self.run_import()
+        self.assertImports("Pick a camp date")
+
+    def test_in_a_later_run(self):
+        self.run_import()
+        self.client_.data["/todolists/301/todos.json"][0] |= {
+            "completed": True,
+            "completion": {"created_at": self.WHEN},
+            "updated_at": "2026-03-01T08:00:00.000Z",
+        }
+        self.run_import()
+        self.assertImports("Buy giraffe food")
+
+    def test_not_one_with_its_person(self):
+        self.run_import()
+        event = Event.objects.get(
+            item=self.item("Pick a camp date"), action=Action.COMPLETED
+        )
+        self.assertEqual(event.actor, self.ada)
+        self.assertNotIn("imported", event.data)
+
+
 class UndoingBiwakEverywhereTest(ImportCase):
     """Every field, not only completing: overwriting what was changed in
     Biwak after Basecamp's last change happens now, noted as the import's

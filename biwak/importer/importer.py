@@ -4603,9 +4603,13 @@ class Importer(Resolver):
                     completing = self._from_basecamp(rec)
                     by = None
                 else:
-                    # Nobody when Basecamp doesn't say (decided 2026-11-28)
-                    completing = importing(at=when)
+                    # Nobody when Basecamp doesn't say (decided 2026-11-28),
+                    # noted as the import's then (found 2026-12-22 in
+                    # verification round 39: it wasn't)
                     by = self._user(completion.get("creator"))
+                    completing = importing(
+                        at=when, noted="basecamp" if by is None else None
+                    )
                 with completing:
                     ops.complete(todo, actor=by)
                 Todo.objects.filter(pk=todo.pk).update(completed_at=when)
