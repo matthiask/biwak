@@ -7098,3 +7098,19 @@ missed once).
   question, a folder's order, "Keep open", and reopening or marking
   obsolete a to-do, trashed meanwhile: refused too (`Gone`); completing
   stays as decided on 2026-11-29 (round 7).
+
+**Built (2026-12-22, `fix58-locks`, `fix58-import`):** both. `reopen()`,
+`mark_obsolete()`, `stale.keep()`, `pause()`, `resume()` and
+`set_ordering()` refuse under the lock (`access.md`). Docs, files and
+folders keep staff's place through the to-dos' `_follows_place()`
+(`import-basecamp.md`); chosen while building: one staff moved to the top
+level stays internal, or as they switched it, one staff moved from there
+into a folder gets no switch from Basecamp; the report also names a doc
+or file staff put away by moving it that clients see again. Two leaks
+found and closed on the way: something new and internal in Basecamp in a
+folder staff had moved into a visible one was created visible, and a
+subfolder made visible (or a folder moved into a visible one) showed its
+unchanged internal children; both go into the twin now.
+
+**Risk:** `LiveConsumerTest.test_made_a_client_without_a_message` fails on
+the user's machine, also before these changes, not in CI: not looked into.
