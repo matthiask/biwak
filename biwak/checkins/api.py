@@ -330,6 +330,8 @@ class AnswerOut(ItemOut):
     version: str = Field(
         description="The answer's version, to send back as ``base_version``"
         " when answering again: changed since (a box ticked), it's a 409."
+        " The hash of its text alone, so also the ``version`` of ticking its"
+        " boxes."
     )
 
 

@@ -92,7 +92,10 @@ Decided 2026-11-21: an open edit form is more important than a tick.
 - **Names follow the visibility rules** (`editing.name_for()`,
   `people_known_to()`): otherwise "Someone".
 - **Stale saves:** the forms of to-dos, messages, files and answers
-  carry `base` (`editing.version()`, a hash of title and text); somebody
+  carry `base` (`editing.version()`, a hash of title and text; an
+  answer's of its text alone, the version ticking uses: its title is the
+  question's, and renaming that made every open edit of an answer stale,
+  found 2026-12-22, verification round 39); somebody
   else's save meanwhile raises `StaleEdit` and the form says who
   ("…so your changes weren't saved. Copy your text, then reload the
   page."). Lists' forms too, with their title and description (found
