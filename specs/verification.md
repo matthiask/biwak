@@ -7087,12 +7087,14 @@ before their place was noted follow Basecamp only when their last move
 wasn't made in Biwak (a move in Basecamp of one last moved in Biwak is
 missed once).
 
-**Open after building:**
+**Found while building, decided 2026-12-22 by the user:**
 
-- Import: docs, files and folders have decision 2's problem: a doc staff
-  moved from a visible into an internal folder goes back, visible, after
+- Import: docs, files and folders had decision 2's problem: a doc staff
+  moved from a visible into an internal folder went back, visible, after
   any change in Basecamp, not named in the report (shown with a
-  throwaway test). The same rule for them?
+  throwaway test). The same rule for them: a place is followed only where
+  it changed in Basecamp since the last run.
 - The same gap as to fix 3, read only: pausing and resuming a check-in
   question, a folder's order, "Keep open", and reopening or marking
-  obsolete a to-do, trashed meanwhile.
+  obsolete a to-do, trashed meanwhile: refused too (`Gone`); completing
+  stays as decided on 2026-11-29 (round 7).
