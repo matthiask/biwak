@@ -1126,10 +1126,14 @@ def create_answer(question_item, user, content, occurrence):
 
 @transaction.atomic
 def update_answer(answer, content, *, actor, base=None):
-    """``base``: see ``items.operations.update_todo()``"""
+    """``base``: see ``items.operations.update_todo()``. ``Gone`` when
+    ``actor`` doesn't see it under the lock (it or its question trashed or
+    hidden meanwhile; found 2026-12-22, verification round 39: a box ticked
+    there was saved)."""
     lock_projects_of(answer.item_id)
     item = answer.item
     answer = Answer.objects.select_for_update().select_related("item").get(pk=answer.pk)
+    items_ops.refuse_unseen(item, actor)
     editing.check_base(item, base, actor=actor)
     editing.stop(item, actor)
     if content == answer.content:
