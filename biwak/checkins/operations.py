@@ -318,11 +318,14 @@ def update_question(
     """Changes what's given. A new
     schedule counts from now: today's time of day only if it's still ahead,
     and a date already asked isn't asked again. A new ``starts_on`` at most
-    a year ago (``check_starts_on()``)."""
+    a year ago (``check_starts_on()``). ``Gone`` when ``actor`` doesn't see
+    it under the lock, trashed meanwhile (found 2026-12-22, verification
+    round 39)."""
     lock_projects_of(item)
     question = (
         Question.objects.select_for_update().select_related("item").get(item=item)
     )
+    items_ops.refuse_unseen(item, actor)
     # As it is now, locked (moved meanwhile: set_people() checks there)
     item = question.item
     if starts_on is not _UNCHANGED:

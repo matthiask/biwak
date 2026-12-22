@@ -1507,7 +1507,8 @@ def assign_todos(items, users, *, actor, replace=False):
     to-do, all of them first, then one ``assign()`` each, so an event each,
     which merge in the feed; a new assignee is told
     once for all of them (their events share a ``batch``). All or nothing:
-    ``AssignRefused`` when somebody can't be assigned to one of them.
+    ``AssignRefused`` when somebody can't be assigned to one of them,
+    ``Gone`` when the actor doesn't see one anymore (as ``update_todo()``).
     Returns ``{item: [newly assigned]}``."""
     items = list(items)
     users = list(users)
@@ -1520,6 +1521,7 @@ def assign_todos(items, users, *, actor, replace=False):
         # Its project too: its list moved to another one meanwhile, judged
         # against the old one (found 2026-11-29, verification round 8)
         item.refresh_from_db(fields=["is_client_visible", "project"])
+        refuse_unseen(item, actor)
         key = (item.project_id, item.is_client_visible)
         if key not in allowed:
             allowed[key] = set(
@@ -1742,9 +1744,14 @@ def update_todo(
     of one "Due date…" share it on their events, told once
     (specs/handover.md). ``shifted``: the dates and "repeats until" move
     by the same days, so the end isn't checked (decided 2026-11-29 by the
-    user, verification round 5: one postponed past it was refused)."""
+    user, verification round 5: one postponed past it was refused).
+    ``Gone`` when ``actor`` doesn't see it under the lock, staff too
+    (found 2026-12-22, verification round 39: saved in the trash)."""
     # Its list's lock first, as ``assign()`` takes it (verification round 7)
-    _locked_todo(item, actor)
+    _locked_todo(item)
+    # Here, not in ``_locked_todo()``: staff complete a to-do trashed
+    # meanwhile (decided 2026-11-29, verification round 7, specs/todos.md)
+    refuse_unseen(item, actor)
     editing.check_base(item, base, actor=actor)
     editing.stop(item, actor)
     todo = Todo.objects.get(item=item)

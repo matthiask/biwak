@@ -390,8 +390,13 @@ on the hot path.
   `edited` event). Refused before any conflict: who has the form open
   and who changed the text when are for those who still see it (`tick()`
   for every kind, `answer()`; found 2026-12-22, verification round 39: a
-  client heard "Changed by Ada a moment ago." of an internal edit). A
-  comment locks
+  client heard "Changed by Ada a moment ago." of an internal edit).
+  Staff's edits of a to-do (its form, the API, "Due date…" and
+  "Assign…"), a folder or a check-in question are refused the same way
+  (`update_todo()`, `assign_todos()`, `update_folder()`,
+  `update_question()`; found 2026-12-22, verification round 39: saved in
+  the trash, with an `edited` event); completing one trashed meanwhile
+  stays as decided (`todos.md`, "Ending"). A comment locks
   its item's root and reads the item again: trashed meanwhile, or out
   of the author's sight, it's refused (`ops.Gone`, nobody subscribed;
   pages keep the text, mail replies are answered "no access", the API

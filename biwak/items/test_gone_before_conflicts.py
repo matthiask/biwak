@@ -163,3 +163,61 @@ class ConflictsTellNothingTest(Fixture, TestCase):
                 occurrence=self.occurrence,
                 base=checkin_ops.NO_ANSWER,
             )
+
+
+class StaffEditTrashedMeanwhileTest(Fixture, TestCase):
+    """Saved in the trash, with an ``edited`` event"""
+
+    def trash(self, item):
+        return lambda: ops.trash(fresh(item), actor=self.ada)
+
+    def assertUnchanged(self, item, edits=0):
+        self.assertEqual(fresh(item).title, item.title)
+        self.assertEqual(self.edits(item), edits)
+
+    def test_a_to_do_on_the_page(self):
+        self.client.force_login(self.ada)
+        with meanwhile(ops, "update_todo_and_carrier", self.trash(self.todo)):
+            response = self.client.post(
+                f"/todos/{self.todo.pk}/edit/",
+                {"form": "todo", "title": "Changed", "notes": ""},
+            )
+        self.assertEqual(response.status_code, 410, response.content)
+        self.assertUnchanged(self.todo)
+
+    def test_several_to_dos(self):
+        """ "Due date…" and "Assign…" """
+        for change in [
+            lambda item: ops.date_todos(
+                [item], actor=self.ada, dates=ops.Dates.KEEP, due_on=dt.date(2027, 1, 8)
+            ),
+            lambda item: ops.assign_todos([item], [self.ada], actor=self.ada),
+        ]:
+            stale = Item.objects.select_related("todo").get(pk=self.todo.pk)
+            self.trash(self.todo)()
+            with self.subTest(), self.assertRaises(ops.Gone):
+                change(stale)
+            ops.restore(fresh(self.todo), actor=self.ada)
+        self.assertUnchanged(self.todo)
+        self.assertFalse(self.todo.todo.assignees.exists())
+
+    def test_a_folder(self):
+        folder = ops.create_folder(
+            project=self.project, title="Plans", creator=self.ada
+        )
+        stale = fresh(folder)
+        self.trash(folder)()
+        for changes in [{"title": "Changed"}, {"color": "heather"}]:
+            with self.subTest(changes=changes), self.assertRaises(ops.Gone):
+                file_ops.update_folder(stale, actor=self.ada, **changes)
+        self.assertUnchanged(folder)
+        self.assertEqual(fresh(folder).folder.color, "")
+
+    def test_a_check_in_question(self):
+        stale = fresh(self.question)
+        self.trash(self.question)()
+        for changes in [{"title": "Changed"}, {"people": [self.ada]}]:
+            with self.subTest(changes=changes), self.assertRaises(ops.Gone):
+                checkin_ops.update_question(stale, actor=self.ada, **changes)
+        self.assertUnchanged(self.question)
+        self.assertFalse(self.question.question.people.exists())

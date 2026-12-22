@@ -896,8 +896,11 @@ def set_read_only(item, *, read_only, actor):
 @transaction.atomic
 def update_folder(item, *, actor, title=_UNCHANGED, color=_UNCHANGED):
     """Renames a folder or sets its color: an edit like any other. A
-    color alone is just a setting (like the order): no event."""
+    color alone is just a setting (like the order): no event. ``ops.Gone``
+    as for ``update_message()`` (found 2026-12-22, verification round
+    39)."""
     lock_projects_of(item)
+    ops.refuse_unseen(item, actor)
     folder = item.folder
     if color is not _UNCHANGED and color != folder.color:
         if color:
