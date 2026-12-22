@@ -72,7 +72,8 @@ echo 'eval "$(biwak completion zsh)"' >> ~/.zshrc       # zsh
 biwak completion fish > ~/.config/fish/completions/biwak.fish   # fish
 ```
 
-Im Terminal sind Titel Links auf ihre Seite in Biwak.
+Im Terminal sind Titel Links auf ihre Seite in Biwak. Erwähnungen in
+Titeln erscheinen als Name, wie auf den Seiten.
 
 ## Ein paar Beispiele
 

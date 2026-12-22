@@ -24,6 +24,7 @@ from biwak_cli.core import (
     request,
     table,
     terminate,
+    title_of,
     warn_clients,
     when,
     with_attachments,
@@ -49,7 +50,7 @@ def lists(ctx, project, archived, as_json):
         return echo_json(data)
     t = table("ID", "List", "")
     for item in data:
-        t.add_row(str(item["id"]), link(item["title"], item.get("url")), clients(item))
+        t.add_row(str(item["id"]), link(title_of(item), item.get("url")), clients(item))
     console.print(t)
     return None
 
@@ -77,7 +78,7 @@ def list_create(project, title, description, visible, as_json):
     if as_json:
         return echo_json(data)
     shown = client_marker(data)
-    click.echo(f"Created #{data['id']} {data['title']}: {data['url']}{shown}")
+    click.echo(f"Created #{data['id']} {title_of(data)}: {data['url']}{shown}")
     return None
 
 
@@ -231,7 +232,7 @@ def list_copy(list_id, project, title, shift, no_dates, visible, confirm, as_jso
     if as_json:
         return echo_json(data)
     shown = client_marker(data)
-    click.echo(f"Copied to #{data['id']} {data['title']}: {data['url']}{shown}")
+    click.echo(f"Copied to #{data['id']} {title_of(data)}: {data['url']}{shown}")
     return None
 
 
@@ -267,7 +268,7 @@ def list_merge(list_id, into, confirm, as_json):
     )
     if as_json:
         return echo_json(data)
-    click.echo(f"Merged #{list_id} into #{data['id']} {data['title']}.")
+    click.echo(f"Merged #{list_id} into #{data['id']} {title_of(data)}.")
     return None
 
 
@@ -279,7 +280,7 @@ def list_archive(list_id, as_json):
     data = request("PATCH", f"lists/{list_id}/", json={"archived": True})
     if as_json:
         return echo_json(data)
-    click.echo(f"Archived {data['title']} ({data['id']}).")
+    click.echo(f"Archived {title_of(data)} ({data['id']}).")
     return None
 
 
@@ -291,7 +292,7 @@ def list_unarchive(list_id, as_json):
     data = request("PATCH", f"lists/{list_id}/", json={"archived": False})
     if as_json:
         return echo_json(data)
-    click.echo(f"Brought {data['title']} ({data['id']}) back from the archive.")
+    click.echo(f"Brought {title_of(data)} ({data['id']}) back from the archive.")
     return None
 
 
@@ -393,9 +394,9 @@ def todos(
     for todo in data:
         t.add_row(
             str(todo["id"]),
-            link(todo["title"], todo.get("url"))
+            link(title_of(todo), todo.get("url"))
             + (" (obsolete)" if todo.get("obsolete") else ""),
-            f"{todo['project_name']} / {todo['list_title']}"
+            f"{todo['project_name']} / {title_of(todo, 'list_')}"
             if "project_name" in todo
             else (todo["group"] or {}).get("title", ""),
             names(todo["assignees"], away=True),
@@ -449,14 +450,14 @@ def show_todos_by_project(data):
             if seen is None or heading[0] != seen[0]:
                 console.print(todo["project_name"], style="bold")
             if seen is None or heading[:2] != seen[:2]:
-                console.print(f"  {todo['list_title']}")
+                console.print(f"  {title_of(todo, 'list_')}")
             if todo["group"]:
                 console.print(f"    {todo['group']['title']}", style="dim")
             t = table("ID", "To-do", "Assignees", "Due", "")
             seen = heading
         t.add_row(
             str(todo["id"]),
-            link(todo["title"], todo.get("url")),
+            link(title_of(todo), todo.get("url")),
             names(todo["assignees"], away=True),
             dates(todo),
             clients(todo),
@@ -496,7 +497,7 @@ def show_todo(data):
         if data["completed_at"]
         else ""
     )
-    echo_linked(f"#{data['id']} ", link(data["title"], data.get("url")), done, marker)
+    echo_linked(f"#{data['id']} ", link(title_of(data), data.get("url")), done, marker)
     for label, value in [
         ("Group", (data["group"] or {}).get("title")),
         # Who is away, with the note, while it's open (specs/quiet-hours.md)
@@ -620,14 +621,14 @@ def list_add_from_text(list_id, file, preview, as_json):
                 else ""
             )
             number = f"#{todo['id']} " if todo["id"] else ""
-            click.echo(f"  {box} {number}{todo['title']}{checklist}")
+            click.echo(f"  {box} {number}{title_of(todo)}{checklist}")
     if data["left_out"]:
         click.echo(f"{data['left_out']} paragraph(s) left out: not list items.")
     count = data["count"]
     if data["added"]:
-        click.echo(f"Added {count} to-do(s) to {lst['title']}{marker}.")
+        click.echo(f"Added {count} to-do(s) to {title_of(lst)}{marker}.")
     else:
-        click.echo(f"Would add {count} to-do(s) to {lst['title']}{marker}.")
+        click.echo(f"Would add {count} to-do(s) to {title_of(lst)}{marker}.")
     return None
 
 
@@ -740,7 +741,7 @@ def todo_move(todo_ids, several, list_id, group, confirm, show_to_clients, as_js
     if as_json:
         return echo_json(data[0] if len(data) == 1 and not several else data)
     for moved in data:
-        click.echo(f"Moved #{moved['id']} {moved['title']}.")
+        click.echo(f"Moved #{moved['id']} {title_of(moved)}.")
     return None
 
 
@@ -774,7 +775,7 @@ def todo_dates(todo_ids, due, shift, remove, as_json):
     if as_json:
         return echo_json(data)
     for dated in data:
-        click.echo(f"#{dated['id']} {dated['title']}: {dates(dated) or '-'}")
+        click.echo(f"#{dated['id']} {title_of(dated)}: {dates(dated) or '-'}")
     return None
 
 
@@ -807,7 +808,7 @@ def todo_assign(todo_ids, people, replace, as_json):
     for assigned in data:
         marker = f" {clients(assigned)}" if clients(assigned) else ""
         click.echo(
-            f"#{assigned['id']} {assigned['title']}{marker}:"
+            f"#{assigned['id']} {title_of(assigned)}{marker}:"
             f" {names(assigned['assignees'], away=True, notes=True)}"
         )
     return None
@@ -821,7 +822,7 @@ def todo_done(todo_id, as_json):
     data = request("POST", f"todos/{todo_id}/complete/")
     if as_json:
         return echo_json(data)
-    click.echo(f"Completed #{data['id']} {data['title']}.")
+    click.echo(f"Completed #{data['id']} {title_of(data)}.")
     return None
 
 
@@ -850,11 +851,11 @@ def todo_obsolete(todo_ids, as_json):
         return echo_json(done)
     for data in done:
         if before.get(data["id"]) is None:
-            click.echo(f"Marked #{data['id']} {data['title']} as obsolete.")
+            click.echo(f"Marked #{data['id']} {title_of(data)} as obsolete.")
         elif data["obsolete"]:
-            click.echo(f"#{data['id']} {data['title']} was obsolete already.")
+            click.echo(f"#{data['id']} {title_of(data)} was obsolete already.")
         else:
-            click.echo(f"#{data['id']} {data['title']} was completed already.")
+            click.echo(f"#{data['id']} {title_of(data)} was completed already.")
     return None
 
 
@@ -868,7 +869,7 @@ def todo_keep(todo_ids, as_json):
     if as_json:
         return echo_json(kept)
     for data in kept:
-        click.echo(f"Kept #{data['id']} {data['title']} open.")
+        click.echo(f"Kept #{data['id']} {title_of(data)} open.")
     return None
 
 
@@ -880,7 +881,7 @@ def todo_reopen(todo_id, as_json):
     data = request("POST", f"todos/{todo_id}/reopen/")
     if as_json:
         return echo_json(data)
-    click.echo(f"Reopened #{data['id']} {data['title']}.")
+    click.echo(f"Reopened #{data['id']} {title_of(data)}.")
     return None
 
 

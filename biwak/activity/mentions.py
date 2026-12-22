@@ -39,7 +39,7 @@ from biwak.organizations.names import (
     safe_label,
     shown_label,
 )
-from biwak.projects.models import knows_everybody, knows_people_of
+from biwak.projects.models import known_ids_for, knows_everybody, knows_people_of
 
 
 # A backslash escapes what follows it in the label, as the pages' parser
@@ -119,6 +119,11 @@ def others(ids, people, item=None, *, public=False, project=None):
         )
     else:
         knowing = set(users) if knows_everybody(viewer) else set()
+    return _labels(users, knowing, viewer)
+
+
+def _labels(users, knowing, viewer):
+    """``others()`` once it's looked up whom the viewer knows"""
 
     def label(user):
         return lambda written: shown_label(
@@ -253,15 +258,42 @@ def visible_people(item, ids):
     return {user.pk: user for user in people}
 
 
-def plain(text, item=None, *, markdown=True):
+def _kept_people(item, ids, viewer):
+    """``(visible_people(), others())`` of ``ids``, kept on the viewer's
+    object for the rest of the request like ``known_ids_for()``: a list's
+    titles ask once per project (and once per person outside it), not each
+    (verification round 39)"""
+    kept = getattr(viewer, "_mentioned_people", None)
+    if kept is None:
+        kept = viewer._mentioned_people = {"others": {}}
+    key = (item.project_id, item.is_client_visible)
+    if key not in kept:
+        seeing = people_who_see(item.project, item.is_client_visible, active=False)
+        kept[key] = {user.pk: user for user in known_to(seeing, item.project, viewer)}
+    people = {pk: kept[key][pk] for pk in ids if pk in kept[key]}
+    outside = set(ids) - set(people)
+    if missing := outside - set(kept["others"]):
+        found = unknown(missing, {})
+        kept["others"] |= {pk: found.get(pk) for pk in missing}
+    users = {pk: kept["others"][pk] for pk in outside if kept["others"][pk]}
+    known = known_ids_for(viewer, item)
+    knowing = set(users) if known is None else set(users) & known
+    return people, _labels(users, knowing, viewer)
+
+
+def plain(text, item=None, *, markdown=True, keep=False):
     """The mentions as ``@`` and the current short name ("@Ada"), for
     mails, titles and plain text; without an item (or for people who can't
     see it) the label. Titles without ``markdown`` (``title()``): they
-    aren't Markdown."""
+    aren't Markdown. ``keep``: for lists of many items, read after any
+    changes (``_kept_people()``)."""
     text = str(text or "")
     ids = mentioned_ids(text, markdown=markdown)
-    people = visible_people(item, ids) if item is not None else {}
-    labels = others(ids, people, item)
+    if keep and ids and item is not None and reader() is not None:
+        people, labels = _kept_people(item, ids, reader())
+    else:
+        people = visible_people(item, ids) if item is not None else {}
+        labels = others(ids, people, item)
 
     def show(match):
         if user := people.get(int(match[2])):
@@ -306,10 +338,10 @@ def editor_names(text, item=None, *, project=None):
     return {pk: name for pk, name in names.items() if name != labels[int(pk)]}
 
 
-def title(text, item=None):
+def title(text, item=None, *, keep=False):
     """A title as ``plain()`` shows it; "Untitled" for a doc without one
     (stored empty, specs/files.md)"""
-    return plain(text, item, markdown=False) or _("Untitled")
+    return plain(text, item, markdown=False, keep=keep) or _("Untitled")
 
 
 def candidates(item, query, *, for_user):

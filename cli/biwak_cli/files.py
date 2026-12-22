@@ -29,6 +29,7 @@ from biwak_cli.core import (
     request,
     table,
     terminate,
+    title_of,
     visible_option,
     warn_clients,
     when,
@@ -55,14 +56,14 @@ def files(ctx, project, folder, as_json):
     if as_json:
         return echo_json(data)
     if data["breadcrumbs"]:
-        click.echo("/ " + " / ".join(c["title"] for c in data["breadcrumbs"]))
+        click.echo("/ " + " / ".join(title_of(c) for c in data["breadcrumbs"]))
     click.echo(f"Order: {data['ordering']}")
     t = table("ID", "Kind", "Name", "Size", "")
     for entry in data["entries"]:
         t.add_row(
             str(entry["id"]),
             entry["kind"],
-            link(entry["title"], entry.get("url")),
+            link(title_of(entry), entry.get("url")),
             f"{entry['size']:,} B" if entry["size"] is not None else "",
             clients(entry),
         )
@@ -170,7 +171,7 @@ def items_trash(item, as_json):
     data = request("DELETE", f"items/{item}/")
     if as_json:
         return echo_json(data)
-    click.echo(f"Moved #{data['id']} {data['title']} to the trash.")
+    click.echo(f"Moved #{data['id']} {title_of(data)} to the trash.")
     return None
 
 
@@ -195,7 +196,7 @@ def items_restore(item, show_to_clients, as_json):
     if as_json:
         return echo_json(data)
     shown = client_marker(data)
-    click.echo(f"Restored #{data['id']} {data['title']}.{shown}")
+    click.echo(f"Restored #{data['id']} {title_of(data)}.{shown}")
     return None
 
 
@@ -218,7 +219,7 @@ def trash(project, as_json):
         t.add_row(
             str(item["id"]),
             item["kind"],
-            link(item["title"], item["url"]),
+            link(title_of(item), item["url"]),
             name(item["creator"], short=True),
             clients(item),
         )
@@ -286,7 +287,7 @@ def items_show(item, show_to_clients, as_json):
     data = switch(item, visible=True, show_to_clients=show_to_clients)
     if as_json:
         return echo_json(data)
-    click.echo(f"#{data['id']} {data['title']} is visible to clients. [clients]")
+    click.echo(f"#{data['id']} {title_of(data)} is visible to clients. [clients]")
     return None
 
 
@@ -298,7 +299,7 @@ def items_hide(item, as_json):
     data = switch(item, visible=False)
     if as_json:
         return echo_json(data)
-    click.echo(f"#{data['id']} {data['title']} is internal.")
+    click.echo(f"#{data['id']} {title_of(data)} is internal.")
     return None
 
 
@@ -324,7 +325,7 @@ def folder_update(folder_id, title, color, as_json):
     if as_json:
         return echo_json(data)
     click.echo(
-        f"#{folder_id}: {data['folder']['title']}, {data['color_name'] or 'no color'}"
+        f"#{folder_id}: {title_of(data['folder'])}, {data['color_name'] or 'no color'}"
     )
     return None
 
@@ -428,7 +429,7 @@ def files_move(item_ids, project, folder, show_to_clients, as_json):
         return echo_json(data)
     for item in data:
         marker = client_marker(item)
-        click.echo(f"Moved #{item['id']} {item['title']}.{marker}")
+        click.echo(f"Moved #{item['id']} {title_of(item)}.{marker}")
     return None
 
 
@@ -498,6 +499,7 @@ def doc_show(doc_id, comments, version, as_json):
         old = request("GET", f"docs/{doc_id}/versions/{version}/")
         data |= {
             "title": old["title"],
+            "shown_title": title_of(old),
             "content": old["content"],
             "version_id": version,
         }
@@ -506,7 +508,7 @@ def doc_show(doc_id, comments, version, as_json):
     if as_json:
         return echo_json(data)
     marker = client_marker(data)
-    echo_linked(f"#{data['id']} ", link(data["title"], data.get("url")), marker)
+    echo_linked(f"#{data['id']} ", link(title_of(data), data.get("url")), marker)
     if data["read_only"]:
         click.echo("Read-only.")
     if data.get("ask_to_tell"):
@@ -608,7 +610,7 @@ def docs_versions(doc_id, as_json):
     for version in data:
         t.add_row(
             str(version["id"]),
-            version["title"],
+            title_of(version),
             when(version["created_at"]),
             name(version["created_by"], short=True),
             "current" if version["is_current"] else "",
@@ -629,7 +631,7 @@ def docs_restore_version(doc_id, version_id, as_json):
     if as_json:
         return echo_json(data)
     shown = client_marker(data)
-    click.echo(f"Restored version #{version_id} of #{doc_id} {data['title']}.{shown}")
+    click.echo(f"Restored version #{version_id} of #{doc_id} {title_of(data)}.{shown}")
     return None
 
 

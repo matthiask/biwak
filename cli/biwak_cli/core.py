@@ -404,6 +404,13 @@ def link(text, url):
     return Text(str(text), style=Style(link=url)) if url else str(text)
 
 
+def title_of(item, prefix=""):
+    """An item's title as the reader reads it (``shown_title``: mentions as
+    "@Ada"), the stored one from servers without it; ``prefix``: another
+    item's in the answer (``list_``)"""
+    return item.get(f"{prefix}shown_title", item.get(f"{prefix}title", ""))
+
+
 def echo_linked(*parts):
     """A line of strings and ``link()``s, through rich so the links stay"""
     console.print(Text.assemble(*parts), soft_wrap=True)

@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-17 10:38+0100\n"
+"POT-Creation-Date: 2026-12-22 14:12+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -1114,6 +1114,11 @@ msgstr "team_id ist die ID eines Teams."
 msgid "The history is for staff only."
 msgstr "Der Verlauf ist nur für Mitarbeitende."
 
+#: biwak/activity/api.py biwak/checkins/api.py biwak/files/api.py
+#: biwak/items/api.py
+msgid "Leave out what doesn't change instead of sending null."
+msgstr "Lass weg, was sich nicht ändert, statt null zu senden."
+
 #: biwak/activity/api.py
 msgid "Only lists have a level; subscribe or unsubscribe instead."
 msgstr "Nur Listen haben eine Stufe; abonniere stattdessen oder beende das Abonnement."
@@ -1901,7 +1906,8 @@ msgstr "Ereignis"
 msgid "events"
 msgstr "Ereignisse"
 
-#: biwak/activity/models.py biwak/templatetags/biwak.py
+#: biwak/activity/models.py biwak/templates/activity/_entries.html
+#: biwak/templatetags/biwak.py
 msgid "Biwak"
 msgstr "Biwak"
 
@@ -2429,10 +2435,6 @@ msgstr "Nur Mitarbeitende können Check-ins ändern."
 #: biwak/checkins/api.py biwak/checkins/operations.py
 msgid "Only people who can see the check-in can be asked."
 msgstr "Nur Personen, die den Check-in sehen, können gefragt werden."
-
-#: biwak/checkins/api.py biwak/files/api.py biwak/items/api.py
-msgid "Leave out what doesn't change instead of sending null."
-msgstr "Lass weg, was sich nicht ändert, statt null zu senden."
 
 #: biwak/checkins/api.py
 msgid "The answer is empty."
@@ -5606,10 +5608,6 @@ msgstr "Zustellung gemeldet am"
 msgid "delivery detail"
 msgstr "Zustellungsdetails"
 
-#: biwak/outbox/models.py biwak/projects/apps.py biwak/projects/models.py
-msgid "projects"
-msgstr "Projekte"
-
 #: biwak/outbox/models.py
 msgid "admins to tell"
 msgstr "Admins noch zu informieren"
@@ -5734,6 +5732,25 @@ msgstr "Personen"
 msgid "All to-dos"
 msgstr "Alle To-dos"
 
+#: biwak/palette/actions.py biwak/templates/bookmarks/_links.html
+#: biwak/templates/checkins/question.html biwak/templates/files/doc.html
+#: biwak/templates/files/file.html biwak/templates/files/message.html
+#: biwak/templates/integrations/integration.html
+#: biwak/templates/items/todo.html
+#: biwak/templates/organizations/organization_detail.html
+#: biwak/templates/palette/_shortcuts.html
+#: biwak/templates/teams/team_detail.html
+msgid "Edit"
+msgstr "Bearbeiten"
+
+#: biwak/palette/actions.py biwak/templates/files/doc.html
+msgid "Watch live"
+msgstr "Live mitverfolgen"
+
+#: biwak/palette/actions.py biwak/templates/items/_more_entries.html
+msgid "Edit list…"
+msgstr "Liste bearbeiten…"
+
 #: biwak/palette/actions.py biwak/templates/items/_todo_check.html
 #: biwak/templates/items/todo.html
 msgid "Reopen"
@@ -5761,21 +5778,6 @@ msgstr "Ordner bearbeiten…"
 #: biwak/palette/actions.py
 msgid "Edit my latest comment…"
 msgstr "Meinen letzten Kommentar bearbeiten…"
-
-#: biwak/palette/actions.py biwak/templates/bookmarks/_links.html
-#: biwak/templates/checkins/question.html biwak/templates/files/doc.html
-#: biwak/templates/files/file.html biwak/templates/files/message.html
-#: biwak/templates/integrations/integration.html
-#: biwak/templates/items/todo.html
-#: biwak/templates/organizations/organization_detail.html
-#: biwak/templates/palette/_shortcuts.html
-#: biwak/templates/teams/team_detail.html
-msgid "Edit"
-msgstr "Bearbeiten"
-
-#: biwak/palette/actions.py biwak/templates/items/_more_entries.html
-msgid "Edit list…"
-msgstr "Liste bearbeiten…"
 
 #: biwak/palette/actions.py biwak/templates/activity/_lantern_groups.html
 #: biwak/templates/bookmarks/_bookmark_button.html
@@ -6051,6 +6053,10 @@ msgstr "Nur Mitarbeitende verwalten Einladungen."
 #: biwak/projects/api.py biwak/projects/operations.py
 msgid "Only admins manage invitations of your own staff."
 msgstr "Nur Admins verwalten Einladungen der eigenen Mitarbeitenden."
+
+#: biwak/projects/apps.py biwak/projects/models.py
+msgid "projects"
+msgstr "Projekte"
 
 #: biwak/projects/invitations.py
 msgid "Staff or client"
@@ -8521,7 +8527,8 @@ msgstr "Noch nicht gefragt."
 msgid "Show older"
 msgstr "Ältere anzeigen"
 
-#: biwak/templates/checkins/question.html biwak/templatetags/biwak.py
+#: biwak/templates/checkins/question.html biwak/templates/teams/_teams.html
+#: biwak/templatetags/biwak.py
 msgid "(inactive)"
 msgstr "(inaktiv)"
 
@@ -8613,10 +8620,6 @@ msgstr "Ältere Mitteilungen"
 #: biwak/templates/files/doc.html biwak/templates/files/doc_versions.html
 msgid "Versions"
 msgstr "Versionen"
-
-#: biwak/templates/files/doc.html
-msgid "Watch live"
-msgstr "Live mitverfolgen"
 
 #: biwak/templates/files/doc.html
 msgid "This doc is read-only."

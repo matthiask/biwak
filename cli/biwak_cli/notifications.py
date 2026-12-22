@@ -17,6 +17,7 @@ from biwak_cli.core import (
     request,
     table,
     terminate,
+    title_of,
     warn_clients,
     when,
 )
@@ -412,7 +413,7 @@ def lantern(unread, mentions, read_item, read_all, until, unread_item, limit, as
             actor(event),
             event["action"].replace("_", " ") + more,
             str(item_id or ""),
-            link(item.get("title", ""), item.get("url")),
+            link(title_of(item), item.get("url")),
             clients(item),
         )
     console.print(t)

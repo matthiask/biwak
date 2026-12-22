@@ -114,12 +114,12 @@ In `biwak/search/`.
   the API). Reached through the palette (`keyboard.md`).
 - **API and CLI:** `GET /api/v1/search/?q=` with the same filters
   (`excerpt`, `excerpt_html`, `title_html`, `in_comment`,
-  `project_name` and `shown_title` on top of `ItemOut`); `biwak search
+  `project_name` on top of `ItemOut`); `biwak search
   TERMS… [--project] [--kind] [--mine] [--archived] [--limit]`, marking
   `[clients]`. `shown_title` is the title as plain text with its
   mentions as the reader reads them (`@` and the current name, or the
   label), which the CLI prints; `title` stays as stored, with the
   syntax (decided 2026-12-13 by the user, verification round 27; CLI
-  0.102.4).
+  0.102.4; every item's since 2026-12-22, `api-cli.md`).
 - The palette's jumps (`keyboard.md`) are separate: archived projects
   last and marked, archived lists listed like active ones.

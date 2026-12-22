@@ -15,6 +15,7 @@ from biwak_cli.core import (
     need,
     request,
     table,
+    title_of,
     when,
 )
 
@@ -27,7 +28,7 @@ def show_public_link(link):
     marker = clients(item)
     echo_linked(
         f"#{item['id']} ",
-        linked(item["title"], item.get("url")),
+        linked(title_of(item), item.get("url")),
         f" {marker}" if marker else "",
     )
     click.echo(link["url"])
@@ -51,7 +52,7 @@ def public_links(ctx, as_json):
         t.add_row(
             str(item["id"]),
             item["kind"],
-            linked(item["title"], item.get("url")),
+            linked(title_of(item), item.get("url")),
             str(item["project_id"]),
             when(link["expires_at"]),
             name(link["created_by"], short=True),
@@ -114,7 +115,7 @@ def bookmarks(ctx, as_json):
             t.add_row(
                 str(item["id"]),
                 item["kind"],
-                linked(item["title"], item.get("url")),
+                linked(title_of(item), item.get("url")),
                 str(item["project_id"]),
                 clients(item),
             )

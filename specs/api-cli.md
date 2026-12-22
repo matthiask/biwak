@@ -44,6 +44,17 @@ API first: everything the web interface does is possible through the API
 - The same visibility rules as the web interface (`access.md`): a
   client's token sees what the client sees. Every item in a response
   carries `visible_to_clients`.
+- Every item has its `title` as stored and `shown_title`, as the reader
+  reads it: plain text, mentions as "@" and the current name of people
+  they may know (`mentions.title()`), "Untitled" for a doc without one
+  (decided 2026-12-22 by the user, verification round 39; before, only
+  search's). So do the other places naming an item: the feed's and the
+  lantern's, folders' breadcrumbs, a doc's versions, check-ins due, the
+  to-dos added from text, and `list_shown_title` beside a to-do's
+  `list_title`. In lists the people are looked up once per project, not
+  per title (`mentions._kept_people()`). The CLI (0.106.0) prints it
+  wherever it prints an item's title (`core.title_of()`), the stored one
+  from servers without it.
 - The conventions are in `biwak/api_conventions.py`: Markdown in, Markdown
   plus `*_html` out; cursor pagination for lists that grow, complete
   responses for short ones; absolute URLs.

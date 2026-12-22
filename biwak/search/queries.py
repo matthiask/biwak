@@ -269,17 +269,13 @@ def search(
 class Hit:
     """What the person sees of a result: the title and the excerpt with the
     matched words marked (``<mark>``), escaped HTML; ``text`` is the excerpt
-    without markup; ``in_comment`` if it's from a comment; ``shown_title``
-    the title as plain text, its mentions as the reader reads them"""
+    without markup; ``in_comment`` if it's from a comment"""
 
-    def __init__(
-        self, title="", text="", excerpt_html="", *, in_comment=False, shown_title=""
-    ):
+    def __init__(self, title="", text="", excerpt_html="", *, in_comment=False):
         self.title = title
         self.text = text
         self.excerpt_html = excerpt_html
         self.in_comment = in_comment
-        self.shown_title = shown_title
 
 
 def clip(marked, chars=EXCERPT_CHARS):
@@ -380,7 +376,7 @@ def hits(items, terms):
         # The first match in time
         comments[item_id] = content
     # Titles first, then the texts, then the comments: one query
-    sources = [mentions_title(item.title, item) for item in items]
+    sources = [mentions_title(item.title, item, keep=True) for item in items]
     # Texts as plain text, like the excerpts elsewhere (specs/glance.md):
     # no Markdown, mentions as the reader reads them, as they're matched (a
     # query or two per text with a mention; decided 2026-12-11 by the user,
@@ -407,6 +403,5 @@ def hits(items, terms):
             text=to_text(excerpt),
             excerpt_html=to_html(excerpt),
             in_comment=in_comment,
-            shown_title=sources[index],
         )
     return result

@@ -48,6 +48,7 @@ from biwak.api_conventions import (
     person_out,
     refusal,
     refuse_client_switch,
+    shown_title,
     someone_out,
 )
 from biwak.items import due, editing, operations as ops, stale
@@ -804,6 +805,7 @@ class FromTextTodoOut(Schema):
     # Set once added
     id: int | None
     title: str
+    shown_title: str
     notes: str
     completed: bool
     checklist_done: int
@@ -849,6 +851,7 @@ def from_text_out(item, plan, *, added):
                     {
                         "id": todo.id,
                         "title": todo.title,
+                        "shown_title": shown_title(item, todo.title),
                         "notes": todo.notes,
                         "completed": todo.completed,
                         "checklist_done": todo.done,
@@ -889,6 +892,7 @@ class DueTodoOut(TodoOut):
     due_group: Literal["overdue", "today", "this_week", "next_week", "later", "none"]
     project_name: str
     list_title: str
+    list_shown_title: str
     list_position: int
 
 
@@ -963,6 +967,7 @@ def todo_overview(
                 "due_group": due.group_of(item.todo.due_on, today),
                 "project_name": item.project.name,
                 "list_title": item.parent.title,
+                "list_shown_title": shown_title(item.parent),
                 "list_position": item.parent.position,
             }
         ),

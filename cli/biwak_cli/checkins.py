@@ -21,6 +21,7 @@ from biwak_cli.core import (
     request,
     table,
     terminate,
+    title_of,
     warn_clients,
     when,
     with_attachments,
@@ -45,7 +46,7 @@ def checkins(ctx, project, as_json):
         asked = f"{question['schedule_description']}, {question['time_of_day'][:5]}"
         t.add_row(
             str(question["id"]),
-            link(question["title"], question.get("url")),
+            link(title_of(question), question.get("url")),
             asked,
             "paused" if question["paused"] else when(question["next_at"]),
             clients(question),
@@ -99,7 +100,7 @@ def checkin_show(question_id, limit, as_json):
     if as_json:
         return echo_json(data | {"occurrences": occurrences})
     marker = client_marker(data)
-    echo_linked(f"#{data['id']} ", link(data["title"], data.get("url")), marker)
+    echo_linked(f"#{data['id']} ", link(title_of(data), data.get("url")), marker)
     for label, value in [
         ("Asked", f"{data['schedule_description']}, {data['time_of_day'][:5]}"),
         ("People", people_asked(data["people"])),
@@ -184,7 +185,7 @@ def checkin_due(project, as_json):
     for due in data:
         t.add_row(
             str(due["question_id"]),
-            link(due["title"], due.get("url")),
+            link(title_of(due), due.get("url")),
             due["project_name"],
             due["date"],
             str(due["occurrence_id"]),
@@ -243,7 +244,7 @@ def checkin_add(
     data = request("POST", f"projects/{project}/checkins/", json=body, options=CLIENTS)
     if as_json:
         return echo_json(data)
-    click.echo(f"Added #{data['id']} {data['title']}.")
+    click.echo(f"Added #{data['id']} {title_of(data)}.")
     return None
 
 
@@ -288,7 +289,7 @@ def checkin_update(
     data = request("PATCH", f"checkins/{question_id}/", json=body)
     if as_json:
         return echo_json(data)
-    click.echo(f"#{data['id']} {data['title']}")
+    click.echo(f"#{data['id']} {title_of(data)}")
     click.echo(f"Asked: {data['schedule_description']}, {data['time_of_day'][:5]}")
     click.echo(f"People asked: {people_asked(data['people']) or 'nobody'}")
     click.echo(f"Next: {when(data['next_at']) or 'paused'}")

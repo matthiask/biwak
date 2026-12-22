@@ -22,6 +22,7 @@ from biwak_cli.core import (
     request,
     table,
     terminate,
+    title_of,
     visible_option,
     warn_clients,
     when,
@@ -78,7 +79,7 @@ def messages(ctx, project, limit, order, as_json):
             str(message["id"]),
             "pinned" if message["pinned"] else "",
             f"{category['emoji']} {category['name']}".strip() if category else "",
-            link(message["title"], message.get("url")),
+            link(title_of(message), message.get("url")),
             name(message["creator"], short=True),
             when(message["created_at"], date=True),
             str(message["comment_count"]),
@@ -91,7 +92,9 @@ def messages(ctx, project, limit, order, as_json):
 def show_message(data):
     marker = client_marker(data)
     pinned = " (pinned)" if data["pinned"] else ""
-    echo_linked(f"#{data['id']} ", link(data["title"], data.get("url")), pinned, marker)
+    echo_linked(
+        f"#{data['id']} ", link(title_of(data), data.get("url")), pinned, marker
+    )
     category = data["category"]
     for label, value in [
         (
@@ -226,7 +229,7 @@ def forwarded_file(forwarded_id, project, category, todolist, group, title, as_j
     data = request("POST", f"forwarded/{forwarded_id}/file/", json=payload)
     if as_json:
         return echo_json(data)
-    click.echo(f"Filed as #{data['id']} {data['title']}")
+    click.echo(f"Filed as #{data['id']} {title_of(data)}")
     click.echo(data["url"])
     return None
 
