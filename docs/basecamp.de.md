@@ -100,7 +100,10 @@ sie kennst.
   in Basecamp seither geändert hat, auch Verschobenes (eine Gruppe mit
   ihren To-dos in eine andere Liste; zwei Ordner, die du umgekehrt
   ineinander verschoben hast als Basecamp, kommen so, wie sie in
-  Basecamp sind); was du in Biwak an etwas geändert
+  Basecamp sind); ein To-do oder eine Karte, die du selbst verschoben
+  hast, bleibt, wo du sie hingetan hast, ausser Basecamp hat sie auch
+  verschoben, oder sie ist in Basecamp intern und Kund:innen würden sie
+  sehen; was du in Biwak an etwas geändert
   hast, das in Basecamp gleich geblieben ist, bleibt, ebenso Name,
   Beschreibung und Zugang eines Projekts, wo Basecamp genau das nicht
   geändert hat, und ob Kund:innen eine Liste, einen Ordner oder ein

@@ -4010,16 +4010,18 @@ class Importer(Resolver):
             if rec["id"] in seen:
                 continue
             seen.add(rec["id"])
-            self._todo(rec, item, group, parent_visible, project, "Todo")
+            self._todo(rec, item, group, parent_visible, project, "Todo", list_id)
 
-    def _todo(self, rec, item, group, parent_visible, project, bc_type):
-        """Imported again when the twin it goes into was merged meanwhile
-        into a list clients see (``_TwinShownMeanwhile``): into that list's
-        new twin, as if merged before the run, the report as if once; and
-        when the list it's read in was merged meanwhile into one of the
-        other visibility (``_ListVisibilityMeanwhile``): with the target's,
-        as if merged before the run (found 2026-12-04 in verification round
-        15: internal to-dos went into the visible target)"""
+    def _todo(self, rec, item, group, parent_visible, project, bc_type, place):
+        """``place``: the Basecamp ID of the list, group or column which
+        lists it (``_follows_place()``). Imported again when the twin it
+        goes into was merged meanwhile into a list clients see
+        (``_TwinShownMeanwhile``): into that list's new twin, as if merged
+        before the run, the report as if once; and when the list it's read
+        in was merged meanwhile into one of the other visibility
+        (``_ListVisibilityMeanwhile``): with the target's, as if merged
+        before the run (found 2026-12-04 in verification round 15: internal
+        to-dos went into the visible target)"""
         for attempt in range(LOCK_TRIES):
             report = self.report
             saved = (
@@ -4032,7 +4034,7 @@ class Importer(Resolver):
                 parent_visible = self._visible_meanwhile.get(item.pk, parent_visible)
             try:
                 return self._todo_once(
-                    rec, item, group, parent_visible, project, bc_type
+                    rec, item, group, parent_visible, project, bc_type, place
                 )
             except _TwinShownMeanwhile, _ListVisibilityMeanwhile:
                 if attempt == LOCK_TRIES - 1:
@@ -4041,7 +4043,7 @@ class Importer(Resolver):
                 del report.internal[internal:], report.cut[cut:]
         return None
 
-    def _todo_once(self, rec, item, group, parent_visible, project, bc_type):
+    def _todo_once(self, rec, item, group, parent_visible, project, bc_type, place):
         if self._skip(rec, bc_type) and not self._in_made_visible(
             rec, parent_visible, self._twin_key()
         ):
@@ -4052,26 +4054,9 @@ class Importer(Resolver):
         twinned = not self._inherits(rec, parent_visible, "to-do")
         needed = True
         if twinned:
-            # Into the twin where it is (moved to another project in Biwak:
-            # there, decided 2026-11-28)
-            needed, found = self._needs_twin(bc_type, rec, self._twin_key())
-            item, group = self._internal_list(
-                rec,
-                group,
-                creator,
-                found.project if isinstance(found, Item) else None,
-                make=needed,
-                later=True,
+            item, group, needed, project = self._todo_twin(
+                bc_type, rec, group, creator, project, place
             )
-            if (
-                needed
-                and self._not_in(found, item)
-                # Named with its group already, as the run moves it there
-                # first (found 2026-11-29 among verification round 8's
-                # risks: named twice)
-                and not (isinstance(found, Item) and found.pk in self._dry_moved)
-            ):
-                self._moved("to-do", rec, self._container, "list")
         if item is None and needed and not self.dry:
             # Its list was deleted in Biwak
             return
@@ -4139,16 +4124,28 @@ class Importer(Resolver):
         self._match_next(bc_type, rec, item, repeat)
         with self._reading(todolist, parent_visible):
             todo = self._upsert(
-                bc_type, rec, create=create, update=update, follow=True, into=item
+                bc_type,
+                rec,
+                create=create,
+                update=update,
+                follow=True,
+                into=item,
+                done=self._place_noted(rec, place),
             )
         if (bc_type, rec["id"]) in self._skipped:
             self._fill_schedule(todo, repeat, rec)
         if todo is not None and self._touch(bc_type, rec):
             if not created:
                 with self._reading(todolist, parent_visible):
-                    self._move_todo(todo, item, group, rec)
+                    self._place_todo(
+                        bc_type, rec, todo, item, group, place, twinned=twinned
+                    )
             self._todo_state(todo, rec, new=bool(created))
-        elif todo is not None:
+        elif todo is not None and (
+            not self.dry
+            or twinned
+            or self._follows_place(bc_type, rec, todo, place, twinned=False)
+        ):
             with self._reading(todolist, parent_visible):
                 self._untouched(
                     bc_type,
@@ -4161,6 +4158,98 @@ class Importer(Resolver):
                     group=group,
                 )
         self._follow(bc_type, rec, todo)
+
+    def _todo_twin(self, bc_type, rec, group, creator, project, place):
+        """For a to-do internal in Basecamp inside a visible list: (the
+        "(internal)" twin, its group there, whether it goes there in this
+        run (reported), the project). One staying where staff put it
+        (``_follows_place()``) makes no twin."""
+        # Into the twin where it is (moved to another project in Biwak:
+        # there, decided 2026-11-28)
+        needed, found = self._needs_twin(bc_type, rec, self._twin_key())
+        if (
+            needed
+            and isinstance(found, Item)
+            and not self._follows_place(bc_type, rec, found, place, twinned=True)
+        ):
+            # Internal where staff put it
+            needed, project = False, found.project
+        item, group = self._internal_list(
+            rec,
+            group,
+            creator,
+            found.project if isinstance(found, Item) else None,
+            make=needed,
+            later=True,
+        )
+        if (
+            needed
+            and self._not_in(found, item)
+            # Named with its group already, as the run moves it there
+            # first (found 2026-11-29 among verification round 8's
+            # risks: named twice)
+            and not (isinstance(found, Item) and found.pk in self._dry_moved)
+        ):
+            self._moved("to-do", rec, self._container, "list")
+        return item, group, needed, project
+
+    def _place_todo(self, bc_type, rec, todo, item, group, place, *, twinned):
+        """Moves a changed to-do to ``item`` and ``group``, where Basecamp has
+        it, unless staff's place stays (``_follows_place()``), and notes
+        Basecamp's"""
+        if self._follows_place(bc_type, rec, todo, place, twinned=twinned):
+            if item is None:
+                # Shown to clients since it was found internal where staff
+                # put it: again, into the twin
+                raise _TwinShownMeanwhile
+            self._move_todo(todo, item, group, rec, noting=(bc_type, place))
+        self._note(bc_type, rec, **self._place_noted(rec, place))
+
+    @staticmethod
+    def _place_noted(rec, place):
+        """What the mapping of a to-do or card notes of where Basecamp has
+        it (``ImportedObject.done``), for ``_follows_place()``"""
+        return {"place": place, "visible": bool(rec.get("visible_to_clients"))}
+
+    def _follows_place(self, bc_type, rec, todo, place, *, twinned):
+        """Whether a changed to-do or card goes where Basecamp has it: only
+        when its list, group or column (``place``, its Basecamp ID) isn't
+        the one noted at the last run, else the place staff gave it in Biwak
+        stays (decided 2026-12-22 by the user, verification round 39: one
+        moved into an internal list went back, visible to clients, at any
+        change). Whatever is noted, what's internal in Basecamp never stays
+        visible to clients. One the import put into the "(internal)" twin,
+        as it was internal, leaves it once it needn't be there (made visible
+        in Basecamp, its list internal in Biwak now); not one in another
+        list. Rows from before it was noted: when its last move wasn't made
+        in Biwak, so a difference is Basecamp's."""
+        todo.refresh_from_db()
+        if not rec.get("visible_to_clients") and (
+            todo.is_client_visible
+            # A dry run hasn't switched its list
+            or (
+                self._twin_key() in self._made_visible
+                and self._still_inside(todo, self._twin_key())
+            )
+        ):
+            return True
+        noted = self._noted(bc_type, rec)
+        if "place" not in noted:
+            return not self._biwaks_last(todo, Action.MOVED)
+        if noted["place"] != place:
+            return True
+        return not twinned and not noted["visible"] and self._in_twin(todo)
+
+    def _in_twin(self, todo):
+        """Whether the to-do is in an "(internal)" twin of the list or card
+        table being imported, or in the list that was merged into"""
+        return ImportedObject.objects.filter(
+            Q(basecamp_type="Todolist::Internal")
+            | Q(basecamp_type__startswith="Todolist::Internal::"),
+            basecamp_id=self._container["id"],
+            content_type=ContentType.objects.get_for_model(Item),
+            object_id=todo.parent_id,
+        ).exists()
 
     @contextmanager
     def _reading(self, todolist, visible):
@@ -4311,12 +4400,14 @@ class Importer(Resolver):
             else:
                 self._move_item(bc_type, found, place, rec, project)
 
-    def _move_todo(self, todo, todolist, group, rec, *, now=False):
+    def _move_todo(self, todo, todolist, group, rec, *, now=False, noting=None):
         """Moved in Basecamp to another list, group or card table column
         (decided 2026-11-28), with the new place's visibility. One moved to
         another project in Biwak stays there (decided 2026-11-28, round 2:
         the import follows the item; moving across projects adds members
-        and drops people, which a person decides)."""
+        and drops people, which a person decides). ``noting``: its type and
+        its place in Basecamp, noted with the move, so a run stopped after it
+        doesn't make it again over staff's next one."""
         todo.refresh_from_db()
         if todo.project_id != todolist.project_id:
             if not todolist.is_client_visible:
@@ -4350,6 +4441,9 @@ class Importer(Resolver):
                 todo.refresh_from_db()
                 self._out_of_trash(todo, was_in, rec)
                 self._in_trash(todo)
+                if noting is not None:
+                    bc_type, place = noting
+                    self._note(bc_type, rec, **self._place_noted(rec, place))
 
     def _move_item(self, bc_type, item, parent, rec, project, *, now=False):
         """A folder, doc or file moved in Basecamp to another folder (decided
@@ -4766,7 +4860,9 @@ class Importer(Resolver):
         self._preload("Kanban::Card", cards)
         self._todos_listed |= {("Kanban::Card", rec["id"]) for rec in cards}
         for rec in cards:
-            self._todo(rec, item, group, parent_visible, project, "Kanban::Card")
+            self._todo(
+                rec, item, group, parent_visible, project, "Kanban::Card", column_id
+            )
 
     # Messages -------------------------------------------------------------------------------
 

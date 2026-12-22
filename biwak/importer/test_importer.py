@@ -1190,8 +1190,14 @@ class UndoingBiwakEverywhereTest(ImportCase):
         self.assertUndoneNow(item, Action.UNASSIGNED, before)
 
     def test_a_move(self):
+        """Moved in Basecamp too, before Biwak's move (alone, Biwak's
+        stays: ``PlaceStaysTest``)"""
         item = self.item("Raise the rate for Cleo")
         ops.move_todo(item, todolist=self.item("Budget"), actor=self.ada)
+        data = self.client_.data
+        data["/todolists/3014/todos.json"].append(
+            data["/todolists/301/todos.json"].pop(1)
+        )
         before = timezone.now()
         self.run_again()
         item.refresh_from_db()
@@ -3312,6 +3318,254 @@ class MovesTest(ImportCase):
         self.run_import()
         food.refresh_from_db()
         self.assertEqual(food.parent, self.item("Kitchen plan"))
+
+
+class PlaceStaysTest(ImportCase):
+    """A to-do's (card's) list, group or column is followed only where
+    Basecamp's differs from what it had at the last run; else the place
+    staff gave it stays, also with ``--full`` (decided 2026-12-22 by the
+    user, verification round 39: one moved from a visible into an internal
+    list went back, visible to clients, after any change in Basecamp)"""
+
+    LATER = "2026-03-01T08:00:00.000Z"
+    TODOS = "/todolists/301/todos.json"
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.import_once()
+
+    def change(self, listing=TODOS, index=0, **changes):
+        rec = self.client_.data[listing][index]
+        rec |= {"updated_at": self.LATER} | changes
+        return rec
+
+    def move(self, title, todolist, group=None):
+        """In Biwak, by staff"""
+        item = self.item(title)
+        ops.move_todo(item, todolist=todolist, group=group, actor=self.ada)
+        return item
+
+    def in_basecamp(self, source, target, index=0, **changes):
+        self.change(source, index, **changes)
+        data = self.client_.data
+        data.setdefault(target, []).append(data[source].pop(index))
+
+    def forget(self):
+        """As rows from before the place was noted"""
+        for mapped in ImportedObject.objects.filter(
+            basecamp_type__in=["Todo", "Kanban::Card"]
+        ):
+            mapped.done = {}
+            mapped.save()
+
+    def assertIn_(self, item, parent, group=None, *, visible):
+        item = Item.objects.get(pk=item.pk)
+        self.assertEqual(
+            (item.parent.title, getattr(item.todo.group, "title", None)),
+            (parent, group),
+        )
+        self.assertEqual(item.is_client_visible, visible)
+        self.assertEqual(visibility.check(), [])
+
+    def test_moved_into_an_internal_list_in_biwak(self):
+        food = self.move("Buy giraffe food", self.item("Budget"))
+        self.change(title="Buy more giraffe food")
+        self.run_import()
+        food.refresh_from_db()
+        self.assertEqual(food.title, "Buy more giraffe food")
+        self.assertIn_(food, "Budget", visible=False)
+        self.run_import(full=True)
+        self.assertIn_(food, "Budget", visible=False)
+
+    def test_moved_into_its_lists_twin_in_biwak(self):
+        food = self.move("Buy giraffe food", self.item("Kitchen plan (internal)"))
+        self.change()
+        self.run_import()
+        self.assertIn_(food, "Kitchen plan (internal)", visible=False)
+
+    def test_moved_to_another_group_and_column_in_biwak(self):
+        plan = self.item("Kitchen plan")
+        food = self.move("Buy giraffe food", plan, Group.objects.get(title="Week 1"))
+        potatoes = self.move("Peel potatoes", plan)
+        cooking = Group.objects.get(title="Cooking")
+        card = self.move("New menu", cooking.todolist.item, cooking)
+        self.change()
+        self.change("/todolists/3014/todos.json")
+        self.change("/card_tables/lists/6001/cards.json")
+        self.run_import()
+        self.assertIn_(food, "Kitchen plan", "Week 1", visible=True)
+        self.assertIn_(potatoes, "Kitchen plan", visible=True)
+        self.assertIn_(card, "Planning board", "Cooking", visible=False)
+
+    def test_moved_in_both(self):
+        """Basecamp's own move is followed, then Biwak's later one stays"""
+        food = self.move("Buy giraffe food", self.item("Budget"))
+        before = timezone.now()
+        self.in_basecamp(self.TODOS, "/todolists/3014/todos.json")
+        self.run_import()
+        self.assertIn_(food, "Kitchen plan", "Week 1", visible=True)
+        event = Event.objects.filter(item=food, action=Action.MOVED).latest(
+            "created_at", "pk"
+        )
+        self.assertEqual((event.actor, event.data["imported"]), (None, "basecamp"))
+        self.assertGreaterEqual(event.created_at, before)
+        self.move("Buy giraffe food", self.item("Budget"))
+        self.run_import(full=True)
+        self.assertIn_(food, "Budget", visible=False)
+
+    def test_made_internal_in_basecamp(self):
+        """Never left visible to clients, wherever staff put it"""
+        other = ops.create_list(
+            project=self.project, title="Shopping", creator=self.ada, visible=True
+        )
+        food = self.move("Buy giraffe food", other)
+        self.change(visible_to_clients=False)
+        dry = self.run_import(dry_run=True)
+        report = self.run_import()
+        self.assertEqual(
+            report.internal,
+            ["to-do 3011 ('Buy giraffe food') into list \"Kitchen plan (internal)\""],
+        )
+        self.assertEqual(dry.internal, report.internal)
+        self.assertIn_(food, "Kitchen plan (internal)", visible=False)
+
+    def test_internal_in_basecamp_shown_in_biwak(self):
+        """Moved into a list clients see: back where Basecamp has it once it
+        changes there, as what's internal in a container staff made visible"""
+        rate = self.move("Raise the rate for Cleo", self.item("Kitchen plan"))
+        secret = self.move("Negotiate the price", self.item("Kitchen plan"))
+        self.change(index=1)
+        self.change("/todolists/302/todos.json")
+        self.run_import()
+        self.assertIn_(rate, "Kitchen plan (internal)", visible=False)
+        self.assertIn_(secret, "Budget", visible=False)
+
+    def test_internal_moved_into_another_internal_list_in_biwak(self):
+        """It stays; the report and a dry run don't name it, and a twin
+        nothing goes into isn't made again"""
+        rate = self.move("Raise the rate for Cleo", self.item("Budget"))
+        self.item("Kitchen plan (internal)").delete()
+        self.change(index=1)
+        self.assertEqual(self.run_import(dry_run=True).internal, [])
+        self.assertEqual(self.run_import().internal, [])
+        self.assertIn_(rate, "Budget", visible=False)
+        self.assertFalse(Item.objects.filter(title="Kitchen plan (internal)").exists())
+
+    def test_made_visible_in_basecamp(self):
+        """Out of the twin the import put it in into its list"""
+        rate = self.item("Raise the rate for Cleo")
+        self.change(index=1, visible_to_clients=True)
+        self.run_import()
+        self.assertIn_(rate, "Kitchen plan", visible=True)
+
+    def test_made_visible_in_basecamp_moved_in_biwak(self):
+        """Not out of another internal list staff put it in"""
+        rate = self.move("Raise the rate for Cleo", self.item("Budget"))
+        self.change(index=1, visible_to_clients=True)
+        self.run_import()
+        self.assertIn_(rate, "Budget", visible=False)
+
+    def test_its_list_made_visible_in_basecamp(self):
+        secret = self.item("Negotiate the price")
+        self.change("/todosets/300/todolists.json", 0, visible_to_clients=True)
+        self.change("/todolists/302/todos.json")
+        dry = self.run_import(dry_run=True)
+        report = self.run_import()
+        self.assertEqual(len(report.internal), 1)
+        self.assertEqual(dry.internal, report.internal)
+        self.assertIn_(secret, "Budget (internal)", visible=False)
+
+    def test_moved_in_biwak_before_places_were_noted(self):
+        food = self.move("Buy giraffe food", self.item("Budget"))
+        self.forget()
+        # Moved in Basecamp too: it can't be told apart, once
+        self.in_basecamp(self.TODOS, "/todolists/3014/todos.json")
+        self.run_import()
+        self.assertIn_(food, "Budget", visible=False)
+        self.in_basecamp(
+            "/todolists/3014/todos.json",
+            self.TODOS,
+            index=1,
+            updated_at="2026-03-02T08:00:00.000Z",
+        )
+        self.run_import()
+        self.assertIn_(food, "Kitchen plan", visible=True)
+
+    def test_moved_in_basecamp_only_before_places_were_noted(self):
+        food = self.item("Buy giraffe food")
+        self.forget()
+        self.in_basecamp(
+            self.TODOS, "/todolists/302/todos.json", visible_to_clients=False
+        )
+        self.run_import()
+        self.assertIn_(food, "Budget", visible=False)
+
+    def test_a_run_stopped_after_the_move(self):
+        """What Basecamp had is noted with the move: staff's move before
+        the next run stays"""
+        self.in_basecamp(self.TODOS, "/todolists/3014/todos.json")
+
+        def fail(path):
+            if path == "/recordings/3011/comments.json":
+                raise ConnectionError("down")
+
+        self.client_.on_request = fail
+        with self.assertRaises(ConnectionError):
+            self.run_import()
+        self.client_.on_request = None
+        food = self.item("Buy giraffe food")
+        self.assertIn_(food, "Kitchen plan", "Week 1", visible=True)
+        self.move("Buy giraffe food", self.item("Budget"))
+        self.run_import()
+        self.assertIn_(food, "Budget", visible=False)
+
+    def test_a_first_run_stopped_after_creating_it(self):
+        potatoes = self.client_.data["/todolists/3014/todos.json"]
+        potatoes.append(
+            potatoes[0] | {"id": 3016, "title": "Wash", "comments_count": 1}
+        )
+
+        def fail(path):
+            if path == "/recordings/3016/comments.json":
+                raise ConnectionError("down")
+
+        self.client_.on_request = fail
+        with self.assertRaises(ConnectionError):
+            self.run_import()
+        self.client_.on_request = None
+        wash = self.move("Wash", self.item("Budget"))
+        self.run_import()
+        self.assertIn_(wash, "Budget", visible=False)
+
+    def test_out_of_a_merged_list(self):
+        """Merged in Biwak: its to-dos stay in the target, and where staff
+        put them from there"""
+        old = ops.create_list(
+            project=self.project, title="Shopping", creator=self.ada, visible=True
+        )
+        ops.merge_list(self.item("Kitchen plan"), into=old, actor=self.ada)
+        food = self.move("Buy giraffe food", self.item("Budget"))
+        potatoes = self.item("Peel potatoes")
+        self.change()
+        self.change("/todolists/3014/todos.json")
+        self.run_import()
+        self.assertIn_(food, "Budget", visible=False)
+        self.assertIn_(potatoes, "Shopping", "Week 1", visible=True)
+
+    def test_its_group_moved_in_basecamp(self):
+        """That moves what's in it, not what staff took out of it: a
+        to-do's place in Basecamp is its group"""
+        data = self.client_.data
+        lists = data["/todosets/300/todolists.json"]
+        lists.append(lists[1] | {"id": 304, "title": "Later", "position": 4})
+        potatoes = self.move("Peel potatoes", self.item("Kitchen plan"))
+        data["/todolists/304/groups.json"] = [
+            data["/todolists/301/groups.json"].pop(0) | {"updated_at": self.LATER}
+        ]
+        self.change("/todolists/3014/todos.json")
+        self.run_import()
+        self.assertIn_(potatoes, "Kitchen plan", visible=True)
 
 
 class MovedIntoTrashedTest(ImportCase):
