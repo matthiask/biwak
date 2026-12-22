@@ -221,3 +221,22 @@ class StaffEditTrashedMeanwhileTest(Fixture, TestCase):
                 checkin_ops.update_question(stale, actor=self.ada, **changes)
         self.assertUnchanged(self.question)
         self.assertFalse(self.question.question.people.exists())
+
+
+class PinTrashedMeanwhileTest(Fixture, TestCase):
+    def test_pinning_and_unpinning(self):
+        for change, action in [
+            (file_ops.pin_message, Action.PINNED),
+            (file_ops.unpin_message, Action.UNPINNED),
+        ]:
+            with self.subTest(action=action):
+                stale = fresh(self.message)
+                ops.trash(fresh(self.message), actor=self.ada)
+                with self.assertRaises(ops.Gone):
+                    change(stale, actor=self.ada)
+                self.assertFalse(
+                    Event.objects.filter(item=self.message, action=action).exists()
+                )
+                ops.restore(fresh(self.message), actor=self.ada)
+                # Pinned for the second round
+                file_ops.pin_message(fresh(self.message), actor=self.ada)

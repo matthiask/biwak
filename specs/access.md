@@ -396,7 +396,10 @@ on the hot path.
   (`update_todo()`, `assign_todos()`, `update_folder()`,
   `update_question()`; found 2026-12-22, verification round 39: saved in
   the trash, with an `edited` event); completing one trashed meanwhile
-  stays as decided (`todos.md`, "Ending"). A comment locks
+  stays as decided (`todos.md`, "Ending"). So are pinning and unpinning
+  a message (`pin_message()`, `unpin_message()`; found 2026-12-22,
+  verification round 39: an event on the trashed message). A comment
+  locks
   its item's root and reads the item again: trashed meanwhile, or out
   of the author's sight, it's refused (`ops.Gone`, nobody subscribed;
   pages keep the text, mail replies are answered "no access", the API

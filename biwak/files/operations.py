@@ -158,11 +158,13 @@ def update_message(
 @transaction.atomic
 def pin_message(item, *, actor):
     """Pins the message for everybody; staff only. Pinning a pinned
-    message changes nothing."""
+    message changes nothing. ``ops.Gone`` as for ``update_message()``, also
+    when unpinning (found 2026-12-22, verification round 39)."""
     if actor.is_client:
         raise PermissionDenied
     lock_projects_of(item)
     message = Message.objects.select_for_update().get(item=item)
+    ops.refuse_unseen(item, actor)
     if message.pinned_at is not None:
         return False
     message.pinned_at = _now()
@@ -177,6 +179,7 @@ def unpin_message(item, *, actor):
         raise PermissionDenied
     lock_projects_of(item)
     message = Message.objects.select_for_update().get(item=item)
+    ops.refuse_unseen(item, actor)
     if message.pinned_at is None:
         return False
     message.pinned_at = None
