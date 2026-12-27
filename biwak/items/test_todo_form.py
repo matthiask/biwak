@@ -4,6 +4,7 @@ verification round 5, specs/todos.md)"""
 
 import datetime as dt
 
+import time_machine
 from django.test import TestCase
 
 from biwak.items import editing, operations as ops
@@ -17,6 +18,11 @@ def d(text):
 
 class OpenFormTest(TestCase):
     def setUp(self):
+        # Before the series' dates: completing skips the dates gone by, after
+        # 24 December none was left for a third to-do before the series' end
+        traveller = time_machine.travel(dt.datetime(2026, 11, 29, 12, tzinfo=dt.UTC))
+        traveller.start()
+        self.addCleanup(traveller.stop)
         self.ada = person("Ada")
         self.bob = person("Bob")
         self.cleo = person("Cleo")

@@ -251,7 +251,8 @@ class OperationsTest(RecurrenceTestCase):
         ops.update_todo(
             item, actor=self.ada, recurrence_count=2, recurrence_ends_on=d("2026-12-31")
         )
-        ops.complete(item, actor=self.ada)
+        with at("2026-11-20 10:00"):
+            ops.complete(item, actor=self.ada)
         new = self.following(item)
         self.assertEqual(
             (new.todo.recurrence_count, new.todo.recurrence_ends_on),
