@@ -28,9 +28,9 @@ jobs:
 
     services:
       postgres:
-        # Docker Hub's official image through AWS's mirror: Docker Hub refused
-        # the runners' login for hours (2026-12-16)
-        image: public.ecr.aws/docker/library/postgres:17
+        # From Docker Hub: AWS's mirror (public.ecr.aws) refused pulls with
+        # "Data limit exceeded" (2026-12-27)
+        image: postgres:17
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -91,9 +91,9 @@ jobs:
 
     services:
       postgres:
-        # Docker Hub's official image through AWS's mirror: Docker Hub refused
-        # the runners' login for hours (2026-12-16)
-        image: public.ecr.aws/docker/library/postgres:17
+        # From Docker Hub: AWS's mirror (public.ecr.aws) refused pulls with
+        # "Data limit exceeded" (2026-12-27)
+        image: postgres:17
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
