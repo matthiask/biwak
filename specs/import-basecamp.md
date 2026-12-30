@@ -7,8 +7,8 @@ projects, people and items.
 only gives the token owner's). Dropped (decided 2026-11-23):
 `--lazy-files` (fetching old attachments when first opened: nothing to
 fetch once the Basecamp account is cancelled). The import as a job in the
-cluster was dropped then too; for the weeks of moving over there's a
-nightly one (decided 2026-12-30, "The nightly import").
+cluster was dropped then too; for the weeks of moving over there's the
+update from a computer instead ("Updating while teams move over").
 `--imported` (updating every imported project still active in Basecamp)
 2026-12-13.
 
@@ -741,28 +741,28 @@ is still a shell loop over the IDs. For now it runs locally
 against production (`fl manage-remote biwak-feinheit-app
 ~/projects/sites/biwak "import_basecamp …"`, in the argocd repository),
 so the download cache survives pod restarts; the checkout must match the
-deployed version. First imports not as a job in the cluster (decided
-2026-11-23); updating the imported projects is one, below.
+deployed version. Not as a job in the cluster (decided 2026-11-23).
 
-## The nightly import (decided 2026-12-30 by the user)
+## Updating while teams move over (decided 2026-12-30 by the user)
 
-**Status:** prepared, not switched on yet.
+For some weeks people still work in Basecamp in some projects.
+`import_basecamp --imported` brings over what changed there, run from a
+computer against production with the Basecamp CLI's login
+(`--token-command "basecamp auth token"`), as the imports are; the
+commands are in the argocd repository, `biwak-feinheit-app/RUNBOOK.md`.
 
-While teams move over, for some weeks, people still work in Basecamp in
-some projects. A cron job in the cluster runs `import_basecamp --imported
---no-cache` every night (`biwak-feinheit-app` in the argocd repository,
-its `RUNBOOK.md` says how to switch it on and off). This changes the
-decision of 2026-11-23 against a job in the cluster.
-
-- **Nightly, not hourly:** Basecamp wins where an item changed there, so
-  more frequent runs would undo people's edits in Biwak sooner.
-- **The token** is a personal access token of an administrator who is
-  Biwak staff, in `BASECAMP_TOKEN`. Not the Basecamp CLI's login: its
-  access tokens last an hour, each refresh replaces the refresh token,
-  and using a replaced one signs the whole login out.
-- **It never archives.** Archiving a project in Basecamp once its team
-  has moved ends its updates.
-- **Afterwards** the job goes and the token is revoked.
+- **No cron job in the cluster:** it would need an administrator's
+  personal access token there, and whoever can read the cluster's secrets
+  could read everything its owner sees in Basecamp, also projects never
+  imported (old HR data).
+- **About once a day, not more:** Basecamp wins where an item changed
+  there, so more frequent runs undo people's edits in Biwak sooner.
+- **Without `--archive`:** a project is archived in Basecamp once its
+  team has moved, which ends its updates.
+- **HR projects aren't imported** (`access.md`). `--imported` only
+  updates what was imported before; a project never to be imported goes
+  into `EXCLUDED` in `importer.py`, by its ID alone (the repository is
+  public).
 - **Not built:** following Basecamp live (polling `/projects/recordings.json`
   by `updated_at`, or webhooks): not worth it for a few weeks. Webhooks
   are per project, unsigned as far as the documentation says, and leave

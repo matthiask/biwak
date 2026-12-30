@@ -19,7 +19,11 @@ through every entry point (`AGENTS.md`).
     "Discover projects" (decided 2026-11-29 by the user,
     `projects-overview.md`).
   - **Limited**: only members see it; staff join by invitation. For
-    what not everybody should see (HR, finances, some client projects).
+    what not everybody should see (finances, some client projects). Not
+    for HR data (decided 2026-12-30 by the user; it said HR here): it
+    stays out of Biwak, as limiting hides a project from colleagues, not
+    from who runs the servers, the database and the backups. The help
+    says so.
   - Admins see the list of all projects, limited ones included, and can
     add themselves, recorded as an event in the project; they don't see a
     limited project's content without joining in the app. The Django

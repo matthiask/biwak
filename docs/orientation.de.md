@@ -67,6 +67,11 @@ Mitteilungen, Dokumente und Dateien, Check-ins, Mitglieder.
   kopierten, sind Mitglieder. Nur Mitarbeitende der eigenen
   Organisation schränken ein Projekt ein, öffnen es für alle
   Mitarbeitenden und archivieren es; Externe nicht.
+- Ein eingeschränktes Projekt ist vor dem übrigen Team verborgen, nicht
+  vor allen, die Biwak betreiben: Einzelne Admins und wer die Server
+  betreut, kommen an die Daten heran. Personaldaten (Löhne, Bewerbungen,
+  Gesundheitsdaten) und Passwörter gehören deshalb nicht in Biwak, auch
+  nicht als Anhang.
 - Die Seite des Projekts zeigt seine To-do-Listen, die neuesten
   Mitteilungen, Dokumente und Dateien, Check-ins, die auf dich warten,
   Links und die neueste Aktivität („Alle Aktivität“ für mehr); „Alle

@@ -60,6 +60,10 @@ lists, messages, docs and files, check-ins, members.
   one moved or copied there, are members. Only your own organization's staff
   limit a project, open it to all staff and archive it; externals
   don't.
+- Limiting a project hides it from colleagues, not from everybody who
+  runs Biwak: a few admins and the people looking after the servers can
+  get at its data. So HR files (salaries, applications, health data) and
+  passwords don't belong in Biwak, not as attachments either.
 - The project's page shows its to-do lists, the latest messages, docs
   and files, check-ins waiting for you, links and the latest activity
   ("All activity" for more); "All to-dos" at the top shows the to-dos of
